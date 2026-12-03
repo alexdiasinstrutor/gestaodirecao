@@ -27,6 +27,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { db, syncFromSupabase } from '../../lib/storage';
+import { authService } from '../../lib/authService';
 import { supabaseAdapter } from '../../lib/supabaseAdapter';
 import { isValidCPF, generateCPFFingerprint, maskCPF, validateMinimumAge, formatCurrencyBRL, maskPhoneInput, cleanPhoneDigits, isValidPhone, formatPhone } from '../../lib/validation';
 import { isValidCEPFormat } from '../../lib/cepService';
@@ -598,6 +599,12 @@ export const StudentSelfRegisterModal: React.FC<StudentSelfRegisterModalProps> =
         twoFactorAtivo: true,
         ultimoAcesso: new Date().toISOString()
       };
+
+      // Cria conta no Supabase Authentication (JWT) automaticamente para o novo aluno
+      await authService.signUp(newUser.email, formData.senha, {
+        nome: newUser.nome,
+        papel: 'ALUNO',
+      }).catch(() => {});
 
       if (chosenPackage) {
         const accId = `rec_${Date.now()}`;

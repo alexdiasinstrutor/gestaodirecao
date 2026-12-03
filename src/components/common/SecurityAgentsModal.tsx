@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { monitoringAgent, MonitoringEvent, SystemHealthMetrics } from '../../lib/agents/monitoringAgent';
 import { codeGuardAgent, CodeGuardState, SystemSnapshot, ModuleIntegrityStatus } from '../../lib/agents/codeGuardAgent';
-import { db, MigrationProgress, MigrationResult } from '../../lib/storage';
+import { db } from '../../lib/storage';
 import { 
   printOfficialDossier, 
   downloadDossierMarkdownFile, 
@@ -75,13 +75,10 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printSuccessFeedback, setPrintSuccessFeedback] = useState<string>('');
 
-  // Firebase Database State
-  const [firebaseStatus, setFirebaseStatus] = useState(() => db.getFirebaseStatus());
+  // Supabase Official Database State (v2)
+  const [dbStatus, setDbStatus] = useState(() => db.getDatabaseStatus());
   const [connTesting, setConnTesting] = useState(false);
   const [connResult, setConnResult] = useState<{ connected: boolean; message: string } | null>(null);
-  const [migrating, setMigrating] = useState(false);
-  const [migrationProgress, setMigrationProgress] = useState<MigrationProgress | null>(null);
-  const [migrationResult, setMigrationResult] = useState<MigrationResult | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1615,7 +1612,7 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
             </div>
           )}
 
-          {/* TAB 5: BANCO DE DADOS & FIREBASE */}
+          {/* TAB 5: BANCO DE DADOS OFICIAL (SUPABASE) */}
           {activeTab === 'DATABASE' && (
             <div className="space-y-6">
               {/* Header Card */}
@@ -1627,15 +1624,15 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                        Google Cloud Firestore & Firebase Auth
+                        Supabase PostgreSQL &amp; Row Level Security (Oficial)
                       </h3>
                       <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full border border-emerald-200 flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        PROVISIONADO & CONECTADO
+                        {dbStatus.configured ? 'CONFIGURADO VIA .ENV' : 'PENDENTE .ENV'}
                       </span>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Instância de banco de dados NoSQL corporativa com segurança Zero-Trust e persistência em nuvem.
+                      Banco de dados relacional único da plataforma (Firebase/Firestore removido na v2).
                     </p>
                   </div>
                 </div>
@@ -1648,8 +1645,9 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                       setConnTesting(true);
                       setConnResult(null);
                       try {
-                        const res = await db.testFirebaseConnection();
+                        const res = await db.testDatabaseConnection();
                         setConnResult(res);
+                        setDbStatus(db.getDatabaseStatus());
                       } catch (err: any) {
                         setConnResult({ connected: false, message: `Falha: ${err.message}` });
                       } finally {
@@ -1659,7 +1657,7 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                     className="w-full md:w-auto flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${connTesting ? 'animate-spin' : ''}`} />
-                    <span>{connTesting ? 'Testando Ping...' : 'Testar Conexão Cloud'}</span>
+                    <span>{connTesting ? 'Testando Ping...' : 'Testar Conexão Supabase'}</span>
                   </button>
                 </div>
               </div>
@@ -1680,7 +1678,7 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                   )}
                   <div className="text-xs">
                     <p className="font-bold">
-                      {connResult.connected ? 'Conexão Firestore Homologada' : 'Alerta de Conexão'}
+                      {connResult.connected ? 'Conexão Supabase Homologada' : 'Alerta de Conexão'}
                     </p>
                     <p className="text-slate-600 mt-0.5">{connResult.message}</p>
                   </div>
@@ -1688,80 +1686,31 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
               )}
 
               {/* Credentials & Architecture Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                   <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-                    <span className="font-semibold">Projeto Google Cloud</span>
-                    <Cloud className="w-4 h-4 text-blue-500" />
-                  </div>
-                  <p className="font-mono text-xs font-bold text-slate-800 truncate" title={firebaseStatus.projectId}>
-                    {firebaseStatus.projectId}
-                  </p>
-                  <p className="text-xs text-slate-600 font-medium mt-1">Ambiente Oficial AI Studio</p>
-                </div>
-
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                  <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-                    <span className="font-semibold">Banco Firestore ID</span>
+                    <span className="font-semibold">Provedor Oficial</span>
                     <Database className="w-4 h-4 text-emerald-500" />
                   </div>
-                  <p className="font-mono text-xs font-bold text-slate-800 truncate" title={firebaseStatus.databaseId}>
-                    {firebaseStatus.databaseId}
+                  <p className="font-mono text-xs font-bold text-slate-800 truncate">
+                    {dbStatus.provider}
                   </p>
-                  <p className="text-xs text-slate-600 font-medium mt-1">Database isolado e dedicado</p>
+                  <p className="text-xs text-slate-600 font-medium mt-1">Fonte única de verdade</p>
                 </div>
 
                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                   <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-                    <span className="font-semibold">Domínio de Autenticação</span>
+                    <span className="font-semibold">Endpoint (VITE_SUPABASE_URL)</span>
                     <KeyRound className="w-4 h-4 text-amber-500" />
                   </div>
-                  <p className="font-mono text-xs font-bold text-slate-800 truncate" title={firebaseStatus.authDomain}>
-                    {firebaseStatus.authDomain}
+                  <p className="font-mono text-xs font-bold text-slate-800 truncate" title={dbStatus.projectUrl}>
+                    {dbStatus.projectUrl}
                   </p>
-                  <p className="text-xs text-slate-600 font-medium mt-1">OAuth Google & Tokens JWT</p>
+                  <p className="text-xs text-slate-600 font-medium mt-1">Configuração via ambiente (.env)</p>
                 </div>
               </div>
 
-              {/* Migration Engine Section */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <UploadCloud className="w-5 h-5 text-blue-600" />
-                      <h4 className="text-sm font-bold text-slate-900">
-                        Motor de Migração: LocalStorage ➔ Cloud Firestore
-                      </h4>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Transfere com segurança os cadastros, históricos de aulas, finanças e auditoria do navegador para o Firestore.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={migrating}
-                    onClick={async () => {
-                      setMigrating(true);
-                      setMigrationResult(null);
-                      try {
-                        const res = await db.migrateLocalDataToFirestore((prog) => {
-                          setMigrationProgress(prog);
-                        });
-                        setMigrationResult(res);
-                        setFirebaseStatus(db.getFirebaseStatus());
-                      } catch (err: any) {
-                        console.error('Erro na migração:', err);
-                      } finally {
-                        setMigrating(false);
-                      }
-                    }}
-                    className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <UploadCloud className={`w-4 h-4 ${migrating ? 'animate-bounce' : ''}`} />
-                    <span>{migrating ? 'Migrando Lotes...' : 'Iniciar Migração para Firestore'}</span>
-                  </button>
-                </div>
 
                 {/* Local Records Summary */}
                 <div>
@@ -1842,62 +1791,10 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                   </div>
                 </div>
 
-                {/* Real-time Migration Progress */}
-                {migrationProgress && (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                      <span>{migrationProgress.currentCollection}</span>
-                      <span className="font-mono text-blue-600 font-bold">
-                        {migrationProgress.processedItems} / {migrationProgress.totalItems} ({migrationProgress.percent}%)
-                      </span>
-                    </div>
-
-                    <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                      <div
-                        className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
-                        style={{ width: `${migrationProgress.percent}%` }}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                      {Object.entries(migrationProgress.collections).map(([key, col]) => (
-                        <div key={key} className="flex items-center justify-between p-2 bg-white rounded-lg border border-slate-100 text-xs">
-                          <span className="text-slate-600 truncate">{col.collectionName}:</span>
-                          <span className={`font-mono font-bold ${
-                            col.status === 'SUCESSO' ? 'text-emerald-600' :
-                            col.status === 'MIGRANDO' ? 'text-blue-600 animate-pulse' :
-                            col.status === 'ERRO' ? 'text-rose-600' : 'text-slate-400'
-                          }`}>
-                            {col.migrated}/{col.total}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Migration Success Confirmation */}
-                {migrationResult && (
-                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p className="font-bold text-emerald-950">
-                        Migração concluída com sucesso!
-                      </p>
-                      <p className="text-emerald-800">
-                        Um total de <strong>{migrationResult.totalMigrated} registros</strong> foram sincronizados com o banco de dados Cloud Firestore no projeto <code>{firebaseStatus.projectId}</code>.
-                      </p>
-                      <p className="text-xs text-emerald-700">
-                        Carimbo de conclusão: {new Date(migrationResult.migratedAt).toLocaleString('pt-BR')}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {firebaseStatus.lastMigration && !migrationResult && (
+                {dbStatus.lastSync && (
                   <div className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
                     <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Última sincronização com o Firestore realizada em: {new Date(firebaseStatus.lastMigration).toLocaleString('pt-BR')}</span>
+                    <span>Última sincronização com o Supabase: {new Date(dbStatus.lastSync).toLocaleString('pt-BR')}</span>
                   </div>
                 )}
               </div>

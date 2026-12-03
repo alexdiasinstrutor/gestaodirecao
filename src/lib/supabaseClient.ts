@@ -1,33 +1,47 @@
 import { createClient } from '@supabase/supabase-js';
 
 // ============================================================
-// Cliente Supabase — Sistema de Gestão de Direção
-// Conexão oficial ao PostgreSQL com fallback de alta disponibilidade
+// Cliente Supabase — Sistema de Gestão de Direção (v2)
+// Credenciais carregadas exclusivamente via variáveis de ambiente (.env)
 // ============================================================
 
-export const OFFICIAL_SUPABASE_URL = 'https://ozizhwejagjlhmaygvlf.supabase.co';
-export const OFFICIAL_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96aXpod2VqYWdqbGhtYXlndmxmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzNjc3MjgsImV4cCI6MjEwODk0MzcyOH0.GkI0Soeg4FoBbGI8PV7J34YbEpZEu3A5kWKUBin2iz4';
+const envUrl = (
+  (typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    (import.meta.env.VITE_SUPABASE_URL || import.meta.env.NEXT_PUBLIC_SUPABASE_URL)) ||
+  ''
+) as string;
+const envKey = (
+  (typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)) ||
+  ''
+) as string;
 
-const envUrl = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_URL) || '') as string;
-const envKey = ((typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SUPABASE_ANON_KEY) || '') as string;
+export const supabaseUrl = envUrl.trim();
+export const supabaseAnonKey = envKey.trim();
 
-export const supabaseUrl = envUrl || OFFICIAL_SUPABASE_URL;
-export const supabaseAnonKey = envKey || OFFICIAL_SUPABASE_ANON_KEY;
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
-});
+export const supabase = supabaseUrl && supabaseAnonKey
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
+  : createClient('https://placeholder.supabase.co', 'placeholder-anon-key', {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    });
 
 /**
- * Verifica se o Supabase está configurado e disponível
+ * Verifica se o Supabase está configurado com credenciais de ambiente válidas
  */
 export function isSupabaseEnabled(): boolean {
-  return !!supabase;
+  return Boolean(supabaseUrl && supabaseAnonKey);
 }
 
 /**
@@ -63,11 +77,11 @@ export async function testSupabaseClientConnection(): Promise<{
  * Verifica se o provedor Google está habilitado no Supabase
  */
 export async function checkIsGoogleAuthEnabled(): Promise<boolean> {
-  if (!supabase) return false;
+  if (!isSupabaseEnabled()) return false;
   try {
-    const res = await fetch(`${OFFICIAL_SUPABASE_URL}/auth/v1/settings`, {
+    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
       headers: {
-        'apikey': OFFICIAL_SUPABASE_ANON_KEY,
+        'apikey': supabaseAnonKey,
       },
     });
     if (!res.ok) return false;

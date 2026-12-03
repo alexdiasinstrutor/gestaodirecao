@@ -20,7 +20,7 @@ import {
   EyeOff,
   Sparkles
 } from 'lucide-react';
-import { OFFICIAL_SUPABASE_URL, OFFICIAL_SUPABASE_ANON_KEY } from '../../lib/supabaseClient';
+import { supabaseUrl, supabaseAnonKey } from '../../lib/supabaseClient';
 import {
   generateSupabaseSchemaSQL,
   generateSupabaseDataDumpSQL,
@@ -229,8 +229,8 @@ export const SupabaseMigrationModal: React.FC<SupabaseMigrationModalProps> = ({
                     type="button"
                     onClick={() => {
                       setConfig({
-                        projectUrl: OFFICIAL_SUPABASE_URL,
-                        apiKey: OFFICIAL_SUPABASE_ANON_KEY
+                        projectUrl: supabaseUrl,
+                        apiKey: supabaseAnonKey
                       });
                       setTestStatus(null);
                     }}
