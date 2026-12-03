@@ -5,7 +5,7 @@
 
 import { db } from './storage';
 import { Organization, User, Student, Vehicle, Lesson, AccountReceivable, PaymentRecord, Expense, Investment, PackageOffer, AuditLog } from '../types';
-import { OFFICIAL_SUPABASE_URL, OFFICIAL_SUPABASE_ANON_KEY } from './supabaseClient';
+import { supabaseUrl, supabaseAnonKey } from './supabaseClient';
 
 export interface SupabaseConfig {
   projectUrl: string;
@@ -27,8 +27,8 @@ export function getStoredSupabaseConfig(): SupabaseConfig {
     console.warn('Erro ao carregar credenciais Supabase salvas', e);
   }
   return {
-    projectUrl: OFFICIAL_SUPABASE_URL,
-    apiKey: OFFICIAL_SUPABASE_ANON_KEY
+    projectUrl: supabaseUrl,
+    apiKey: supabaseAnonKey
   };
 }
 

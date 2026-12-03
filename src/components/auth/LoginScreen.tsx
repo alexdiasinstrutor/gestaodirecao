@@ -18,12 +18,14 @@ import {
   ExternalLink,
   MapPin
 } from 'lucide-react';
-import { db } from '../../lib/storage';
+import { db, syncFromSupabase } from '../../lib/storage';
+import { authService } from '../../lib/authService';
 import { User, Organization, Student } from '../../types';
 import { PasswordRecoveryModal } from './PasswordRecoveryModal';
 import { InstructorLocatorMapModal } from './InstructorLocatorMapModal';
 import { Logo } from '../common/Logo';
-import { signInWithGoogleOAuth } from '../../lib/supabaseClient';
+import { HCaptchaWidget, hcaptchaSiteKey } from '../common/HCaptchaWidget';
+import { isSupabaseEnabled, signInWithGoogleOAuth } from '../../lib/supabaseClient';
 import { generateCPFFingerprint, maskCPF } from '../../lib/validation';
 
 interface LoginScreenProps {
@@ -51,6 +53,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [googleActionError, setGoogleActionError] = useState<string>('');
   const [showGoogleOAuthHelp, setShowGoogleOAuthHelp] = useState<boolean>(false);
   const [showLocatorMap, setShowLocatorMap] = useState<boolean>(false);
+  const [captchaToken, setCaptchaToken] = useState<string>('');
+  const [captchaReset, setCaptchaReset] = useState<number>(0);
 
   const handleStartGoogleFlow = async () => {
     setError('');
@@ -227,37 +231,59 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!email.trim()) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
       setError('Por favor, informe seu endereço de e-mail.');
       return;
     }
 
     setLoading(true);
 
-    setTimeout(() => {
-      const user = db.getUserByEmail(email.trim());
+    try {
+      if (isSupabaseEnabled()) {
+        if (hcaptchaSiteKey && !captchaToken) {
+          setError('Confirme o desafio de segurança (hCaptcha) antes de entrar.');
+          setLoading(false);
+          return;
+        }
+        const authRes = await authService.signInWithPassword(normalizedEmail, password, captchaToken || undefined);
+        if (!authRes.ok) {
+          setCaptchaToken('');
+          setCaptchaReset((prev) => prev + 1);
+          const detail = authRes.error ? ` (${authRes.error})` : '';
+          setError(`E-mail ou senha incorretos${detail}. Verifique os dados ou utilize "Esqueceu a senha?" logo abaixo.`);
+          setLoading(false);
+          return;
+        }
+        await syncFromSupabase().catch(() => {});
+      }
 
+      const user = db.getUserByEmail(normalizedEmail);
       if (!user) {
-        setError('Usuário não encontrado. Verifique o e-mail de cadastro ou cadastre-se como Instrutor.');
+        setError('Usuário autenticado, mas perfil não encontrado em public.users.');
         setLoading(false);
         return;
       }
 
-      // Validação de senha: se o usuário possui senha cadastrada, deve conferir
-      const expectedPassword = user.senhaTemporaria || '123456';
-      if (password !== expectedPassword) {
-        setError('Senha incorreta. Verifique os dados digitados ou utilize "Esqueceu a senha?" logo abaixo para redefini-la.');
-        setLoading(false);
-        return;
+      if (!isSupabaseEnabled()) {
+        const expectedPassword = user.senhaTemporaria || '123456';
+        if (password !== expectedPassword) {
+          setError('Senha incorreta. Verifique os dados digitados ou utilize "Esqueceu a senha?" logo abaixo para redefini-la.');
+          setLoading(false);
+          return;
+        }
       }
 
       setLoading(false);
       onLoginAttempt(user);
-    }, 400);
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao autenticar. Tente novamente.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -380,6 +406,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 />
               </div>
             </div>
+
+            <HCaptchaWidget
+              onVerify={setCaptchaToken}
+              onExpire={() => setCaptchaToken('')}
+              resetTrigger={captchaReset}
+            />
 
             <button
               type="submit"

@@ -13,6 +13,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { authService } from '../../lib/authService';
+import { isSupabaseEnabled } from '../../lib/supabaseClient';
 import { isValidCPF, maskCPF } from '../../lib/validation';
 import { User } from '../../types';
 
@@ -127,6 +129,15 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
 
     try {
       await db.updateUserPasswordAsync(validatedUser.id, newPassword);
+      if (isSupabaseEnabled()) {
+        const authUpd = await authService.updatePassword(newPassword);
+        if (!authUpd.ok && authUpd.error === 'NO_ACTIVE_SESSION') {
+          await authService.sendPasswordResetEmail(validatedUser.email);
+          setResendNotice('Enviamos também um link oficial de redefinição para o seu e-mail (Authentication). Clique nele para concluir a troca.');
+        } else if (!authUpd.ok) {
+          throw new Error(authUpd.error || 'Falha ao atualizar senha no Supabase Auth.');
+        }
+      }
       setLoading(false);
       setStep('SUCCESS');
     } catch (err: any) {

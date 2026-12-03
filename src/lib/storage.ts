@@ -31,28 +31,10 @@ import {
   LessonGpsPoint
 } from '../types';
 import { generateCPFFingerprint, maskCPF, formatDateBR } from './validation';
-import {
-  db as firestoreDb,
-  auth,
-  testConnection,
-  handleFirestoreError,
-  OperationType,
-  firebaseConfig,
-} from './firebase';
 import { supabaseAdapter } from './supabaseAdapter';
+import { supabaseUrl, isSupabaseEnabled, testSupabaseClientConnection } from './supabaseClient';
 import { couponStore, setCouponSyncHooks, CouponListFilter, CouponPreview } from './couponStore';
 import type { CouponValidationContext } from './coupons';
-import {
-  collection,
-  doc,
-  writeBatch,
-  getDocs,
-  setDoc,
-  getDoc,
-  deleteDoc,
-  query,
-  where,
-} from 'firebase/firestore';
 
 export interface MigrationCollectionProgress {
   collectionName: string;
@@ -5562,188 +5544,21 @@ export const db = {
   },
 
   // ==========================================
-  // FIREBASE / FIRESTORE INTEGRATION & MIGRATION
+  // SUPABASE OFFICIAL DATABASE STATUS (v2)
+  // Firebase/Firestore removido — Supabase é o banco oficial único
   // ==========================================
 
-  getFirebaseStatus() {
+  getDatabaseStatus() {
     return {
-      configured: true,
-      projectId: firebaseConfig.projectId,
-      databaseId: firebaseConfig.firestoreDatabaseId,
-      authDomain: firebaseConfig.authDomain,
-      storageBucket: firebaseConfig.storageBucket,
-      lastMigration: localStorage.getItem('agd_last_firestore_migration') || null
+      configured: isSupabaseEnabled(),
+      provider: 'Supabase (PostgreSQL)',
+      projectUrl: supabaseUrl || '(não configurado em VITE_SUPABASE_URL)',
+      lastSync: localStorage.getItem('agd_last_supabase_sync') || null
     };
   },
 
-  async testFirebaseConnection(): Promise<{ connected: boolean; message: string }> {
-    return testConnection();
+  async testDatabaseConnection(): Promise<{ connected: boolean; message: string }> {
+    const res = await testSupabaseClientConnection();
+    return { connected: res.connected, message: res.message };
   },
-
-  /**
-   * Migra todos os dados do localStorage diretamente para o Firestore provisionado.
-   * Executa em lotes (writeBatch) para otimizar desempenho e respeitar quotas.
-   */
-  async migrateLocalDataToFirestore(
-    onProgress?: (progress: MigrationProgress) => void
-  ): Promise<MigrationResult> {
-    const collectionsToMigrate: Array<{
-      name: string;
-      firestorePath: string;
-      items: any[];
-    }> = [
-        { name: 'Organizações', firestorePath: 'organizations', items: this.getOrganizations() },
-        { name: 'Usuários', firestorePath: 'users', items: this.getUsers() },
-        { name: 'Alunos', firestorePath: 'students', items: readList<Student>(STORAGE_KEYS.STUDENTS) },
-        { name: 'Veículos', firestorePath: 'vehicles', items: readList<Vehicle>(STORAGE_KEYS.VEHICLES) },
-        { name: 'Aulas', firestorePath: 'lessons', items: readList<Lesson>(STORAGE_KEYS.LESSONS) },
-        { name: 'Horários / Slots', firestorePath: 'availableSlots', items: readList<AvailableSlot>(STORAGE_KEYS.SLOTS) },
-        { name: 'Contas a Receber', firestorePath: 'accountsReceivable', items: readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS) },
-        { name: 'Registros de Pagamento', firestorePath: 'paymentRecords', items: readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS) },
-        { name: 'Despesas', firestorePath: 'expenses', items: readList<Expense>(STORAGE_KEYS.EXPENSES) },
-        { name: 'Investimentos', firestorePath: 'investments', items: readList<Investment>(STORAGE_KEYS.INVESTMENTS) },
-        { name: 'Pacotes de Aulas', firestorePath: 'packages', items: readList<PackageOffer>(STORAGE_KEYS.PACKAGES) },
-        { name: 'Logs de Auditoria', firestorePath: 'auditLogs', items: readList<AuditLog>(STORAGE_KEYS.AUDIT) },
-        { name: 'Logs WhatsApp', firestorePath: 'whatsAppLogs', items: readList<WhatsAppReminderLog>(STORAGE_KEYS.WHATSAPP_LOGS) },
-      ];
-
-    const totalItems = collectionsToMigrate.reduce((acc, c) => acc + c.items.length, 0);
-    let processedItems = 0;
-    const details: Record<string, number> = {};
-    const errors: string[] = [];
-
-    const progressState: MigrationProgress = {
-      totalItems,
-      processedItems: 0,
-      percent: 0,
-      currentCollection: 'Iniciando migração...',
-      collections: {},
-      status: 'EM_PROGRESSO',
-    };
-
-    for (const c of collectionsToMigrate) {
-      progressState.collections[c.firestorePath] = {
-        collectionName: c.name,
-        total: c.items.length,
-        migrated: 0,
-        status: 'PENDENTE',
-      };
-    }
-
-    if (onProgress) onProgress({ ...progressState });
-
-    for (const col of collectionsToMigrate) {
-      progressState.currentCollection = `Migrando ${col.name} (${col.items.length} itens)...`;
-      progressState.collections[col.firestorePath].status = 'MIGRANDO';
-      if (onProgress) onProgress({ ...progressState });
-
-      if (col.items.length === 0) {
-        progressState.collections[col.firestorePath].status = 'SUCESSO';
-        details[col.firestorePath] = 0;
-        continue;
-      }
-
-      // Process in batches of up to 250 items to avoid Firestore batch limits
-      const chunkSize = 250;
-      for (let i = 0; i < col.items.length; i += chunkSize) {
-        const chunk = col.items.slice(i, i + chunkSize);
-        const batch = writeBatch(firestoreDb);
-
-        for (const item of chunk) {
-          const docId = String(item.id || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`);
-          const docRef = doc(firestoreDb, col.firestorePath, docId);
-          // Clean item payload: remove undefined values which Firestore rejects
-          const cleanItem = JSON.parse(JSON.stringify(item));
-          batch.set(docRef, cleanItem, { merge: true });
-        }
-
-        try {
-          await batch.commit();
-          processedItems += chunk.length;
-          progressState.processedItems = processedItems;
-          progressState.percent = totalItems > 0 ? Math.round((processedItems / totalItems) * 100) : 100;
-          progressState.collections[col.firestorePath].migrated += chunk.length;
-          if (onProgress) onProgress({ ...progressState });
-        } catch (batchErr) {
-          const msg = `Falha ao migrar lote de ${col.name}: ${batchErr instanceof Error ? batchErr.message : String(batchErr)}`;
-          console.error(msg, batchErr);
-          errors.push(msg);
-          progressState.collections[col.firestorePath].status = 'ERRO';
-          progressState.collections[col.firestorePath].error = msg;
-          try {
-            handleFirestoreError(batchErr, OperationType.WRITE, col.firestorePath);
-          } catch {
-            // Logged via handleFirestoreError
-          }
-        }
-      }
-
-      if (progressState.collections[col.firestorePath].status !== 'ERRO') {
-        progressState.collections[col.firestorePath].status = 'SUCESSO';
-      }
-      details[col.firestorePath] = progressState.collections[col.firestorePath].migrated;
-    }
-
-    const migrationDate = new Date().toISOString();
-    localStorage.setItem('agd_last_firestore_migration', migrationDate);
-
-    progressState.status = errors.length === 0 ? 'CONCLUIDO' : 'ERRO';
-    progressState.currentCollection = errors.length === 0 ? 'Migração concluída com sucesso!' : 'Migração concluída com avisos.';
-    if (onProgress) onProgress({ ...progressState });
-
-    // Registra log de auditoria da migração
-    const currentOrg = this.getOrganizations()[0]?.id || 'org_direcao_certa_01';
-    this.addAuditLog(
-      currentOrg,
-      'SISTEMA',
-      'MIGRACAO_FIRESTORE',
-      'FirestoreDatabase',
-      firebaseConfig.firestoreDatabaseId,
-      `Migrados com sucesso ${processedItems} registros para o banco de dados Firestore.`
-    );
-
-    return {
-      success: errors.length === 0,
-      totalMigrated: processedItems,
-      details,
-      errors,
-      migratedAt: migrationDate,
-    };
-  },
-
-  /**
-   * Lê uma coleção completa diretamente do Firestore
-   */
-  async fetchFromFirestore<T>(collectionPath: string, orgId?: string): Promise<T[]> {
-    try {
-      const colRef = collection(firestoreDb, collectionPath);
-      const q = orgId ? query(colRef, where('organizacaoId', '==', orgId)) : colRef;
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() } as T));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.GET, collectionPath);
-    }
-  },
-
-  /**
-   * Salva ou atualiza um documento isolado no Firestore
-   */
-  async saveToFirestore(collectionPath: string, docId: string, data: any): Promise<void> {
-    try {
-      const cleanData = JSON.parse(JSON.stringify(data));
-      await setDoc(doc(firestoreDb, collectionPath, docId), cleanData, { merge: true });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `${collectionPath}/${docId}`);
-    }
-  },
-};
-
-// Export Firestore instances and utilities for use throughout the application
-export {
-  firestoreDb as firestore,
-  auth,
-  testConnection,
-  handleFirestoreError,
-  OperationType,
-  firebaseConfig,
 };

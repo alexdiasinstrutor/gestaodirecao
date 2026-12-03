@@ -1,0 +1,240 @@
+{
+  "generated_at": "2026-12-01T20:32:00-03:00",
+  "modules": [
+    {
+      "name": "admin",
+      "path": "src/components/admin",
+      "purpose": "Painel Master (SUPER_ADMIN) para gestão de organizações, planos SaaS, usuários, leads, cupons, integridade e migração Supabase",
+      "primary_files": [
+        "src/components/admin/AdminMasterPanel.tsx",
+        "src/components/admin/SaaSPlansTableView.tsx",
+        "src/components/admin/SupabaseMigrationModal.tsx",
+        "src/components/admin/SupabaseLiveView.tsx",
+        "src/components/admin/AdminStudentLeadsView.tsx"
+      ],
+      "functions": [
+        {
+          "name": "runIntegrityScan",
+          "file": "src/components/admin/AdminMasterPanel.tsx",
+          "params": [],
+          "returns": "void",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "handleSavePlan",
+          "file": "src/components/admin/SaaSPlansTableView.tsx",
+          "params": ["e: React.FormEvent"],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "Organization",
+          "fields": [
+            { "name": "id", "type": "string", "required": true },
+            { "name": "nome", "type": "string", "required": true },
+            { "name": "tipo", "type": "OrganizationType", "required": true },
+            { "name": "status", "type": "OrganizationStatus", "required": true },
+            { "name": "plano", "type": "SaaSPlanType", "required": true }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "SUPER_ADMIN ou e-mail master inicia diretamente na aba ADMIN",
+          "location": "src/App.tsx:84-85",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": ["lib", "common"],
+      "algorithms": [],
+      "complexity": "high"
+    },
+    {
+      "name": "auth",
+      "path": "src/components/auth",
+      "purpose": "Login, recuperação de senha, cadastro de instrutores, convite/auto-cadastro de alunos e mapa localizador",
+      "primary_files": [
+        "src/components/auth/LoginScreen.tsx",
+        "src/components/auth/InstructorRegisterModal.tsx",
+        "src/components/auth/StudentSelfRegisterModal.tsx",
+        "src/components/auth/StudentInviteModal.tsx",
+        "src/components/auth/PasswordRecoveryModal.tsx"
+      ],
+      "functions": [
+        {
+          "name": "finalizeLogin",
+          "file": "src/App.tsx",
+          "params": ["user: User"],
+          "returns": "void",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "User",
+          "fields": [
+            { "name": "id", "type": "string", "required": true },
+            { "name": "organizacaoId", "type": "string", "required": true },
+            { "name": "email", "type": "string", "required": true },
+            { "name": "papel", "type": "UserRole", "required": true },
+            { "name": "twoFactorAtivo", "type": "boolean", "required": true }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "Sessão ativa no localStorage válida por 60 minutos",
+          "location": "src/App.tsx:54",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": ["lib", "common"],
+      "algorithms": [],
+      "complexity": "medium"
+    },
+    {
+      "name": "instructor",
+      "path": "src/components/instructor",
+      "purpose": "Operação do instrutor/CFC: dashboard, agenda, alunos, veículos, pacotes, finanças, saúde financeira, demanda geográfica e WhatsApp",
+      "primary_files": [
+        "src/components/instructor/InstructorDashboard.tsx",
+        "src/components/instructor/ScheduleView.tsx",
+        "src/components/instructor/StudentsView.tsx",
+        "src/components/instructor/FinanceView.tsx",
+        "src/components/instructor/FinancialHealthView.tsx",
+        "src/components/instructor/VehiclesView.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Acesso aos módulos controlado pelo plano SaaS da organização via canAccessModule",
+          "location": "src/lib/saasPlans.ts",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": ["lib", "common", "legal"],
+      "algorithms": [],
+      "complexity": "high"
+    },
+    {
+      "name": "student",
+      "path": "src/components/student",
+      "purpose": "Portal do aluno para acompanhamento de aulas, pacotes, pagamentos e contratos",
+      "primary_files": [
+        "src/components/student/StudentPortal.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": ["lib", "common", "legal"],
+      "algorithms": [],
+      "complexity": "medium"
+    },
+    {
+      "name": "legal",
+      "path": "src/legal",
+      "purpose": "Contratos digitais, termos de uso, LGPD, versionamento SHA-256 e aceites eletrônicos",
+      "primary_files": [
+        "src/legal/contractStore.ts",
+        "src/legal/documents.ts",
+        "src/legal/registrationConsent.ts",
+        "src/components/legal/LegalDocument.tsx",
+        "src/components/legal/LegalDocumentsAccess.tsx"
+      ],
+      "functions": [
+        {
+          "name": "loadLegalContracts",
+          "file": "src/legal/contractStore.ts",
+          "params": [],
+          "returns": "Promise<LegalContractVersion[]>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "LegalContractVersion",
+          "fields": [
+            { "name": "id", "type": "string", "required": true },
+            { "name": "content_sha256", "type": "string", "required": true }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [],
+      "dependencies": ["lib"],
+      "algorithms": [],
+      "complexity": "medium"
+    },
+    {
+      "name": "common",
+      "path": "src/components/common",
+      "purpose": "Componentes compartilhados: check-in GPS, mapas, PIX, cupons, 2FA, auditoria e PDFs",
+      "primary_files": [
+        "src/components/common/LessonCheckinView.tsx",
+        "src/components/common/PixQrCodeModal.tsx",
+        "src/components/common/CouponsManager.tsx",
+        "src/components/common/TwoFactorModal.tsx",
+        "src/components/common/AuditLogViewer.tsx"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": ["lib"],
+      "algorithms": [],
+      "complexity": "medium"
+    },
+    {
+      "name": "lib",
+      "path": "src/lib",
+      "purpose": "Persistência local-first, adaptadores Supabase/Firebase, planos SaaS, telemetria GPS e agentes de proteção",
+      "primary_files": [
+        "src/lib/storage.ts",
+        "src/lib/supabaseAdapter.ts",
+        "src/lib/saasPlans.ts",
+        "src/lib/lessonCheckinService.ts",
+        "src/lib/agents/codeGuardAgent.ts"
+      ],
+      "functions": [
+        {
+          "name": "evaluateHardwareForLiveMap",
+          "file": "src/lib/lessonCheckinService.ts",
+          "params": ["options?"],
+          "returns": "HardwareCheckResult",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [],
+      "business_rules": [
+        {
+          "description": "Desativa mapa ao vivo quando RAM < 2GB, CPU < 2 núcleos, conexão 2G/saveData ou sem Canvas 2D",
+          "location": "src/lib/lessonCheckinService.ts:73-105",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": ["evaluateHardwareForLiveMap"],
+      "complexity": "high"
+    },
+    {
+      "name": "hooks",
+      "path": "src/hooks",
+      "purpose": "Hooks React para modo de interface, status online/offline e instalação PWA",
+      "primary_files": [
+        "src/hooks/useInterfaceMode.ts",
+        "src/hooks/useOnlineStatus.ts",
+        "src/hooks/usePWAInstall.ts"
+      ],
+      "functions": [],
+      "entities": [],
+      "business_rules": [],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "low"
+    }
+  ]
+}

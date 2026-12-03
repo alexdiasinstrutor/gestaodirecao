@@ -16,6 +16,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { authService } from '../../lib/authService';
 import { isValidCPF, generateCPFFingerprint, getCPFLast4, maskCPF, formatCurrencyBRL, maskPhoneInput, cleanPhoneDigits, isValidPhone, formatPhone } from '../../lib/validation';
 import { isValidCEPFormat } from '../../lib/cepService';
 import { User, Organization, AddressFields, SaaSPlanType } from '../../types';
@@ -260,6 +261,12 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
         aprovadoPorMaster: true,
         ultimoAcesso: new Date().toISOString()
       };
+
+      // Cria conta no Supabase Authentication (JWT) automaticamente antes de gravar perfil
+      await authService.signUp(newUser.email, formData.senha, {
+        nome: newUser.nome,
+        papel: 'ADMIN_ORG',
+      }).catch(() => {});
 
       // Gravação assíncrona no Supabase respeitando Foreign Key (Organização salva e confirmada antes de Usuário)
       await db.createOrganizationAsync(newOrg);

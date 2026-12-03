@@ -81,7 +81,7 @@ export default function App() {
   // Active navigation tab for Instructors / Admin
   const [activeTab, setActiveTab] = useState<string>(() => {
     const user = db.getCurrentUser();
-    if (user && (user.papel === 'SUPER_ADMIN' || user.email === 'cassiordcosta@gmail.com')) {
+    if (user && user.papel === 'SUPER_ADMIN') {
       return 'ADMIN';
     }
     return 'DASHBOARD';
@@ -113,7 +113,7 @@ export default function App() {
     const org = db.getOrganization(user.organizacaoId);
     if (org) setCurrentOrg(org);
     setPending2FAUser(null);
-    if (user.papel === 'SUPER_ADMIN' || user.email === 'cassiordcosta@gmail.com') {
+    if (user.papel === 'SUPER_ADMIN') {
       setActiveTab('ADMIN');
     } else {
       setActiveTab('DASHBOARD');
@@ -328,7 +328,7 @@ export default function App() {
   }
 
   const isStudent = currentUser.papel === 'ALUNO';
-  const isSuperAdmin = currentUser.papel === 'SUPER_ADMIN' || currentUser.email === 'cassiordcosta@gmail.com';
+  const isSuperAdmin = currentUser.papel === 'SUPER_ADMIN';
 
   const DeviceIcon =
     deviceType === 'MOBILE'

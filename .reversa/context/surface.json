@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-12-01T20:27:30-03:00",
+  "project_root": "C:\\temp\\gestaoad\\site-alex",
+  "languages": [
+    { "name": "TypeScript", "extensions": [".tsx", ".ts"], "file_count": 104 },
+    { "name": "JavaScript", "extensions": [".mjs", ".js", ".jsx"], "file_count": 20 },
+    { "name": "SQL", "extensions": [".sql"], "file_count": 11 },
+    { "name": "HTML/CSS", "extensions": [".html", ".css"], "file_count": 7 }
+  ],
+  "primary_language": "TypeScript",
+  "frameworks": [
+    { "name": "React", "version": "^19.0.1", "source": "package.json" },
+    { "name": "Vite", "version": "^8.3.0", "source": "package.json" },
+    { "name": "Tailwind CSS", "version": "^4.3.3", "source": "package.json" },
+    { "name": "Supabase JS", "version": "^2.49.1", "source": "package.json" },
+    { "name": "Firebase", "version": "^13.0.0", "source": "package.json" },
+    { "name": "Express", "version": "^4.21.2", "source": "package.json" },
+    { "name": "Google GenAI", "version": "^2.4.0", "source": "package.json" }
+  ],
+  "package_manager": "npm",
+  "entry_points": [
+    { "path": "index.html", "type": "html_entry" },
+    { "path": "src/main.tsx", "type": "app_entry" },
+    { "path": "src/App.tsx", "type": "root_component" },
+    { "path": "public/sw.js", "type": "service_worker" }
+  ],
+  "config_files": [
+    "package.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    ".env.example",
+    "vercel.json",
+    "firebase-applet-config.json",
+    "firebase-blueprint.json",
+    "firestore.rules",
+    "metadata.json"
+  ],
+  "database_hints": [
+    { "path": "supabase_schema.sql", "type": "sql_schema" },
+    { "path": "supabase_liberar_permissoes_rls.sql", "type": "sql_rls" },
+    { "path": "supabase_migracao_checkin_gps_20261119.sql", "type": "sql_migration" },
+    { "path": "firestore.rules", "type": "firestore_rules" },
+    { "path": "firebase-blueprint.json", "type": "firebase_blueprint" }
+  ],
+  "test_framework": "Custom Node scripts (.mjs / .test.ts)",
+  "test_file_count": 17,
+  "modules": [
+    "admin",
+    "auth",
+    "instructor",
+    "student",
+    "legal",
+    "common",
+    "lib",
+    "hooks"
+  ],
+  "total_files": 475,
+  "organization_suggestion": {
+    "granularity": "module",
+    "rationale": "Os componentes e serviços estão organizados por domínio funcional em src/components/ (admin, auth, instructor, student, legal, common) e src/legal/.",
+    "signals": [
+      {
+        "type": "top_level_domain_folders",
+        "evidence": [
+          "src/components/admin/",
+          "src/components/auth/",
+          "src/components/instructor/",
+          "src/components/student/",
+          "src/components/legal/",
+          "src/legal/"
+        ]
+      }
+    ],
+    "features": []
+  }
+}
