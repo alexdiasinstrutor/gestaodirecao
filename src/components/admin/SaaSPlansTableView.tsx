@@ -26,7 +26,23 @@ export const SaaSPlansTableView: React.FC = () => {
   const [saveError, setSaveError] = useState('');
   const [plansMap, setPlansMap] = useState<Record<string, SaaSPlanDefinition>>(() => getSaaSPlans());
   const [editingPlan, setEditingPlan] = useState<SaaSPlanDefinition | null>(null);
+  const [priceInput, setPriceInput] = useState<string>('0,00');
+  const [daysInput, setDaysInput] = useState<string>('30');
+  const [studentsLimitInput, setStudentsLimitInput] = useState<string>('0');
+  const [instructorsLimitInput, setInstructorsLimitInput] = useState<string>('0');
   const [successMsg, setSuccessMsg] = useState<string>('');
+
+  const parsePriceToCentavos = (raw: string): number => {
+    const cleaned = raw.replace(/[^\d.,]/g, '').trim();
+    if (!cleaned) return 0;
+    // Se tiver vírgula, trata vírgula como separador decimal e remove pontos de milhar
+    const normalized = cleaned.includes(',')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned;
+    const parsed = Number.parseFloat(normalized);
+    if (!Number.isFinite(parsed) || parsed < 0) return 0;
+    return Math.round(parsed * 100);
+  };
 
   const refreshPlans = () => {
     setPlansMap(getSaaSPlans());
@@ -34,6 +50,10 @@ export const SaaSPlansTableView: React.FC = () => {
 
   const handleOpenEdit = (plan: SaaSPlanDefinition) => {
     setEditingPlan({ ...plan });
+    setPriceInput((plan.precoSugeridoMensalCentavos / 100).toFixed(2).replace('.', ','));
+    setDaysInput(String(plan.diasValidadePadrao));
+    setStudentsLimitInput(String(plan.limiteAlunos));
+    setInstructorsLimitInput(String(plan.limiteInstrutores));
   };
 
   const handleSavePlan = async (e: React.FormEvent) => {
@@ -42,11 +62,18 @@ export const SaaSPlansTableView: React.FC = () => {
 
     if (saving) return;
     setSaving(true); setSaveError('');
+    const updatedPlan: SaaSPlanDefinition = {
+      ...editingPlan,
+      precoSugeridoMensalCentavos: parsePriceToCentavos(priceInput),
+      diasValidadePadrao: Math.max(1, Number.parseInt(daysInput, 10) || 30),
+      limiteAlunos: Math.max(0, Number.parseInt(studentsLimitInput, 10) || 0),
+      limiteInstrutores: Math.max(0, Number.parseInt(instructorsLimitInput, 10) || 0),
+    };
     try {
-    await saveSaaSPlan(editingPlan.id, editingPlan);
+    await saveSaaSPlan(updatedPlan.id, updatedPlan);
     refreshPlans();
     setEditingPlan(null);
-    setSuccessMsg(`Plano "${editingPlan.nome}" atualizado com sucesso!`);
+    setSuccessMsg(`Plano "${updatedPlan.nome}" atualizado com sucesso!`);
     setTimeout(() => setSuccessMsg(''), 4000);
     } catch { setSaveError('Plano preservado neste dispositivo. O banco não confirmou a atualização; tente novamente.'); }
     finally { setSaving(false); }
@@ -336,16 +363,19 @@ export const SaaSPlansTableView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Preço Mensal (R$) *</label>
                   <input aria-label="Preço Mensal (R$) *"
-                    type="number"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     required
-                    value={(editingPlan.precoSugeridoMensalCentavos / 100).toFixed(2)}
-                    onChange={(e) =>
+                    placeholder="Ex: 149,90"
+                    value={priceInput}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^\d.,]/g, '');
+                      setPriceInput(val);
                       setEditingPlan({
                         ...editingPlan,
-                        precoSugeridoMensalCentavos: Math.round(parseFloat(e.target.value || '0') * 100)
-                      })
-                    }
+                        precoSugeridoMensalCentavos: parsePriceToCentavos(val)
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold"
                   />
                 </div>
@@ -353,15 +383,18 @@ export const SaaSPlansTableView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Validade Padrão (Dias) *</label>
                   <input aria-label="Validade Padrão (Dias) *"
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     required
-                    value={editingPlan.diasValidadePadrao}
-                    onChange={(e) =>
+                    value={daysInput}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      setDaysInput(val);
                       setEditingPlan({
                         ...editingPlan,
-                        diasValidadePadrao: parseInt(e.target.value) || 30
-                      })
-                    }
+                        diasValidadePadrao: Math.max(1, Number.parseInt(val, 10) || 30)
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
                   />
                 </div>
@@ -369,15 +402,18 @@ export const SaaSPlansTableView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Limite de Alunos (0 = Ilimitado) *</label>
                   <input aria-label="Limite de Alunos (0 = Ilimitado) *"
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     required
-                    value={editingPlan.limiteAlunos}
-                    onChange={(e) =>
+                    value={studentsLimitInput}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      setStudentsLimitInput(val);
                       setEditingPlan({
                         ...editingPlan,
-                        limiteAlunos: parseInt(e.target.value) || 0
-                      })
-                    }
+                        limiteAlunos: Math.max(0, Number.parseInt(val, 10) || 0)
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
                   />
                 </div>
@@ -385,15 +421,18 @@ export const SaaSPlansTableView: React.FC = () => {
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Limite de Instrutores (0 = Ilimitado) *</label>
                   <input aria-label="Limite de Instrutores (0 = Ilimitado) *"
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     required
-                    value={editingPlan.limiteInstrutores}
-                    onChange={(e) =>
+                    value={instructorsLimitInput}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      setInstructorsLimitInput(val);
                       setEditingPlan({
                         ...editingPlan,
-                        limiteInstrutores: parseInt(e.target.value) || 0
-                      })
-                    }
+                        limiteInstrutores: Math.max(0, Number.parseInt(val, 10) || 0)
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
                   />
                 </div>
