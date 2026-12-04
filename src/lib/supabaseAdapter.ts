@@ -1041,6 +1041,20 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       }
       return;
     }
+
+    // Se aula falhar por FK de veiculo_id ausente no banco, tenta salvar com veiculo_id = null
+    if (
+      table === 'lessons' &&
+      row.veiculo_id &&
+      (error.code === '23503' || error.message?.toLowerCase().includes('foreign key constraint'))
+    ) {
+      const lessonFallback = { ...row, veiculo_id: null };
+      const retryLesson = await supabase.from('lessons').upsert(lessonFallback, { onConflict: 'id' });
+      if (!retryLesson.error) {
+        return;
+      }
+      throw new Error(`[Supabase] ${table}: ${retryLesson.error.message}`);
+    }
     throw new Error(`[Supabase] ${table}: ${error.message}`);
   }
 }
@@ -1129,7 +1143,17 @@ async function supabaseSelect<T>(
 export const supabaseAdapter = {
   async flushPendingWrites(): Promise<{ flushed: number; failed: number; errors: string[] }> {
     const priority = (table: string) =>
-      table === 'organizations' ? 0 : table === 'users' ? 1 : table === 'students' ? 2 : 3;
+      table === 'organizations'
+        ? 0
+        : table === 'users'
+          ? 1
+          : table === 'vehicles' || table === 'students' || table === 'package_offers'
+            ? 2
+            : table === 'lessons' || table === 'accounts_receivable'
+              ? 4
+              : table === 'payment_records'
+                ? 5
+                : 3;
     const snapshot = getPendingWrites().sort((a, b) => priority(a.table) - priority(b.table));
     let flushed = 0;
     let failed = 0;
@@ -1179,6 +1203,25 @@ export const supabaseAdapter = {
 
   // Usuários
   async getUsers(orgId?: string): Promise<User[]> {
+    if (supabase) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData?.session) {
+        const { data, error } = await supabase.rpc('get_public_instructors');
+        if (!error && Array.isArray(data)) {
+          const rows = orgId ? data.filter((r: any) => r.organizacao_id === orgId) : data;
+          return rows.map((r: any) =>
+            rowToUser({
+              ...r,
+              email: '',
+              telefone: '',
+              cpf_ultimos4: '',
+              cpf_fingerprint: '',
+              two_factor_ativo: false,
+            })
+          );
+        }
+      }
+    }
     return supabaseSelect('users', rowToUser, orgId ? { organizacao_id: orgId } : undefined);
   },
   async getUserByEmail(email: string): Promise<User | undefined> {
