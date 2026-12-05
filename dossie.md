@@ -1,8 +1,8 @@
 # DOSSIÊ COMPLETO DO SISTEMA — GESTÃO AD (AUTO DIREÇÃO)
 
-> **Revisão de 23/11/2026 — v8.2 Homologada em Produção (Vercel + Supabase).** Veja a seção 19 para a ativação de RLS no Supabase, classificação alfabética (A–Z), catálogo de 25 despesas/manutenções e o módulo **Check-in & Rota GPS**, e a seção 20 para a sincronização bidirecional resiliente, captura GPS em segundo plano (Wake Lock + áudio silencioso), relatório em grid, mapa OpenStreetMap/ArcGIS sem API key, **Motor de Precisão GPS + Snap-to-Road (OSRM)**, diagnóstico acionável de integridade Master e o **Validador Visual estilo n8n** de conexões e 20 tabelas PostgreSQL (commits `b849e49`, `635c789`, `8b7b76e` e `6593d3c`).
-**Documento Oficial de Registro Técnico, Arquitetura de Software, Interface Adaptativa, Mapa Geográfico (5–40 km), Blindagem Cloud Vault, Frota de Veículos, Pacotes Adicionais e Aulas Extras, Recibos Flexíveis, Check-in & Telemetria GPS com Snap-to-Road, Validador Visual n8n, Ordem Alfabética A–Z, Catálogo de 25 Manutenções, Blindagem Global Anti-Crash (ErrorBoundary), Regras de Negócio e Agentes de Segurança**  
-*Data de Homologação: 23 de Novembro de 2026 | Versão da Plataforma: v8.2 Homologada (Vercel HTTPS + Supabase RLS Ativo + Cloud Sync Vault + GPS Snap-to-Road OSRM + Validador Visual n8n)*
+> **Revisão de 05/12/2026 — v9.0 Homologada em Produção (Vercel + Supabase Auth JWT + RLS Multi-Tenant).** Veja a seção 19 para a ativação inicial de RLS, ordem alfabética (A–Z), catálogo de 25 manutenções e módulo **Check-in & Rota GPS**; a seção 20 para o **Motor de Precisão GPS + Snap-to-Road (OSRM)** e **Validador Visual n8n**; e a **seção 21** para a virada arquitetural **v2** (remoção de Firebase, Supabase Auth JWT, RLS Multi-Tenant estrito e IndexedDB), **reforma completa de UX/UI** (listas compactas, filtros, paginação, auditoria de 24/24 modais com `Esc` e scroll interno, e Dashboard compacta sem rolagem vertical por padrão) e o novo **Recibo / Comprovante de Aula Prática em PDF com assinatura digital, código de validação e disponibilização na tela principal do aluno** (commits `a4cda97` a `39a8818`).
+**Documento Oficial de Registro Técnico, Arquitetura de Software v2 (Supabase Único + Auth JWT + RLS Multi-Tenant + IndexedDB), Interface Adaptativa & UX/UI v9.0, Mapa Geográfico (5–40 km), Blindagem Cloud Vault, Frota de Veículos, Pacotes Adicionais e Aulas Extras, Recibos de Pagamento e Comprovantes de Aula Prática em PDF, Check-in & Telemetria GPS com Snap-to-Road, Validador Visual n8n, Ordem Alfabética A–Z, Catálogo de 25 Manutenções, Blindagem Global Anti-Crash (ErrorBoundary), Regras de Negócio e Agentes de Segurança**  
+*Data de Homologação: 05 de Dezembro de 2026 | Versão da Plataforma: v9.0 Homologada (Vercel HTTPS + Supabase Auth JWT + RLS Multi-Tenant + UX/UI Compacta + Recibo de Aula PDF no Portal do Aluno)*
 
 ---
 
@@ -1576,3 +1576,53 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 - **Build de Produção (`vite build` / `npm run build`):** 2.025 módulos compilados em `814ms`, 0 erros.
 - **`tests/checkin-expenses-sorting.test.ts`:** **11/11 testes aprovados** (incluindo Testes 8–11: filtro futuro-only, preservação não-destrutiva de setup, mapa sem `cartocdn.com`, integridade `SUPER_ADMIN` 100%, remoção de aula órfã, filtro GPS `45m`, anti-teletransporte `135 km/h`, limpeza de *spikes* e amostragem *Snap-to-Road*).
 - **`tests/contract-flow.test.ts`:** **8/8 testes aprovados**.
+
+---
+
+## 21. ATUALIZAÇÃO DE 05/12/2026 — VIRADA ARQUITETURAL v2 (SUPABASE AUTH JWT + RLS MULTI-TENANT + INDEXEDDB), REFORMA UX/UI COMPLETA (24 MODAIS + DASHBOARD COMPACTA) E RECIBO DE AULA PRÁTICA EM PDF NO PORTAL DO ALUNO (v9.0)
+
+### 21.1 Virada Arquitetural v2 — Segurança, Supabase Único, Auth JWT, RLS Multi-Tenant e IndexedDB (`a4cda97`, `2dfc810`, `019ef0d`, `50aba4c`)
+- **Consolidação em Backend Único (Supabase PostgreSQL):**
+  - Removidas integralmente as dependências legadas de Firebase/Firestore do cliente.
+  - Credenciais externalizadas para variáveis de ambiente (`.env`), com suporte simultâneo a prefixos `VITE_SUPABASE_*` e `NEXT_PUBLIC_SUPABASE_*` via `envPrefix` em `vite.config.ts` (garantindo compatibilidade imediata com a Vercel).
+- **Autenticação Real com Supabase Auth JWT (`src/lib/authService.ts`, `LoginScreen.tsx`):**
+  - Fluxos de login, cadastro de instrutor/aluno e recuperação de senha integrados ao Supabase Auth JWT.
+  - Componente opcional de proteção anti-bot (`src/components/common/HCaptchaWidget.tsx`) ativado apenas quando a chave de site está configurada.
+- **Row-Level Security (RLS) Multi-Tenant Estrito em Produção:**
+  - `supabase/migrations/202612010001_enable_rls_multi_tenant.sql`: revogação de acesso aberto `anon`, ativação de RLS em todas as tabelas com `organizacao_id` utilizando as funções `SECURITY DEFINER` `public.current_app_user_role()` e `public.current_app_org_id()`, além de política controlada de onboarding para `organizations` e `users`.
+  - `supabase/migrations/202612030002_public_catalog_rls.sql`: liberação segura de leitura pública estritamente necessária para o catálogo de pacotes e localização de instrutores no auto-cadastro.
+- **Camada IndexedDB e Resiliência de Outbox (`src/lib/idbStorage.ts`, `supabaseAdapter.ts`):**
+  - Adicionada persistência estruturada via IndexedDB para maior capacidade offline.
+  - Ordenação de sincronização na fila outbox e fallback automático em `lessons` (`veiculo_id = null` em caso de violação FK `23503`).
+- **Correção nos Planos SaaS (`AdminMasterPanel.tsx` — `019ef0d`):** Digitação livre de preço e limites nos 4 planos SaaS (`DEMO`, `BASICO`, `AVANCADO`, `MASTER`) sem travamento de máscara.
+- **Documentação Reversa SDD (`_reversa_sdd/`):** Especificações completas geradas com Reversa v1.3.6 (arquitetura, diagramas C4, ERD, dicionário de dados, máquinas de estado, rastreabilidade e ADRs).
+
+### 21.2 Reforma Completa de UX/UI — Listas Compactas, Filtros, Paginação e Padronização de 24 Modais (`ea82d25` a `fd9eb9e`)
+- **Gestão de Alunos (`StudentsView.tsx` — `ea82d25`):** Visualização em **Lista Compacta** como padrão com botão de alternância para **Cards**, filtros combinados (status, pendência de aulas/financeiro e categoria CNH) e paginação configurável (`10`, `20` ou `50` itens por página).
+- **Finanças & DRE (`FinanceView.tsx` — `de7c9d4`, `0a3da3f`):** Separação dedicada entre **A Receber** e **Recibos**, ocultação de títulos cancelados por padrão (com opção de exibição), e adição de filtros e paginação em **A Receber**, **Recibos** e **Despesas**.
+- **Pacotes, Cupons e Painel Master (`PackagesManager.tsx`, `CouponsManager.tsx`, `AdminMasterPanel.tsx` — `0a3da3f`, `6bd9b47`):** Lista compacta em Pacotes, busca/filtros e paginação (`10` itens por página).
+- **Agenda e Saúde Financeira (`ScheduleView.tsx`, `FinancialHealthView.tsx` — `6cb66fd`):** Paginação no *Registro de Aulas Realizadas* e acordeões retráteis nos *4 Pilares* e no *Simulador* de Saúde Financeira.
+- **Padronização Global de Modais e Auditoria 24/24 (`src/index.css`, `src/hooks/useEscapeKey.ts` — `078cda8`, `fd9eb9e`):**
+  - Salvaguarda global em `src/index.css` garantindo `max-height: 92dvh`, cabeçalho fixo (`flex-shrink: 0`) e corpo/formulário com rolagem interna (`min-height: 0; overflow-y: auto`), impedindo cortes de campos e botões em qualquer resolução.
+  - Criação do hook reutilizável `useEscapeKey` e implementação de fechamento via tecla `Esc` em todas as **24 modais** do sistema, validadas ao vivo em navegador real (24/24 aprovadas).
+
+### 21.3 Dashboard Executiva Compacta sem Rolagem Vertical por Padrão (`InstructorDashboard.tsx` — `09d5811`, `d552886`)
+- Reestruturação da tela inicial do instrutor para caber integralmente na altura visível da tela (alinhada ao limite do menu lateral, sem barra de rolagem vertical inicial):
+  - **Barra única de status:** Plano ativo, validade, cupons ativos e atalho do mapa de demanda.
+  - **4 KPIs executivos clicáveis:** *Recebido Total*, *A Receber*, *Alunos Ativos* e *Aulas Hoje*.
+  - **3 cards resumo expansíveis sob demanda:** *Aulas Práticas de Hoje*, *Meus Alunos* e *Despesas Operacionais* — exibem resumo fechado e só expandem a listagem com filtros inline ao clicar para ver detalhes.
+
+### 21.4 Recibo / Comprovante de Aula Prática Realizada por Data (PDF) + Portal do Aluno (`7732bf7`, `39a8818`)
+- **Gerador de PDF A4 (`src/lib/lessonAttendanceReceiptGenerator.ts`):**
+  - Gera declaração formal comprovando que o aluno realizou **1 ou mais aulas práticas** de direção em data(s) e horário(s) específicos (`de X até X`), informando aluno (nome, CPF mascarado, CNH), veículo (`modelo/placa`), instrutor e **cadastro/registro DETRAN**, data por extenso, **assinatura digital do instrutor** (`assinaturaUrl` + `assinaturaConfig`) e **código de validação único** (`AUT-AULA-...`).
+- **Modal do Instrutor (`src/components/common/LessonAttendanceReceiptModal.tsx`):**
+  - Permite adicionar múltiplas linhas de aulas/datas ou importar automaticamente aulas concluídas da agenda (**Importar da Agenda**), pré-visualizar o documento com assinatura e código de validação, e acionar **Baixar PDF (.pdf)**, **Enviar PDF** (Web Share API com fallback), **WhatsApp**, **Copiar Texto**, **Imprimir** e **Disponibilizar Agora** (com opção marcada por padrão para publicar automaticamente na tela principal do aluno).
+  - Integrado na **Agenda & Horários** (`ScheduleView.tsx` — botão geral no *Registro de Aulas Realizadas*, botão por aula realizada e nos cards de aulas concluídas do dia), na ficha do aluno em **Alunos & Progresso** (`StudentsView.tsx`) e no menu **Mais ações ▾** do **Painel Geral** (`InstructorDashboard.tsx`).
+- **Sincronização em Nuvem e Download na Tela Principal do Aluno (`src/types/index.ts`, `supabaseAdapter.ts`, `storage.ts`, `StudentPortal.tsx`):**
+  - Tipo `SavedLessonAttendanceReceipt` persistido localmente (`agd_lesson_attendance_receipts`) e sincronizado na tabela `audit_logs` do Supabase (`entidade: 'LessonAttendanceReceipt'`), 100% compatível com as políticas RLS multi-tenant ativas sem necessidade de nova tabela.
+  - Novo card **Meus Recibos / Comprovantes de Aula** exibido diretamente na tela principal do aluno (`StudentPortal.tsx`, no modo normal e mobile simplificado), listando datas, horários, veículo, instrutor, código de validação e botão **Baixar PDF** em 1 clique com a assinatura digital do instrutor.
+
+### 21.5 Validação Automatizada Final (v9.0 — `39a8818`)
+- **TypeScript (`tsc --noEmit` / `npm run lint`):** 0 erros.
+- **Build de Produção (`vite build` / `npm run build`):** 2.011 módulos compilados em `757ms`, 0 erros.
+- **Produção:** Publicado na branch `main` (`https://github.com/alexdiasinstrutor/gestaodirecao.git`) com deploy automático na Vercel (`https://gestaoad.vercel.app`).
