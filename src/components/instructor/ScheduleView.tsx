@@ -261,6 +261,8 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
 
   // Registro de aulas realizadas
   const [registryStudentFilter, setRegistryStudentFilter] = useState<string>('TODOS');
+  const [registryPage, setRegistryPage] = useState<number>(1);
+  const REGISTRY_PAGE_SIZE = 10;
 
   const [scheduleError, setScheduleError] = useState<string>('');
   const [scheduleSuccess, setScheduleSuccess] = useState<string>('');
@@ -1264,7 +1266,10 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
           </div>
           <select aria-label="Filtrar aulas realizadas por aluno"
             value={registryStudentFilter}
-            onChange={(e) => setRegistryStudentFilter(e.target.value)}
+            onChange={(e) => {
+              setRegistryStudentFilter(e.target.value);
+              setRegistryPage(1);
+            }}
             className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-medium"
           >
             <option value="TODOS">Todos os alunos</option>
@@ -1281,8 +1286,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
             Nenhuma aula realizada registrada ainda.
           </p>
         ) : (
-          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-            {completedLessonsRegistry.slice(0, 100).map(({ lesson: l, student: st, numero, total }) => (
+          <>
+            <div className="space-y-2">
+              {completedLessonsRegistry
+                .slice((registryPage - 1) * REGISTRY_PAGE_SIZE, registryPage * REGISTRY_PAGE_SIZE)
+                .map(({ lesson: l, student: st, numero, total }) => (
               <div
                 key={l.id}
                 className="p-3 rounded-xl border border-emerald-100 bg-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
@@ -1318,7 +1326,36 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+            {completedLessonsRegistry.length > REGISTRY_PAGE_SIZE && (
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-600">
+                <span>
+                  Mostrando <strong>{(registryPage - 1) * REGISTRY_PAGE_SIZE + 1}–{Math.min(registryPage * REGISTRY_PAGE_SIZE, completedLessonsRegistry.length)}</strong> de <strong>{completedLessonsRegistry.length}</strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={registryPage <= 1}
+                    onClick={() => setRegistryPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <span className="font-semibold text-slate-800">
+                    {registryPage}/{Math.ceil(completedLessonsRegistry.length / REGISTRY_PAGE_SIZE)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={registryPage >= Math.ceil(completedLessonsRegistry.length / REGISTRY_PAGE_SIZE)}
+                    onClick={() => setRegistryPage((p) => p + 1)}
+                    className="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

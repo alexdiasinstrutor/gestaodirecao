@@ -22,7 +22,9 @@ import {
   Square,
   Wrench,
   Fuel,
-  Receipt
+  Receipt,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL } from '../../lib/validation';
@@ -128,6 +130,8 @@ export const FinancialHealthView: React.FC<FinancialHealthViewProps> = ({
   }, [healthScore]);
 
   // Simulador de Custo Real por Aula (State)
+  const [showPillarsSection, setShowPillarsSection] = useState<boolean>(false);
+  const [showSimulatorSection, setShowSimulatorSection] = useState<boolean>(false);
   const [simPrecoCombustivel, setSimPrecoCombustivel] = useState<number>(5.89);
   const [simConsumoKmLitro, setSimConsumoKmLitro] = useState<number>(8.5);
   const [simKmPorAula, setSimKmPorAula] = useState<number>(14);
@@ -318,18 +322,28 @@ export const FinancialHealthView: React.FC<FinancialHealthViewProps> = ({
 
       {/* SEÇÃO 1: OS 4 PILARES DA SAÚDE FINANCEIRA DO INSTRUTOR */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-        <div>
-          <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
-            Metodologia Prática de Sucesso
+        <button
+          type="button"
+          onClick={() => setShowPillarsSection((v) => !v)}
+          className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+        >
+          <div>
+            <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
+              Metodologia Prática de Sucesso
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+              Os 4 Pilares da Blindagem Financeira para Autoescola
+            </h2>
+            <p className="text-slate-500 text-xs sm:text-sm mt-1">
+              O passo a passo para o instrutor não trabalhar apenas para pagar contas e nunca ser pego de surpresa.
+            </p>
+          </div>
+          <span className="p-2 rounded-xl bg-slate-100 text-slate-700 shrink-0">
+            {showPillarsSection ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
           </span>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-            Os 4 Pilares da Blindagem Financeira para Autoescola
-          </h2>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            O passo a passo para o instrutor não trabalhar apenas para pagar contas e nunca ser pego de surpresa.
-          </p>
-        </div>
+        </button>
 
+        {showPillarsSection && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Pilar 1: A Regra dos 4 Potes */}
           <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/50 to-white border border-indigo-100 space-y-4">
@@ -512,11 +526,16 @@ export const FinancialHealthView: React.FC<FinancialHealthViewProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* SEÇÃO 2: CALCULADORA INTERATIVA DE CUSTO REAL POR AULA */}
       <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={() => setShowSimulatorSection((v) => !v)}
+          className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left cursor-pointer"
+        >
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 uppercase tracking-wider">
               <Calculator className="w-4 h-4" />
@@ -529,11 +548,13 @@ export const FinancialHealthView: React.FC<FinancialHealthViewProps> = ({
               Descubra exatamente quanto custa cada volta no quarteirão e quanto sobra líquido no seu bolso.
             </p>
           </div>
-          <span className="text-xs bg-blue-50 text-blue-700 font-semibold px-3 py-1.5 rounded-xl border border-blue-100 shrink-0 self-start sm:self-auto">
-            Ajuste os valores para o seu veículo
+          <span className="inline-flex items-center gap-2 text-xs bg-blue-50 text-blue-700 font-semibold px-3 py-1.5 rounded-xl border border-blue-100 shrink-0 self-start sm:self-auto">
+            <span>{showSimulatorSection ? 'Recolher simulador' : 'Abrir simulador'}</span>
+            {showSimulatorSection ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </span>
-        </div>
+        </button>
 
+        {showSimulatorSection && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Parâmetros do Veículo */}
           <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-5 rounded-2xl border border-slate-200/80 text-xs">
@@ -673,6 +694,7 @@ export const FinancialHealthView: React.FC<FinancialHealthViewProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* SEÇÃO 3: CHECKLIST INTERATIVO DE BLINDAGEM */}
