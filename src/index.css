@@ -42,6 +42,20 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Global modal layout & scroll safeguard: prevents clipped fields and hidden footer buttons */
+.fixed.inset-0 > div {
+  max-height: 92dvh;
+}
+.fixed.inset-0 > div.flex-col > div:first-child {
+  flex-shrink: 0;
+}
+.fixed.inset-0 > div.flex-col > form,
+.fixed.inset-0 > div.flex-col > .overflow-y-auto {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
 /* Print styling for formal financial and student performance reports (PDF Export) */
 @media print {
   @page {

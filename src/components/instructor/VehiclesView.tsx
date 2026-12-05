@@ -17,6 +17,7 @@ import {
   Save
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Organization, User, Vehicle, CnhCategory, CNH_CATEGORIES } from '../../types';
 
 interface VehiclesViewProps {
@@ -42,6 +43,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({ currentOrg, currentU
 
   const [, setSyncTick] = useState(0);
   const [showModal, setShowModal] = useState(false);
+  useEscapeKey(() => setShowModal(false), showModal);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');

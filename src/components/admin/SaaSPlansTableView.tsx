@@ -20,12 +20,14 @@ import {
 } from 'lucide-react';
 import { ALL_SYSTEM_MODULES, getSaaSPlans, saveSaaSPlan, resetSaaSPlans, SaaSPlanDefinition } from '../../lib/saasPlans';
 import { formatCurrencyBRL } from '../../lib/validation';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const SaaSPlansTableView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [plansMap, setPlansMap] = useState<Record<string, SaaSPlanDefinition>>(() => getSaaSPlans());
   const [editingPlan, setEditingPlan] = useState<SaaSPlanDefinition | null>(null);
+  useEscapeKey(() => setEditingPlan(null), Boolean(editingPlan));
   const [priceInput, setPriceInput] = useState<string>('0,00');
   const [daysInput, setDaysInput] = useState<string>('30');
   const [studentsLimitInput, setStudentsLimitInput] = useState<string>('0');
