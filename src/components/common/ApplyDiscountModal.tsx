@@ -13,6 +13,7 @@ import { db } from '../../lib/storage';
 import { formatCurrencyBRL } from '../../lib/validation';
 import type { AccountReceivable, Student, DiscountCoupon } from '../../types';
 import type { CouponValidationContext } from '../../lib/coupons';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface ApplyDiscountModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const ApplyDiscountModal: React.FC<ApplyDiscountModalProps> = ({
   actorId,
   onDiscountApplied
 }) => {
+  useEscapeKey(onClose, isOpen && Boolean(account));
   if (!isOpen || !account) return null;
 
   const [mode, setMode] = useState<'COUPON' | 'MANUAL'>('COUPON');

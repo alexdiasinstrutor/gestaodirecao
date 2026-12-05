@@ -27,6 +27,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { db, syncFromSupabase } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatDateBR } from '../../lib/validation';
 import {
   Organization,
@@ -241,6 +242,13 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
 
   // Complete Lesson Modal
   const [showCompleteLessonModal, setShowCompleteLessonModal] = useState<boolean>(false);
+  useEscapeKey(() => {
+    setShowReleaseSlotsModal(false);
+    setShowRemoveSlotsModal(false);
+    setShowSingleSlotModal(false);
+    setShowScheduleModal(false);
+    setShowCompleteLessonModal(false);
+  }, showReleaseSlotsModal || showRemoveSlotsModal || showSingleSlotModal || showScheduleModal || showCompleteLessonModal);
   const [lessonToComplete, setLessonToComplete] = useState<Lesson | null>(null);
   const [completionGrade, setCompletionGrade] = useState<number>(9);
   const [completionNote, setCompletionNote] = useState<string>('');

@@ -36,6 +36,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
   analyzePackageChange,
   applyPackageChangeDecision,
@@ -80,6 +81,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
+  useEscapeKey(() => setActiveStudent(null), Boolean(activeStudent));
 
   // Categorias que possuem pelo menos 1 aluno cadastrado para este instrutor (não polui a barra de menu com categorias vazias)
   const activeStudentCategories = React.useMemo(() => {

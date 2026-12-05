@@ -40,6 +40,7 @@ import type { PaymentReceiptData } from '../../lib/receiptPdfGenerator';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
 import type { PaymentMethod, SignatureConfig } from '../../types';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface PaymentReceiptModalProps {
   isOpen: boolean;
@@ -54,6 +55,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   initialData,
   onReceiptGenerated
 }) => {
+  useEscapeKey(onClose, isOpen);
   if (!isOpen) return null;
 
   const [receiptData, setReceiptData] = useState<PaymentReceiptData>(initialData);

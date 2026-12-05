@@ -14,6 +14,7 @@ import {
 import { db } from '../../lib/storage';
 import { generatePixCopiaECola, getPixQrCodeImageUrl } from '../../lib/whatsapp';
 import type { Organization, User, PixKeyType } from '../../types';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface PixConfigModalProps {
   currentOrg: Organization;
@@ -30,6 +31,7 @@ export const PixConfigModal: React.FC<PixConfigModalProps> = ({
   onClose,
   onSaved
 }) => {
+  useEscapeKey(onClose, isOpen);
   if (!isOpen) return null;
 
   // Determine current active PIX

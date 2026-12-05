@@ -35,6 +35,7 @@ import { normalizeCouponCode, CouponDiscountResult } from '../../lib/coupons';
 import { Student, User, CnhCategory, CNH_CATEGORIES, AddressFields, DiscountCoupon, PackageOffer } from '../../types';
 import { AddressCepFields } from '../common/AddressCepFields';
 import { InstructorLocatorMapModal } from './InstructorLocatorMapModal';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface StudentSelfRegisterModalProps {
   onClose: () => void;
@@ -61,6 +62,7 @@ export const StudentSelfRegisterModal: React.FC<StudentSelfRegisterModalProps> =
 }) => {
   // Controle de Etapas do Cadastro (3 Telas/Passos)
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+  useEscapeKey(onClose);
 
   // Lista de instrutores (mantida internamente apenas para busca por código, nunca listada em dropdown público)
   const [instructorsList, setInstructorsList] = useState<User[]>(() => db.getAllInstructors());

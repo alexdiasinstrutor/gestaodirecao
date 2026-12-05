@@ -28,6 +28,7 @@ import type {
   AccountReceivable
 } from '../../types';
 import { CNH_CATEGORIES } from '../../types';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface AddStudentPackageModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ export const AddStudentPackageModal: React.FC<AddStudentPackageModalProps> = ({
   onSuccess,
   onRequestReceipt
 }) => {
+  useEscapeKey(onClose, isOpen && Boolean(student));
   if (!isOpen || !student) return null;
 
   const [activeTab, setActiveTab] = useState<ModalTab>(initialTab);

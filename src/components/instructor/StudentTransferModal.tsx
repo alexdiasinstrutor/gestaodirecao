@@ -14,6 +14,7 @@ import {
 import { db } from '../../lib/storage';
 import { Student, User, Organization } from '../../types';
 import { formatDateBR } from '../../lib/validation';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface StudentTransferModalProps {
   student: Student;
@@ -30,6 +31,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
   onClose,
   onSuccess
 }) => {
+  useEscapeKey(onClose);
   const orgId = currentOrg.id;
   const allInstructors = db
     .getUsers(orgId)

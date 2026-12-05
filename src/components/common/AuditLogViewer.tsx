@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, FileText, Lock, Download, AlertCircle, X, Search, CheckCircle2 } from 'lucide-react';
 import { AuditLog } from '../../types';
 import { db } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface AuditLogViewerProps {
   orgId: string;
@@ -9,6 +10,7 @@ interface AuditLogViewerProps {
 }
 
 export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }) => {
+  useEscapeKey(onClose);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'AUDIT' | 'LGPD_RIGHTS'>('AUDIT');
   const [exportSuccess, setExportSuccess] = useState<boolean>(false);

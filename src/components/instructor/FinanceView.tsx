@@ -32,6 +32,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { generatePixCopiaECola } from '../../lib/whatsapp';
 import { PackagesManager } from './PackagesManager';
@@ -110,6 +111,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [selectedAccountForQrModal, setSelectedAccountForQrModal] = useState<AccountReceivable | null>(null);
   const [selectedAccountForDiscount, setSelectedAccountForDiscount] = useState<AccountReceivable | null>(null);
   const [showDiscountModal, setShowDiscountModal] = useState<boolean>(false);
+  useEscapeKey(() => {
+    setShowPaymentModal(false);
+    setShowNewExpenseModal(false);
+    setShowNewInvestmentModal(false);
+    setShowEditInvestmentModal(false);
+    setShowNewAccountModal(false);
+  }, showPaymentModal || showNewExpenseModal || showNewInvestmentModal || showEditInvestmentModal || showNewAccountModal);
   const [financeVersion, setFinanceVersion] = useState<number>(0);
 
   const [pixConfig, setPixConfig] = useState(() => db.getEffectivePixConfig(currentOrg, currentUser));
