@@ -13,7 +13,8 @@ import {
   Calendar,
   Car,
   Sparkles,
-  Hash
+  Hash,
+  Send
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatDateBR } from '../../lib/validation';
@@ -28,7 +29,7 @@ import {
   type LessonAttendanceItem,
   type LessonAttendanceReceiptData
 } from '../../lib/lessonAttendanceReceiptGenerator';
-import type { Organization, User, Student, Lesson } from '../../types';
+import type { Organization, User, Student, Lesson, SavedLessonAttendanceReceipt } from '../../types';
 
 interface LessonAttendanceReceiptModalProps {
   isOpen: boolean;
@@ -69,6 +70,12 @@ export const LessonAttendanceReceiptModal: React.FC<LessonAttendanceReceiptModal
   const [observacoes, setObservacoes] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string>('');
+  const [publishToStudentPortal, setPublishToStudentPortal] = useState<boolean>(true);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const [publishedToPortal, setPublishedToPortal] = useState<boolean>(false);
+  const [receiptId] = useState<string>(
+    () => `rcb_aula_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
 
   const [aulas, setAulas] = useState<LessonAttendanceItem[]>(() => {
     if (initialLesson) {
@@ -199,14 +206,79 @@ export const LessonAttendanceReceiptModal: React.FC<LessonAttendanceReceiptModal
     setTimeout(() => setFeedback(''), 3500);
   };
 
+  const publishReceiptToStudentPortal = async (silent = false) => {
+    if (!selectedStudent) return;
+    setIsPublishing(true);
+    try {
+      const saved: SavedLessonAttendanceReceipt = {
+        id: receiptId,
+        organizacaoId: currentOrg.id,
+        alunoId: selectedStudent.id,
+        instrutorId: currentUser.id,
+        codigoValidacao: receiptData.codigoValidacao,
+        dataEmissao: receiptData.dataEmissao,
+        localEmissao: [receiptData.instrutor.cidade, receiptData.instrutor.estado].filter(Boolean).join('/'),
+        aluno: {
+          nome: receiptData.aluno.nome,
+          cpfMascarado: receiptData.aluno.cpfMascarado,
+          telefone: receiptData.aluno.telefone,
+          categoriaCnh: receiptData.aluno.categoriaCnh,
+        },
+        instrutor: {
+          nome: receiptData.instrutor.nome,
+          registroDetran: receiptData.instrutor.registroDetran,
+          documento: receiptData.instrutor.documento,
+          telefone: receiptData.instrutor.telefone,
+          assinaturaUrl: receiptData.instrutor.assinaturaUrl,
+          assinaturaConfig: receiptData.instrutor.assinaturaConfig,
+        },
+        organizacao: {
+          nome: currentOrg.nome,
+          cnpjCpf: currentOrg.cnpjCpf,
+          cidade: currentOrg.cidade,
+          estado: currentOrg.estado,
+        },
+        aulas: receiptData.aulas.map((a) => ({
+          data: a.data,
+          horaInicio: a.horaInicio,
+          horaFim: a.horaFim,
+          veiculoDescricao: a.veiculoDescricao,
+          topico: a.topico,
+          quantidadeAulas: a.quantidadeAulas,
+        })),
+        observacoes: receiptData.observacoes,
+        disponivelParaAluno: true,
+        criadoEm: new Date().toISOString(),
+      };
+      await db.saveLessonAttendanceReceiptAsync(saved);
+      setPublishedToPortal(true);
+      if (!silent) {
+        setFeedback(`Recibo disponibilizado na tela principal de ${selectedStudent.nome} para download em PDF!`);
+        setTimeout(() => setFeedback(''), 5000);
+      }
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
   const handleDownloadPdf = () => {
     downloadLessonAttendancePdf(receiptData);
     registerAudit('COMPROVANTE_AULA_PDF');
-    setFeedback('PDF baixado e código de validação registrado na auditoria!');
-    setTimeout(() => setFeedback(''), 4000);
+    if (publishToStudentPortal) {
+      void publishReceiptToStudentPortal(true);
+    }
+    setFeedback(
+      publishToStudentPortal
+        ? 'PDF baixado, código registrado e disponibilizado na tela principal do aluno!'
+        : 'PDF baixado e código de validação registrado na auditoria!'
+    );
+    setTimeout(() => setFeedback(''), 4500);
   };
 
   const handleSharePdf = async () => {
+    if (publishToStudentPortal) {
+      void publishReceiptToStudentPortal(true);
+    }
     try {
       const doc = generateLessonAttendancePdf(receiptData);
       const blob = doc.output('blob');
@@ -227,6 +299,9 @@ export const LessonAttendanceReceiptModal: React.FC<LessonAttendanceReceiptModal
   };
 
   const handleWhatsApp = () => {
+    if (publishToStudentPortal) {
+      void publishReceiptToStudentPortal(true);
+    }
     const msg = buildLessonAttendanceWhatsAppMessage(receiptData);
     const url = buildWhatsAppLink(receiptData.aluno.telefone, msg);
     registerAudit('COMPROVANTE_AULA_WHATSAPP');
@@ -503,6 +578,43 @@ export const LessonAttendanceReceiptModal: React.FC<LessonAttendanceReceiptModal
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* Disponibilizar na tela principal do aluno */}
+          <div className="p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <label className="flex items-start sm:items-center gap-2 cursor-pointer text-slate-800">
+              <input
+                type="checkbox"
+                checked={publishToStudentPortal}
+                onChange={(e) => setPublishToStudentPortal(e.target.checked)}
+                className="mt-0.5 sm:mt-0 w-4 h-4 rounded accent-blue-600 cursor-pointer shrink-0"
+              />
+              <span className="text-xs font-semibold">
+                Disponibilizar na tela principal do aluno para ele baixar o PDF
+              </span>
+            </label>
+            <button
+              type="button"
+              disabled={!selectedStudent || isPublishing}
+              onClick={() => void publishReceiptToStudentPortal(false)}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                publishedToPortal
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+              } disabled:opacity-50`}
+            >
+              {publishedToPortal ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Disponibilizado ao Aluno</span>
+                </>
+              ) : (
+                <>
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{isPublishing ? 'Enviando...' : 'Disponibilizar Agora'}</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 

@@ -28,7 +28,8 @@ import {
   SignatureConfig,
   LessonCheckinRecord,
   LessonCheckinHardwareMode,
-  LessonGpsPoint
+  LessonGpsPoint,
+  SavedLessonAttendanceReceipt
 } from '../types';
 import { generateCPFFingerprint, maskCPF, formatDateBR } from './validation';
 import { supabaseAdapter } from './supabaseAdapter';
@@ -115,6 +116,7 @@ const STORAGE_KEYS = {
   INSTRUCTOR_COVERAGE: 'agd_instructor_coverage',
   STUDENT_LEADS: 'agd_student_leads',
   LESSON_CHECKINS: 'agd_lesson_checkins',
+  LESSON_ATTENDANCE_RECEIPTS: 'agd_lesson_attendance_receipts',
   SEEDED: 'agd_seeded_v5'
 };
 
@@ -991,7 +993,8 @@ export async function syncFromSupabase(): Promise<{
       packageMetaLogs,
       studentMetaLogs,
       signatureMetaLogs,
-      lessonCheckins
+      lessonCheckins,
+      lessonAttendanceReceiptLogs
     ] = await Promise.all([
       supabaseAdapter.getStudents(),
       supabaseAdapter.getVehicles(),
@@ -1008,7 +1011,8 @@ export async function syncFromSupabase(): Promise<{
       supabaseAdapter.getPackageMetaAuditLogs(),
       supabaseAdapter.getStudentMetaAuditLogs(),
       supabaseAdapter.getSignatureMetaAuditLogs(),
-      supabaseAdapter.getLessonCheckins().catch(() => [] as LessonCheckinRecord[])
+      supabaseAdapter.getLessonCheckins().catch(() => [] as LessonCheckinRecord[]),
+      supabaseAdapter.getLessonAttendanceReceiptAuditLogs().catch(() => [] as AuditLog[])
     ]);
 
     // Aplica backup de assinaturas digitais recuperadas do cofre de auditoria
@@ -1395,6 +1399,38 @@ export async function syncFromSupabase(): Promise<{
     hydrateList(
       STORAGE_KEYS.STUDENT_NOTIFICATIONS,
       Array.from(notifMap.values()).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+    );
+
+    // Sincroniza recibos/comprovantes de aulas disponibilizados aos alunos
+    const localReceipts = readList<SavedLessonAttendanceReceipt>(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS);
+    const receiptMap = new Map<string, SavedLessonAttendanceReceipt>();
+    localReceipts.forEach((r) => receiptMap.set(r.id, r));
+
+    if (lessonAttendanceReceiptLogs && lessonAttendanceReceiptLogs.length > 0) {
+      const sortedLogs = [...lessonAttendanceReceiptLogs].sort((a, b) =>
+        (a.timestamp || '').localeCompare(b.timestamp || '')
+      );
+      for (const log of sortedLogs) {
+        if (!log.detalhes) continue;
+        try {
+          if (log.acao === 'REMOVER_RECIBO_AULA') {
+            const parsedDel = JSON.parse(log.detalhes) as { id?: string };
+            if (parsedDel?.id) receiptMap.delete(parsedDel.id);
+            continue;
+          }
+          const parsed = JSON.parse(log.detalhes) as SavedLessonAttendanceReceipt;
+          if (parsed && parsed.id && parsed.alunoId) {
+            receiptMap.set(parsed.id, parsed);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    hydrateList(
+      STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS,
+      Array.from(receiptMap.values()).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''))
     );
 
     if (accounts && accounts.length > 0) {
@@ -3139,6 +3175,93 @@ export const db = {
       await supabaseAdapter.addAuditLog(auditEntry).catch(console.error);
     }
     notifyDataChange();
+  },
+
+  // Recibos / Comprovantes de Aula Prática disponibilizados ao aluno
+  getLessonAttendanceReceiptsByStudent(alunoId: string): SavedLessonAttendanceReceipt[] {
+    const list = readList<SavedLessonAttendanceReceipt>(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS);
+    return list
+      .filter((r) => r.alunoId === alunoId && r.disponivelParaAluno !== false)
+      .sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  },
+
+  getLessonAttendanceReceiptsByOrg(orgId: string): SavedLessonAttendanceReceipt[] {
+    const list = readList<SavedLessonAttendanceReceipt>(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS);
+    return list
+      .filter((r) => r.organizacaoId === orgId)
+      .sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  },
+
+  async saveLessonAttendanceReceiptAsync(
+    receipt: SavedLessonAttendanceReceipt
+  ): Promise<SavedLessonAttendanceReceipt> {
+    const compactReceipt: SavedLessonAttendanceReceipt = {
+      ...receipt,
+      instrutor: {
+        ...receipt.instrutor,
+        assinaturaUrl:
+          receipt.instrutor.assinaturaUrl && receipt.instrutor.assinaturaUrl.length <= 90000
+            ? receipt.instrutor.assinaturaUrl
+            : undefined
+      }
+    };
+
+    const list = readList<SavedLessonAttendanceReceipt>(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS);
+    const idx = list.findIndex((r) => r.id === compactReceipt.id);
+    if (idx >= 0) {
+      list[idx] = compactReceipt;
+    } else {
+      list.unshift(compactReceipt);
+    }
+    writeList(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS, list);
+    notifyDataChange();
+
+    const auditEntry: AuditLog = {
+      id: compactReceipt.id,
+      organizacaoId: compactReceipt.organizacaoId,
+      usuarioId: compactReceipt.instrutorId,
+      usuarioNome: compactReceipt.instrutor.nome,
+      acao: 'PUBLICAR_RECIBO_AULA',
+      entidade: 'LessonAttendanceReceipt',
+      entidadeId: compactReceipt.alunoId,
+      detalhes: JSON.stringify(compactReceipt),
+      timestamp: compactReceipt.criadoEm
+    };
+
+    if (supabaseAdapter.enabled) {
+      await supabaseAdapter.addAuditLog(auditEntry).catch(console.error);
+    }
+
+    return compactReceipt;
+  },
+
+  async deleteLessonAttendanceReceiptAsync(
+    receiptId: string,
+    orgId: string,
+    actorId: string,
+    actorNome: string
+  ): Promise<void> {
+    const list = readList<SavedLessonAttendanceReceipt>(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS).filter(
+      (r) => r.id !== receiptId
+    );
+    writeList(STORAGE_KEYS.LESSON_ATTENDANCE_RECEIPTS, list);
+    notifyDataChange();
+
+    const auditEntry: AuditLog = {
+      id: `del_${receiptId}`,
+      organizacaoId: orgId,
+      usuarioId: actorId,
+      usuarioNome: actorNome,
+      acao: 'REMOVER_RECIBO_AULA',
+      entidade: 'LessonAttendanceReceipt',
+      entidadeId: receiptId,
+      detalhes: JSON.stringify({ id: receiptId }),
+      timestamp: new Date().toISOString()
+    };
+
+    if (supabaseAdapter.enabled) {
+      await supabaseAdapter.addAuditLog(auditEntry).catch(console.error);
+    }
   },
 
   async cancelLessonByInstructorWithNotificationAsync(

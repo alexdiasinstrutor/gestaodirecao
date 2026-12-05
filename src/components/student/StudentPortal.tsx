@@ -27,7 +27,9 @@ import {
   CalendarClock,
   MessageCircle,
   Navigation,
-  ArrowLeft
+  ArrowLeft,
+  FileCheck2,
+  Download
 } from 'lucide-react';
 import { db, syncFromSupabase } from '../../lib/storage';
 import { canAccessModule } from '../../lib/saasPlans';
@@ -35,13 +37,18 @@ import { LessonCheckinView } from '../common/LessonCheckinView';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { generatePixCopiaECola, getPixQrCodeImageUrl, buildWhatsAppLink } from '../../lib/whatsapp';
 import {
+  downloadLessonAttendancePdf,
+  type LessonAttendanceReceiptData
+} from '../../lib/lessonAttendanceReceiptGenerator';
+import {
   Student,
   User as UserType,
   Organization,
   Lesson,
   AvailableSlot,
   AccountReceivable,
-  StudentNotification
+  StudentNotification,
+  SavedLessonAttendanceReceipt
 } from '../../types';
 import type { CouponValidationContext } from '../../lib/coupons';
 
@@ -138,6 +145,47 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     () => studentNotifications.filter((n) => !n.lida),
     [studentNotifications]
   );
+
+  // Recibos / Comprovantes de Aula Prática disponibilizados pelo instrutor
+  const studentReceipts = useMemo(
+    () => (student ? db.getLessonAttendanceReceiptsByStudent(student.id) : []),
+    [student?.id, portalVersion]
+  );
+  const [showAllStudentReceipts, setShowAllStudentReceipts] = useState<boolean>(false);
+
+  const handleDownloadStudentReceiptPdf = (receipt: SavedLessonAttendanceReceipt) => {
+    const pdfData: LessonAttendanceReceiptData = {
+      numeroComprovante: receipt.id.slice(-8).toUpperCase(),
+      codigoValidacao: receipt.codigoValidacao,
+      dataEmissao: receipt.dataEmissao,
+      aluno: {
+        id: receipt.alunoId,
+        nome: receipt.aluno.nome,
+        cpfMascarado: receipt.aluno.cpfMascarado || student?.cpfMascarado || '',
+        telefone: receipt.aluno.telefone || student?.telefone || '',
+        categoriaCnh: receipt.aluno.categoriaCnh || student?.categoriaCnh || 'B',
+      },
+      instrutor: {
+        ...receipt.instrutor,
+        organizacaoNome: receipt.organizacao?.nome || currentOrg.nome,
+        cidade: receipt.organizacao?.cidade || currentOrg.cidade,
+        estado: receipt.organizacao?.estado || currentOrg.estado,
+        assinaturaUrl: receipt.instrutor.assinaturaUrl || instructor?.assinaturaUrl,
+        assinaturaConfig: receipt.instrutor.assinaturaConfig || instructor?.assinaturaConfig,
+      },
+      aulas: receipt.aulas.map((a, idx) => ({
+        id: `${receipt.id}_a_${idx}`,
+        data: a.data,
+        horaInicio: a.horaInicio,
+        horaFim: a.horaFim,
+        quantidadeAulas: a.quantidadeAulas || 1,
+        veiculoDescricao: a.veiculoDescricao,
+        topico: a.topico,
+      })),
+      observacoes: receipt.observacoes,
+    };
+    downloadLessonAttendancePdf(pdfData);
+  };
 
   // Coupon states for Student
   const [couponCodeInput, setCouponCodeInput] = useState<string>('');
@@ -655,6 +703,83 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* RECIBOS / COMPROVANTES DE AULA DISPONIBILIZADOS PELO INSTRUTOR */}
+      {studentReceipts.length > 0 && (
+        <div className="bg-white rounded-2xl border border-blue-200 p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Meus Recibos / Comprovantes de Aula ({studentReceipts.length})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Comprovantes assinados e disponibilizados pelo seu instrutor para download em PDF.
+                </p>
+              </div>
+            </div>
+            {studentReceipts.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setShowAllStudentReceipts((v) => !v)}
+                className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+              >
+                {showAllStudentReceipts ? 'Mostrar menos' : `Ver todos (${studentReceipts.length})`}
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            {(showAllStudentReceipts ? studentReceipts : studentReceipts.slice(0, 3)).map((rec) => {
+              const totalAulasRec = rec.aulas.reduce((acc, a) => acc + (Number(a.quantidadeAulas) || 1), 0);
+              const firstAula = rec.aulas[0];
+              const datesSummary =
+                rec.aulas.length === 1 && firstAula
+                  ? `${formatDateBR(firstAula.data)} · ${firstAula.horaInicio} às ${firstAula.horaFim}`
+                  : `${rec.aulas.length} data(s) · ${firstAula ? formatDateBR(firstAula.data) : formatDateBR(rec.dataEmissao)}`;
+
+              return (
+                <div
+                  key={rec.id}
+                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900">
+                        Comprovante de {totalAulasRec} aula{totalAulasRec > 1 ? 's' : ''} prática{totalAulasRec > 1 ? 's' : ''}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono text-[10px] font-bold">
+                        {rec.codigoValidacao}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 font-medium">
+                      {datesSummary}
+                      {firstAula?.veiculoDescricao ? ` · ${firstAula.veiculoDescricao}` : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Instrutor: <strong className="text-slate-700">{rec.instrutor.nome}</strong>
+                      {rec.instrutor.registroDetran ? ` (DETRAN: ${rec.instrutor.registroDetran})` : ''} · Emitido em{' '}
+                      {formatDateBR(rec.dataEmissao)}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadStudentReceiptPdf(rec)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>Baixar PDF</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -598,4 +598,47 @@ export interface LessonCheckinRecord {
   atualizadoEm: string;
 }
 
+export interface SavedLessonAttendanceReceiptItem {
+  data: string; // YYYY-MM-DD
+  horaInicio: string; // HH:mm
+  horaFim: string; // HH:mm
+  veiculoDescricao: string;
+  topico?: string;
+  quantidadeAulas?: number;
+}
+
+export interface SavedLessonAttendanceReceipt {
+  id: string;
+  organizacaoId: string;
+  alunoId: string;
+  instrutorId: string;
+  codigoValidacao: string;
+  dataEmissao: string; // YYYY-MM-DD
+  localEmissao?: string;
+  aluno: {
+    nome: string;
+    cpfMascarado?: string;
+    telefone?: string;
+    categoriaCnh?: string;
+  };
+  instrutor: {
+    nome: string;
+    registroDetran?: string;
+    documento?: string;
+    telefone?: string;
+    assinaturaUrl?: string;
+    assinaturaConfig?: SignatureConfig;
+  };
+  organizacao?: {
+    nome: string;
+    cnpjCpf?: string;
+    cidade?: string;
+    estado?: string;
+  };
+  aulas: SavedLessonAttendanceReceiptItem[];
+  observacoes?: string;
+  disponivelParaAluno: boolean;
+  criadoEm: string;
+}
+
 

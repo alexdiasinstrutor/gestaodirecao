@@ -1418,6 +1418,10 @@ export const supabaseAdapter = {
     const list = await supabaseSelect('audit_logs', rowToAudit, { entidade: 'StudentNotification' });
     return list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || '')).slice(0, 500);
   },
+  async getLessonAttendanceReceiptAuditLogs(): Promise<AuditLog[]> {
+    const list = await supabaseSelect('audit_logs', rowToAudit, { entidade: 'LessonAttendanceReceipt' });
+    return list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || '')).slice(0, 500);
+  },
   async getCoverageAuditLogs(): Promise<AuditLog[]> {
     const list = await supabaseSelect('audit_logs', rowToAudit, { entidade: 'InstructorCoverage' });
     return list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || '')).slice(0, 500);
