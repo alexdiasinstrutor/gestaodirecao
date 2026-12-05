@@ -24,10 +24,12 @@ import {
   CalendarRange,
   CalendarClock,
   Repeat,
-  ClipboardCheck
+  ClipboardCheck,
+  FileCheck2
 } from 'lucide-react';
 import { db, syncFromSupabase } from '../../lib/storage';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { LessonAttendanceReceiptModal } from '../common/LessonAttendanceReceiptModal';
 import { formatDateBR } from '../../lib/validation';
 import {
   Organization,
@@ -197,6 +199,11 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
   );
   const [syncVersion, setSyncVersion] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [attendanceReceiptTarget, setAttendanceReceiptTarget] = useState<{
+    studentId?: string;
+    lesson?: Lesson;
+    key: number;
+  } | null>(null);
 
   // Release Modal configuration
   const [showReleaseSlotsModal, setShowReleaseSlotsModal] = useState<boolean>(false);
@@ -1216,9 +1223,26 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
                           </button>
                         </>
                       ) : (
-                        <span className="text-emerald-700 font-semibold text-xs">
-                          Aula finalizada com sucesso
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-emerald-700 font-semibold text-xs">
+                            Aula finalizada com sucesso
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttendanceReceiptTarget({
+                                studentId: activeLesson.alunoId,
+                                lesson: activeLesson,
+                                key: Date.now()
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
+                            title="Emitir comprovante / recibo de aula realizada em PDF"
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>Recibo Aula</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   ) : (
@@ -1272,21 +1296,37 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
               creditadas no plano do aluno. O aluno visualiza este mesmo registro no portal dele.
             </p>
           </div>
-          <select aria-label="Filtrar aulas realizadas por aluno"
-            value={registryStudentFilter}
-            onChange={(e) => {
-              setRegistryStudentFilter(e.target.value);
-              setRegistryPage(1);
-            }}
-            className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-medium"
-          >
-            <option value="TODOS">Todos os alunos</option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nome} ({s.aulasCumpridas}/{s.totalAulasContratadas})
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Filtrar aulas realizadas por aluno"
+              value={registryStudentFilter}
+              onChange={(e) => {
+                setRegistryStudentFilter(e.target.value);
+                setRegistryPage(1);
+              }}
+              className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-medium"
+            >
+              <option value="TODOS">Todos os alunos</option>
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome} ({s.aulasCumpridas}/{s.totalAulasContratadas})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                setAttendanceReceiptTarget({
+                  studentId: registryStudentFilter !== 'TODOS' ? registryStudentFilter : undefined,
+                  key: Date.now()
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              title="Emitir recibo / comprovante de aula realizada por data em PDF"
+            >
+              <FileCheck2 className="w-4 h-4 shrink-0" />
+              <span>Recibo de Aula (PDF)</span>
+            </button>
+          </div>
         </div>
 
         {completedLessonsRegistry.length === 0 ? (
@@ -1331,6 +1371,21 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
                   >
                     {l.concluidaAutomaticamente ? '✓ Registro automático' : `✓ Avaliada${l.notaAula ? ` (nota ${l.notaAula})` : ''}`}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAttendanceReceiptTarget({
+                        studentId: l.alunoId,
+                        lesson: l,
+                        key: Date.now()
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-blue-700 text-white text-[10px] font-bold transition-colors cursor-pointer"
+                    title="Gerar recibo / comprovante PDF desta aula"
+                  >
+                    <FileCheck2 className="w-3 h-3 shrink-0" />
+                    <span>Recibo PDF</span>
+                  </button>
                 </div>
               </div>
             ))}
@@ -2352,6 +2407,17 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({ currentOrg, currentU
             </form>
           </div>
         </div>
+      )}
+      {attendanceReceiptTarget && (
+        <LessonAttendanceReceiptModal
+          key={attendanceReceiptTarget.key}
+          isOpen={true}
+          onClose={() => setAttendanceReceiptTarget(null)}
+          currentOrg={currentOrg}
+          currentUser={currentUser}
+          initialStudentId={attendanceReceiptTarget.studentId}
+          initialLesson={attendanceReceiptTarget.lesson}
+        />
       )}
     </div>
   );

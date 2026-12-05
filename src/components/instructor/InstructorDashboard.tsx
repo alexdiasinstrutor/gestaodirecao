@@ -24,12 +24,14 @@ import {
   Navigation,
   ChevronDown,
   ChevronUp,
-  Search
+  Search,
+  FileCheck2
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { getPlanDetails, canAccessModule } from '../../lib/saasPlans';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
+import { LessonAttendanceReceiptModal } from '../common/LessonAttendanceReceiptModal';
 import { User, Organization } from '../../types';
 
 interface InstructorDashboardProps {
@@ -54,6 +56,7 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   onSwitchToFullMode
 }) => {
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [showAttendanceReceiptModal, setShowAttendanceReceiptModal] = useState(false);
   const [expandedCard, setExpandedCard] = useState<null | 'LESSONS' | 'STUDENTS' | 'EXPENSES'>(null);
   const [dashStudentSearch, setDashStudentSearch] = useState('');
   const [dashStudentStatus, setDashStudentStatus] = useState<'ALL' | 'EM_ANDAMENTO' | 'CONCLUIDO'>('ALL');
@@ -164,7 +167,18 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
               </button>
               {showMoreActions && (
-                <div className="absolute right-0 mt-2 w-52 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-30">
+                <div className="absolute right-0 mt-2 w-56 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      setShowAttendanceReceiptModal(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-blue-50 text-blue-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileCheck2 className="w-4 h-4 text-blue-600" />
+                    <span>Recibo de Aula (PDF)</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -845,6 +859,14 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
               ))}
           </div>
         </div>
+      )}
+      {showAttendanceReceiptModal && (
+        <LessonAttendanceReceiptModal
+          isOpen={true}
+          onClose={() => setShowAttendanceReceiptModal(false)}
+          currentOrg={currentOrg}
+          currentUser={currentUser}
+        />
       )}
     </div>
   );

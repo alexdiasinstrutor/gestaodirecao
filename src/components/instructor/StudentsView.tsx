@@ -33,7 +33,8 @@ import {
   Sparkles,
   Layers,
   ShoppingBag,
-  AlertCircle
+  AlertCircle,
+  FileCheck2
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -49,6 +50,7 @@ import type { Student, User, Organization, StudentSkills, PaymentRecord, CnhCate
 import { CNH_CATEGORIES } from '../../types';
 import { StudentTransferModal } from './StudentTransferModal';
 import { PaymentReceiptModal } from '../common/PaymentReceiptModal';
+import { LessonAttendanceReceiptModal } from '../common/LessonAttendanceReceiptModal';
 import { AddressCepFields } from '../common/AddressCepFields';
 import { ApplyDiscountModal } from '../common/ApplyDiscountModal';
 import { AddStudentPackageModal } from './AddStudentPackageModal';
@@ -78,6 +80,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'EM_ANDAMENTO' | 'CONCLUIDO' | 'PAUSADO'>('ALL');
   const [pendingFilter, setPendingFilter] = useState<'ALL' | 'AULAS_PENDENTES' | 'FINANCEIRO_PENDENTE'>('ALL');
   const [viewMode, setViewMode] = useState<'LIST' | 'CARDS'>('LIST');
+  const [attendanceReceiptStudentId, setAttendanceReceiptStudentId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
@@ -1135,6 +1138,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Recibo Aulas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttendanceReceiptStudentId(activeStudent.id)}
+                  className="flex items-center gap-1 px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                  title="Emitir comprovante / declaração de aulas realizadas por data em PDF com assinatura e código de validação"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Comprovante Aula</span>
+                  <span className="sm:hidden">Comprov.</span>
                 </button>
                 <button
                   type="button"
@@ -2266,6 +2279,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {attendanceReceiptStudentId && (
+        <LessonAttendanceReceiptModal
+          key={attendanceReceiptStudentId}
+          isOpen={true}
+          onClose={() => setAttendanceReceiptStudentId(null)}
+          currentOrg={currentOrg}
+          currentUser={currentUser}
+          initialStudentId={attendanceReceiptStudentId}
+        />
       )}
     </div>
   );
