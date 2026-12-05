@@ -1616,13 +1616,22 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 - **Gerador de PDF A4 (`src/lib/lessonAttendanceReceiptGenerator.ts`):**
   - Gera declaração formal comprovando que o aluno realizou **1 ou mais aulas práticas** de direção em data(s) e horário(s) específicos (`de X até X`), informando aluno (nome, CPF mascarado, CNH), veículo (`modelo/placa`), instrutor e **cadastro/registro DETRAN**, data por extenso, **assinatura digital do instrutor** (`assinaturaUrl` + `assinaturaConfig`) e **código de validação único** (`AUT-AULA-...`).
 - **Modal do Instrutor (`src/components/common/LessonAttendanceReceiptModal.tsx`):**
-  - Permite adicionar múltiplas linhas de aulas/datas ou importar automaticamente aulas concluídas da agenda (**Importar da Agenda**), pré-visualizar o documento com assinatura e código de validação, e acionar **Baixar PDF (.pdf)**, **Enviar PDF** (Web Share API com fallback), **WhatsApp**, **Copiar Texto**, **Imprimir** e **Disponibilizar Agora** (com opção marcada por padrão para publicar automaticamente na tela principal do aluno).
+  - Layout responsivo de alta densidade: **2 colunas no desktop** (`max-w-5xl`, `lg:grid-cols-12` — formulário espaçoso à esquerda e prévia ao vivo + card do Portal do Aluno sempre visíveis à direita, sem cortes) e **2 abas limpas no mobile** (`1. Dados & Aulas` | `2. Prévia & Aluno`), com cabeçalho/rodapé fixos (`max-h-[92dvh]`), scroll interno e fechamento via `Esc` (`useEscapeKey`).
+  - Seletor `<select>` real exibindo **todos os veículos cadastrados do instrutor em ordem alfabética (A–Z)** com modelo, placa, câmbio e categoria CNH + opção `Outro veículo (digitar manualmente...)`, eliminando a limitação do `<datalist>` nativo que filtrava e ocultava os demais veículos.
+  - Campo de quantidade de aulas com digitação livre (normalização no `onBlur`), seletor de aluno em largura ampliada (`sm:col-span-6`) sem truncamento, importação automática da agenda (**Importar da Agenda**) e ações de **Baixar PDF (.pdf)**, **Enviar PDF** (Web Share API com fallback), **WhatsApp**, **Copiar Texto**, **Imprimir** e **Disponibilizar Agora ao Aluno**.
   - Integrado na **Agenda & Horários** (`ScheduleView.tsx` — botão geral no *Registro de Aulas Realizadas*, botão por aula realizada e nos cards de aulas concluídas do dia), na ficha do aluno em **Alunos & Progresso** (`StudentsView.tsx`) e no menu **Mais ações ▾** do **Painel Geral** (`InstructorDashboard.tsx`).
 - **Sincronização em Nuvem e Download na Tela Principal do Aluno (`src/types/index.ts`, `supabaseAdapter.ts`, `storage.ts`, `StudentPortal.tsx`):**
   - Tipo `SavedLessonAttendanceReceipt` persistido localmente (`agd_lesson_attendance_receipts`) e sincronizado na tabela `audit_logs` do Supabase (`entidade: 'LessonAttendanceReceipt'`), 100% compatível com as políticas RLS multi-tenant ativas sem necessidade de nova tabela.
   - Novo card **Meus Recibos / Comprovantes de Aula** exibido diretamente na tela principal do aluno (`StudentPortal.tsx`, no modo normal e mobile simplificado), listando datas, horários, veículo, instrutor, código de validação e botão **Baixar PDF** em 1 clique com a assinatura digital do instrutor.
 
-### 21.5 Validação Automatizada Final (v9.0 — `39a8818`)
+### 21.5 Diretriz Obrigatória Permanente de UX/UI, Responsividade e Garantia de Não-Quebra (`AGENTS.md`)
+- Formalizada em `AGENTS.md` como regra permanente para todas as próximas evoluções da plataforma:
+  - Todas as novas telas e modais devem aplicar o padrão UX/UI homologado (`max-h-[92dvh]`, header/footer fixos, scroll interno, fechamento via `Esc`, responsividade desktop/mobile sem cortes, `<select>` completo em ordem `A–Z` para entidades cadastradas, digitação livre em campos numéricos e paginação/filtros em listas extensas).
+  - Toda entrega exige validação automatizada (`tsc --noEmit`, `vite build` e suítes de regressão) garantindo **não-quebra e preservação integral** das funcionalidades já em produção.
+
+### 21.6 Validação Automatizada Final (v9.0)
 - **TypeScript (`tsc --noEmit` / `npm run lint`):** 0 erros.
-- **Build de Produção (`vite build` / `npm run build`):** 2.011 módulos compilados em `757ms`, 0 erros.
+- **Build de Produção (`vite build` / `npm run build`):** 2.011 módulos compilados em `765ms`, 0 erros.
+- **`tests/lesson-attendance-receipt.test.ts`:** **6/6 testes aprovados** (código de validação, data por extenso PT-BR, PDF A4 válido `%PDF-` com múltiplas aulas, isolamento/persistência por aluno, listagem completa de múltiplos veículos do instrutor e conformidade UX/UI do modal).
+- **`tests/checkin-expenses-sorting.test.ts`:** **11/11 testes aprovados** (regressão completa de ordenação A–Z, 25 manutenções, Check-in GPS, Snap-to-Road e integridade Master).
 - **Produção:** Publicado na branch `main` (`https://github.com/alexdiasinstrutor/gestaodirecao.git`) com deploy automático na Vercel (`https://gestaoad.vercel.app`).

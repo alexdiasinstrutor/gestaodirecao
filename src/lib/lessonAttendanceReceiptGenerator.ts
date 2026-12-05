@@ -1,4 +1,4 @@
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import { formatDateBR } from './validation';
 import type { SignatureConfig } from '../types';
 
