@@ -94,6 +94,8 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('TODOS');
   const [filterPlan, setFilterPlan] = useState<string>('TODOS');
+  const [orgsPage, setOrgsPage] = useState<number>(1);
+  const ORGS_PAGE_SIZE = 10;
   const [resetSuccess, setResetSuccess] = useState<boolean>(false);
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [expandedInstructorId, setExpandedInstructorId] = useState<string | null>(null);
@@ -296,6 +298,12 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
 
     return matchesSearch && matchesStatus && matchesPlan;
   });
+  const totalOrgPages = Math.max(1, Math.ceil(filteredOrganizations.length / ORGS_PAGE_SIZE));
+  const safeOrgPage = Math.min(orgsPage, totalOrgPages);
+  const paginatedOrganizations = filteredOrganizations.slice(
+    (safeOrgPage - 1) * ORGS_PAGE_SIZE,
+    safeOrgPage * ORGS_PAGE_SIZE
+  );
 
   return (
     <div className="space-y-6">
@@ -960,7 +968,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {filteredOrganizations.map((org) => {
+                  {paginatedOrganizations.map((org) => {
                     const planInfo = getPlanDetails(org.plano);
                     const isBlocked = org.status === 'BLOQUEADO';
                     const isPending = org.status === 'PENDENTE_APROVACAO';
@@ -1106,6 +1114,33 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
               </table>
             </div>
           </div>
+
+          {filteredOrganizations.length > ORGS_PAGE_SIZE && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <span>
+                Mostrando <strong>{(safeOrgPage - 1) * ORGS_PAGE_SIZE + 1}–{Math.min(safeOrgPage * ORGS_PAGE_SIZE, filteredOrganizations.length)}</strong> de <strong>{filteredOrganizations.length}</strong> organização(ões)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeOrgPage <= 1}
+                  onClick={() => setOrgsPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  Anterior
+                </button>
+                <span className="font-semibold text-slate-800">Página {safeOrgPage} de {totalOrgPages}</span>
+                <button
+                  type="button"
+                  disabled={safeOrgPage >= totalOrgPages}
+                  onClick={() => setOrgsPage((p) => Math.min(totalOrgPages, p + 1))}
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  Próxima
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

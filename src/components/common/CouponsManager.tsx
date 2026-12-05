@@ -11,8 +11,12 @@ import {
   Wand2,
   CheckCircle2,
   AlertCircle,
-  History
+  History,
+  Search,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { db } from '../../lib/storage';
 import { getSaaSPlans } from '../../lib/saasPlans';
 import { describeCoupon, FREE_PERIOD_PRESETS, generateCouponCode, normalizeCouponCode } from '../../lib/coupons';
@@ -49,6 +53,12 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
   const [formError, setFormError] = useState('');
   const [feedback, setFeedback] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [historyCouponId, setHistoryCouponId] = useState<string | null>(null);
+  const [couponSearch, setCouponSearch] = useState('');
+  const [couponStatusFilter, setCouponStatusFilter] = useState<'ALL' | 'ATIVOS' | 'INATIVOS'>('ALL');
+  const [couponPage, setCouponPage] = useState(1);
+  const COUPONS_PAGE_SIZE = 10;
+
+  useEscapeKey(() => setShowModal(false), showModal);
 
   const emptyForm = (): CouponForm => ({
     codigo: generateCouponCode(isPlatform ? 'GESTAOAD' : 'ALUNO'),
@@ -86,6 +96,27 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
         ? db.getCoupons({ escopo: 'PLATAFORMA' })
         : db.getCoupons({ escopo: 'ALUNO', instrutorId: currentUser.id }),
     [isPlatform, currentUser.id, refreshKey]
+  );
+
+  const filteredCoupons = useMemo(() => {
+    const term = couponSearch.trim().toLowerCase();
+    return coupons.filter((c) => {
+      if (couponStatusFilter === 'ATIVOS' && !c.ativo) return false;
+      if (couponStatusFilter === 'INATIVOS' && c.ativo) return false;
+      if (term) {
+        const matchCode = (c.codigo || '').toLowerCase().includes(term);
+        const matchDesc = (c.descricao || '').toLowerCase().includes(term);
+        if (!matchCode && !matchDesc) return false;
+      }
+      return true;
+    });
+  }, [coupons, couponSearch, couponStatusFilter]);
+
+  const totalCouponPages = Math.max(1, Math.ceil(filteredCoupons.length / COUPONS_PAGE_SIZE));
+  const safeCouponPage = Math.min(couponPage, totalCouponPages);
+  const paginatedCoupons = filteredCoupons.slice(
+    (safeCouponPage - 1) * COUPONS_PAGE_SIZE,
+    safeCouponPage * COUPONS_PAGE_SIZE
   );
 
   const showFeedback = (text: string, type: 'success' | 'error' = 'success') => {
@@ -252,14 +283,52 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
         </div>
       )}
 
+      {/* Barra de Filtros */}
+      {coupons.length > 0 && (
+        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              aria-label="Buscar cupons"
+              type="text"
+              placeholder="Buscar cupom por código ou descrição..."
+              value={couponSearch}
+              onChange={(e) => {
+                setCouponSearch(e.target.value);
+                setCouponPage(1);
+              }}
+              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+            />
+          </div>
+          <select
+            aria-label="Filtrar status de cupom"
+            value={couponStatusFilter}
+            onChange={(e) => {
+              setCouponStatusFilter(e.target.value as any);
+              setCouponPage(1);
+            }}
+            className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+          >
+            <option value="ALL">Status: Todos ({coupons.length})</option>
+            <option value="ATIVOS">Ativos</option>
+            <option value="INATIVOS">Inativos</option>
+          </select>
+        </div>
+      )}
+
       {/* Lista */}
       {coupons.length === 0 ? (
         <div className="p-6 bg-white border border-dashed border-slate-300 rounded-2xl text-center text-xs text-slate-500">
           Nenhum cupom cadastrado ainda. Clique em <strong>Gerar Cupom</strong> para criar o primeiro.
         </div>
+      ) : filteredCoupons.length === 0 ? (
+        <div className="p-6 bg-white border border-slate-200 rounded-2xl text-center text-xs text-slate-500">
+          Nenhum cupom encontrado para os filtros selecionados.
+        </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {coupons.map((c) => {
+          {paginatedCoupons.map((c) => {
             const expired = !!c.validoAte && today > c.validoAte;
             const exhausted = (c.limiteUsos || 0) > 0 && c.usosRealizados >= (c.limiteUsos || 0);
             const statusLabel = !c.ativo ? 'Inativo' : expired ? 'Expirado' : exhausted ? 'Esgotado' : 'Ativo';
@@ -361,6 +430,33 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
             );
           })}
         </div>
+        {filteredCoupons.length > COUPONS_PAGE_SIZE && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+            <span>
+              Mostrando <strong>{(safeCouponPage - 1) * COUPONS_PAGE_SIZE + 1}–{Math.min(safeCouponPage * COUPONS_PAGE_SIZE, filteredCoupons.length)}</strong> de <strong>{filteredCoupons.length}</strong> cupom(ns)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safeCouponPage <= 1}
+                onClick={() => setCouponPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+              </button>
+              <span className="font-semibold text-slate-800">Página {safeCouponPage} de {totalCouponPages}</span>
+              <button
+                type="button"
+                disabled={safeCouponPage >= totalCouponPages}
+                onClick={() => setCouponPage((p) => Math.min(totalCouponPages, p + 1))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+              >
+                Próxima <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+        </>
       )}
 
       {/* Modal de criação/edição */}

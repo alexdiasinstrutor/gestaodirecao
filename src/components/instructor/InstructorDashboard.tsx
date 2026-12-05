@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   DollarSign,
   TrendingUp,
@@ -21,7 +21,8 @@ import {
   Sparkles,
   MapPin,
   Bell,
-  Navigation
+  Navigation,
+  ChevronDown
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
@@ -50,6 +51,7 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   isSimplified = false,
   onSwitchToFullMode
 }) => {
+  const [showMoreActions, setShowMoreActions] = useState(false);
   const orgId = currentOrg.id;
 
   const students = db.getStudents(orgId, currentUser.id);
@@ -135,45 +137,74 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
               <span>Novo Aluno</span>
             </button>
             <button
-              onClick={() => onNavigate('FINANCE')}
-              className="flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target shadow-sm"
-              title="Gerar cupons de desconto para os alunos"
-            >
-              <Ticket className="w-4 h-4 shrink-0" />
-              <span>Gerar Cupom</span>
-            </button>
-            {onOpenPixConfig && (
-              <button
-                onClick={onOpenPixConfig}
-                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target shadow-sm"
-              >
-                <QrCode className="w-4 h-4 shrink-0" />
-                <span>Chave PIX</span>
-              </button>
-            )}
-            {!isSimplified && (
-              <button
-                onClick={() => onNavigate('FINANCE')}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target border border-slate-700"
-              >
-                <Package className="w-4 h-4 text-purple-400 shrink-0" />
-                <span>Pacotes de Aulas</span>
-              </button>
-            )}
-            <button
-              onClick={() => onNavigate('VEHICLES')}
-              className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target border border-slate-700"
-            >
-              <Car className="w-4 h-4 text-sky-400 shrink-0" />
-              <span>Meus Veículos ({vehicles.length})</span>
-            </button>
-            <button
               onClick={onOpenInvite}
               className="flex items-center gap-1.5 px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target border border-slate-600"
             >
               <MessageSquare className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>Convidar Aluno</span>
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowMoreActions((v) => !v)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer touch-target border border-slate-700"
+              >
+                <span>Mais ações</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
+              </button>
+              {showMoreActions && (
+                <div className="absolute right-0 mt-2 w-52 bg-white text-slate-800 rounded-xl shadow-xl border border-slate-200 py-1.5 z-30">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      onNavigate('FINANCE');
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Ticket className="w-4 h-4 text-purple-600" />
+                    <span>Gerar Cupom</span>
+                  </button>
+                  {onOpenPixConfig && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        onOpenPixConfig();
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <QrCode className="w-4 h-4 text-emerald-600" />
+                      <span>Configurar Chave PIX</span>
+                    </button>
+                  )}
+                  {!isSimplified && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        onNavigate('FINANCE');
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Package className="w-4 h-4 text-indigo-600" />
+                      <span>Pacotes de Aulas</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      onNavigate('VEHICLES');
+                    }}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Car className="w-4 h-4 text-sky-600" />
+                    <span>Meus Veículos ({vehicles.length})</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -24,6 +24,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatCurrencyBRL } from '../../lib/validation';
 import {
   Organization,
@@ -60,6 +61,7 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [showModal, setShowModal] = useState<boolean>(false);
+  useEscapeKey(() => setShowModal(false), showModal);
   const [editingPackage, setEditingPackage] = useState<PackageOffer | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
