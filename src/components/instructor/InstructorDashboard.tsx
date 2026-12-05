@@ -22,7 +22,9 @@ import {
   MapPin,
   Bell,
   Navigation,
-  ChevronDown
+  ChevronDown,
+  ChevronUp,
+  Search
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
@@ -52,6 +54,15 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   onSwitchToFullMode
 }) => {
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [expandedCard, setExpandedCard] = useState<null | 'LESSONS' | 'STUDENTS' | 'EXPENSES'>(null);
+  const [dashStudentSearch, setDashStudentSearch] = useState('');
+  const [dashStudentStatus, setDashStudentStatus] = useState<'ALL' | 'EM_ANDAMENTO' | 'CONCLUIDO'>('ALL');
+  const [dashExpenseStatus, setDashExpenseStatus] = useState<'ALL' | 'PAGA' | 'PENDENTE'>('ALL');
+  const [dashLessonStatus, setDashLessonStatus] = useState<'ALL' | 'AGENDADA' | 'CONCLUIDA'>('ALL');
+
+  const toggleCard = (card: 'LESSONS' | 'STUDENTS' | 'EXPENSES') => {
+    setExpandedCard((prev) => (prev === card ? null : card));
+  };
   const orgId = currentOrg.id;
 
   const students = db.getStudents(orgId, currentUser.id);
@@ -99,9 +110,9 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   const overdueAccounts = accounts.filter((a) => a.status === 'VENCIDO');
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3.5">
       {/* Top Banner / Actions */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl p-4 sm:p-6 shadow-xl border border-slate-800">
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-slate-800">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
           <div>
             <span className="text-xs font-bold text-blue-300 tracking-wider uppercase">
@@ -478,250 +489,363 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
         </div>
       )}
 
-      {/* Two Column Layout: Today's Schedule & Quick Cash Flow */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Aulas do Dia */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-600" />
-              Aulas Práticas de Hoje ({todayLessons.length})
+      {/* 3 Compact Collapsible Summary Cards (fits viewport without vertical scroll) */}
+      <div className={`grid grid-cols-1 ${isSimplified ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-3`}>
+        {/* Card 1: Aulas Práticas de Hoje */}
+        <div
+          onClick={() => toggleCard('LESSONS')}
+          className={`bg-white rounded-2xl border p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+            expandedCard === 'LESSONS' ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>Aulas Práticas de Hoje</span>
             </h2>
+            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-[11px]">
+              {todayLessons.length}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            {todayLessons.length === 0
+              ? 'Nenhuma aula agendada para hoje.'
+              : `${todayLessons.filter((l) => l.status !== 'CONCLUIDA').length} agendada(s) · ${todayLessons.filter((l) => l.status === 'CONCLUIDA').length} concluída(s)`}
+          </p>
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
+            <span className="font-bold text-blue-600 inline-flex items-center gap-1">
+              {expandedCard === 'LESSONS' ? (
+                <>Recolher <ChevronUp className="w-3.5 h-3.5" /></>
+              ) : (
+                <>Ver detalhes <ChevronDown className="w-3.5 h-3.5" /></>
+              )}
+            </span>
             <button
-              onClick={() => onNavigate('SCHEDULE')}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onNavigate('SCHEDULE');
+              }}
+              className="font-semibold text-slate-500 hover:text-blue-700 cursor-pointer"
             >
-              Ver Agenda Completa →
+              Agenda →
             </button>
           </div>
+        </div>
 
-          {todayLessons.length === 0 ? (
-            <div className="p-6 text-center text-slate-600 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              <Clock className="w-8 h-8 mx-auto mb-2 text-slate-400" />
-              <p className="text-xs font-medium">Nenhuma aula agendada para hoje até o momento.</p>
+        {/* Card 2: Meus Alunos */}
+        <div
+          onClick={() => toggleCard('STUDENTS')}
+          className={`bg-white rounded-2xl border p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+            expandedCard === 'STUDENTS' ? 'border-emerald-500 ring-2 ring-emerald-100' : 'border-slate-200 hover:border-emerald-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+              <Users className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Meus Alunos</span>
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px]">
+              {students.length}
+            </span>
+          </div>
+          <p className="text-xs text-slate-600">
+            {students.filter((s) => s.status !== 'CONCLUIDO').length} em treinamento · {students.filter((s) => s.status === 'CONCLUIDO').length} formado(s)
+          </p>
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
+            <span className="font-bold text-emerald-700 inline-flex items-center gap-1">
+              {expandedCard === 'STUDENTS' ? (
+                <>Recolher <ChevronUp className="w-3.5 h-3.5" /></>
+              ) : (
+                <>Filtrar / Expandir <ChevronDown className="w-3.5 h-3.5" /></>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onNavigate('STUDENTS');
+              }}
+              className="font-semibold text-slate-500 hover:text-emerald-700 cursor-pointer"
+            >
+              Todos →
+            </button>
+          </div>
+        </div>
+
+        {/* Card 3: Despesas Operacionais (ou Modo Normal no Simplificado) */}
+        {!isSimplified ? (
+          <div
+            onClick={() => toggleCard('EXPENSES')}
+            className={`bg-white rounded-2xl border p-4 shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+              expandedCard === 'EXPENSES' ? 'border-amber-500 ring-2 ring-amber-100' : 'border-slate-200 hover:border-amber-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                <Fuel className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Despesas Operacionais</span>
+              </h2>
+              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[11px]">
+                {expenses.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              Pagas: <strong className="text-slate-900 font-mono">{formatCurrencyBRL(totalDespesasPagasCentavos)}</strong> · {expenses.filter((e) => e.status !== 'PAGA').length} pendente(s)
+            </p>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
+              <span className="font-bold text-amber-700 inline-flex items-center gap-1">
+                {expandedCard === 'EXPENSES' ? (
+                  <>Recolher <ChevronUp className="w-3.5 h-3.5" /></>
+                ) : (
+                  <>Filtrar / Expandir <ChevronDown className="w-3.5 h-3.5" /></>
+                )}
+              </span>
               <button
-                onClick={() => onNavigate('SCHEDULE')}
-                className="mt-2 text-xs text-blue-700 font-bold hover:underline cursor-pointer"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onNavigate('FINANCE');
+                }}
+                className="font-semibold text-slate-500 hover:text-amber-700 cursor-pointer"
               >
+                Finanças →
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+              <LayoutGrid className="w-4 h-4 text-sky-600 shrink-0" />
+              <span>Recursos Avançados</span>
+            </h2>
+            <p className="text-xs text-slate-600">Acesse DRE, Despesas, Pacotes e Relatórios completos.</p>
+            <button
+              type="button"
+              onClick={onSwitchToFullMode}
+              className="w-full py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+            >
+              Abrir Modo Normal
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Expanded Detail Panel (only rendered when a card is clicked) */}
+      {expandedCard === 'LESSONS' && (
+        <div className="bg-white rounded-2xl border border-blue-200 p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in duration-150">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-600" />
+              <span>Aulas Práticas de Hoje ({todayLessons.length})</span>
+            </h3>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Filtrar aulas de hoje"
+                value={dashLessonStatus}
+                onChange={(e) => setDashLessonStatus(e.target.value as any)}
+                className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="ALL">Todas</option>
+                <option value="AGENDADA">Agendadas</option>
+                <option value="CONCLUIDA">Concluídas</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => onNavigate('SCHEDULE')}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Ver Agenda Completa →
+              </button>
+            </div>
+          </div>
+
+          {todayLessons.filter((l) => dashLessonStatus === 'ALL' || l.status === dashLessonStatus).length === 0 ? (
+            <div className="p-5 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
+              Nenhuma aula encontrada para este filtro hoje.{' '}
+              <button onClick={() => onNavigate('SCHEDULE')} className="text-blue-600 font-bold hover:underline cursor-pointer">
                 Liberar horários na agenda
               </button>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {todayLessons.map((lesson) => {
-                const student = students.find((s) => s.id === lesson.alunoId);
-                const vehicle = vehicles.find((v) => v.id === lesson.veiculoId);
-                return (
-                  <div
-                    key={lesson.id}
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50 hover:bg-slate-100/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-mono font-bold text-xs shrink-0">
-                        {lesson.horaInicio}
+            <div className="space-y-2">
+              {todayLessons
+                .filter((l) => dashLessonStatus === 'ALL' || l.status === dashLessonStatus)
+                .map((lesson) => {
+                  const student = students.find((s) => s.id === lesson.alunoId);
+                  const vehicle = vehicles.find((v) => v.id === lesson.veiculoId);
+                  return (
+                    <div
+                      key={lesson.id}
+                      className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-0.5 rounded-lg bg-blue-600 text-white font-mono font-bold shrink-0">
+                          {lesson.horaInicio}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{student?.nome || 'Aluno'}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {lesson.topico} · {vehicle?.modelo.split(' ')[0] || 'Carro'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-slate-900 leading-snug truncate">{student?.nome || 'Aluno'}</p>
-                        <p className="text-xs text-slate-600 font-medium truncate">
-                          {lesson.topico} · {vehicle?.modelo.split(' ')[0] || 'Carro'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-end shrink-0">
                       <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${lesson.status === 'CONCLUIDA'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-blue-100 text-blue-800'
-                          }`}
+                        className={`px-2 py-0.5 rounded-lg text-[11px] font-bold shrink-0 ${
+                          lesson.status === 'CONCLUIDA' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
+                        }`}
                       >
                         {lesson.status === 'CONCLUIDA' ? '✓ Concluída' : 'Agendada'}
                       </span>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           )}
         </div>
+      )}
 
-        {/* Meus Alunos Cadastrados (Visível e Otimizado no Modo Mobile e Normal) */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-3.5">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Meus Alunos Cadastrados ({students.length})</span>
-            </h2>
-            <button
-              onClick={() => onNavigate('STUDENTS')}
-              className="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
-            >
-              Ver Detalhes →
-            </button>
+      {expandedCard === 'STUDENTS' && (
+        <div className="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in duration-150">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Users className="w-4 h-4 text-emerald-600" />
+              <span>Meus Alunos ({students.length})</span>
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                <input
+                  aria-label="Filtrar alunos na dashboard"
+                  type="text"
+                  placeholder="Buscar aluno..."
+                  value={dashStudentSearch}
+                  onChange={(e) => setDashStudentSearch(e.target.value)}
+                  className="pl-8 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+              <select
+                aria-label="Filtrar status de alunos"
+                value={dashStudentStatus}
+                onChange={(e) => setDashStudentStatus(e.target.value as any)}
+                className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="ALL">Status: Todos</option>
+                <option value="EM_ANDAMENTO">Em Treinamento</option>
+                <option value="CONCLUIDO">Formados</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => onNavigate('STUDENTS')}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Ver Lista Completa →
+              </button>
+            </div>
           </div>
 
-          {students.length === 0 ? (
-            <div className="p-6 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-2">
-              <Users className="w-8 h-8 mx-auto text-slate-400" />
-              <p className="text-xs font-semibold text-slate-700">Nenhum aluno cadastrado no momento.</p>
-              <p className="text-xs text-slate-500">
-                Envie seu link de indicação ou cadastre novos alunos para iniciar o treinamento.
-              </p>
-              <div className="pt-2 flex justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenInvite}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  Compartilhar Link
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenNewStudent}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  Novo Aluno
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {students.slice(0, 5).map((student) => {
+          <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+            {students
+              .filter((s) => {
+                if (dashStudentStatus !== 'ALL' && s.status !== dashStudentStatus) return false;
+                const q = dashStudentSearch.trim().toLowerCase();
+                return !q || s.nome.toLowerCase().includes(q) || (s.pacoteNome || '').toLowerCase().includes(q);
+              })
+              .slice(0, 8)
+              .map((student) => {
                 const studentLessons = lessons.filter((l) => l.alunoId === student.id && l.status === 'CONCLUIDA');
                 const whatsappUrl = buildWhatsAppLink(student.telefone, `Olá ${student.nome}, sou seu instrutor!`) || null;
-
                 return (
-                  <div
-                    key={student.id}
-                    className="p-3 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/80 rounded-xl transition-colors space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-slate-900 text-xs truncate">{student.nome}</span>
-                          <span className="px-1.5 py-0.2 rounded bg-slate-900 text-white font-mono text-[10px] shrink-0">
-                            CNH {student.categoriaCnh}
-                          </span>
-                          <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${
-                            student.status === 'CONCLUIDO'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}>
-                            {student.status === 'CONCLUIDO' ? 'Formado' : 'Em Treinamento'}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 font-mono mt-0.5">
-                          CPF: {student.cpfMascarado || student.cpfFingerprint}
-                        </p>
+                  <div key={student.id} className="px-3 py-2.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-900 truncate">{student.nome}</span>
+                        <span className="px-1.5 py-0.2 rounded bg-slate-900 text-white font-mono text-[10px]">
+                          CNH {student.categoriaCnh}
+                        </span>
+                        <span className="text-[11px] text-slate-500 truncate">
+                          · {student.pacoteNome || `Pacote CNH ${student.categoriaCnh}`}
+                        </span>
                       </div>
-
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono font-bold text-slate-700 text-[11px]">
+                        {studentLessons.length}/{student.totalAulasContratadas || 20} aulas
+                      </span>
                       {whatsappUrl && (
                         <a
                           href={whatsappUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shrink-0 shadow-xs transition-colors"
-                          title="Falar no WhatsApp com o aluno"
+                          className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold inline-flex items-center gap-1"
                         >
                           <MessageSquare className="w-3 h-3" />
                           <span>WhatsApp</span>
                         </a>
                       )}
                     </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-600 border-t border-slate-200/60 pt-1.5">
-                      <span className="truncate font-medium text-slate-700">
-                        📦 {student.pacoteNome || `Pacote CNH ${student.categoriaCnh}`}
-                      </span>
-                      <span className="font-bold text-slate-900 shrink-0 ml-2">
-                        {studentLessons.length}/{student.totalAulasContratadas || 20} aulas
-                      </span>
-                    </div>
                   </div>
                 );
               })}
-              {students.length > 5 && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('STUDENTS')}
-                  className="w-full py-2 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50/70 hover:bg-blue-50 rounded-xl border border-blue-100 transition-colors cursor-pointer"
-                >
-                  Ver todos os {students.length} alunos →
-                </button>
-              )}
-            </div>
-          )}
+          </div>
         </div>
+      )}
 
-        {/* Resumo de Despesas Recentes (Modo Normal) ou Card de Expansão (Modo Simplificado) */}
-        {!isSimplified ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-4">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Fuel className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Despesas e Gastos Operacionais</span>
-              </h2>
+      {expandedCard === 'EXPENSES' && !isSimplified && (
+        <div className="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in duration-150">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Fuel className="w-4 h-4 text-amber-600" />
+              <span>Despesas e Gastos Operacionais ({expenses.length})</span>
+            </h3>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Filtrar status de despesas"
+                value={dashExpenseStatus}
+                onChange={(e) => setDashExpenseStatus(e.target.value as any)}
+                className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="ALL">Status: Todas</option>
+                <option value="PAGA">Pagas</option>
+                <option value="PENDENTE">Pendentes</option>
+              </select>
               <button
+                type="button"
                 onClick={() => onNavigate('FINANCE')}
-                className="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer self-start sm:self-auto"
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
                 Ver Finanças & DRE →
               </button>
             </div>
+          </div>
 
-            <div className="space-y-2.5">
-              {expenses.slice(0, 4).map((exp) => (
-                <div
-                  key={exp.id}
-                  className="p-3 rounded-xl border border-slate-100 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                >
+          <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+            {expenses
+              .filter((e) => dashExpenseStatus === 'ALL' || e.status === dashExpenseStatus)
+              .slice(0, 8)
+              .map((exp) => (
+                <div key={exp.id} className="px-3 py-2.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 leading-snug break-words">{exp.descricao}</p>
-                    <p className="text-xs text-slate-600 flex flex-wrap items-center gap-1 mt-0.5">
-                      <span className="font-semibold text-slate-700">{exp.categoria.replace(/_/g, ' ')}</span>
-                      <span className="text-slate-400">·</span>
-                      <span>Vencimento: {formatDateBR(exp.dataVencimento)}</span>
+                    <p className="font-bold text-slate-900 truncate">{exp.descricao}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {exp.categoria.replace(/_/g, ' ')} · Venc: {formatDateBR(exp.dataVencimento)}
                     </p>
                   </div>
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200/60 shrink-0">
-                    <p className="font-bold text-slate-900 font-mono text-sm">
-                      {formatCurrencyBRL(exp.valorCentavos)}
-                    </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono font-bold text-slate-900">{formatCurrencyBRL(exp.valorCentavos)}</span>
                     <span
-                      className={`inline-block text-xs font-bold px-2.5 py-1 rounded-lg ${exp.status === 'PAGA'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                        }`}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                        exp.status === 'PAGA' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                      }`}
                     >
                       {exp.status}
                     </span>
                   </div>
                 </div>
               ))}
-            </div>
           </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <LayoutGrid className="w-4 h-4 text-sky-600 shrink-0" />
-                <span>Recursos Avançados (Finanças, DRE & Relatórios)</span>
-              </h2>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Você está no <strong>Modo Mobile Simplificado</strong> com foco nas aulas e cobranças rápidas do dia.
-                Para acessar o controle de despesas, saúde financeira, pacotes, relatórios IRPF e todos os menus, ative o <strong>Modo Normal</strong>.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onSwitchToFullMode}
-              className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer touch-target shadow-xs"
-            >
-              <LayoutGrid className="w-4 h-4 text-sky-400" />
-              <span>Abrir Modo Normal (Todos os Menus)</span>
-            </button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
