@@ -86,6 +86,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [receivablesPage, setReceivablesPage] = useState<number>(1);
   const [paymentsSearch, setPaymentsSearch] = useState<string>('');
   const [paymentsPage, setPaymentsPage] = useState<number>(1);
+  const [expensesSearch, setExpensesSearch] = useState<string>('');
+  const [expensesStatus, setExpensesStatus] = useState<'ALL' | 'PAGA' | 'PENDENTE'>('ALL');
+  const [expensesPage, setExpensesPage] = useState<number>(1);
   const FINANCE_PAGE_SIZE = 10;
 
   // IRPF & Receipt states
@@ -158,6 +161,23 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const paginatedPayments = filteredPayments.slice(
     (safePaymentsPage - 1) * FINANCE_PAGE_SIZE,
     safePaymentsPage * FINANCE_PAGE_SIZE
+  );
+
+  const filteredExpenses = expenses.filter((exp) => {
+    if (expensesStatus !== 'ALL' && exp.status !== expensesStatus) return false;
+    const term = expensesSearch.trim().toLowerCase();
+    if (term) {
+      const matchDesc = (exp.descricao || '').toLowerCase().includes(term);
+      const matchCat = (exp.categoria || '').toLowerCase().includes(term);
+      if (!matchDesc && !matchCat) return false;
+    }
+    return true;
+  });
+  const totalExpensesPages = Math.max(1, Math.ceil(filteredExpenses.length / FINANCE_PAGE_SIZE));
+  const safeExpensesPage = Math.min(expensesPage, totalExpensesPages);
+  const paginatedExpenses = filteredExpenses.slice(
+    (safeExpensesPage - 1) * FINANCE_PAGE_SIZE,
+    safeExpensesPage * FINANCE_PAGE_SIZE
   );
 
   // Totals
@@ -1074,9 +1094,40 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </div>
           </div>
 
+          {/* Barra de Filtros de Despesas */}
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                aria-label="Buscar despesas"
+                type="text"
+                placeholder="Buscar despesa por descrição ou categoria..."
+                value={expensesSearch}
+                onChange={(e) => {
+                  setExpensesSearch(e.target.value);
+                  setExpensesPage(1);
+                }}
+                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+              />
+            </div>
+            <select
+              aria-label="Filtrar status de despesa"
+              value={expensesStatus}
+              onChange={(e) => {
+                setExpensesStatus(e.target.value as any);
+                setExpensesPage(1);
+              }}
+              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+            >
+              <option value="ALL">Status: Todos ({expenses.length})</option>
+              <option value="PAGA">Pagas</option>
+              <option value="PENDENTE">Pendentes</option>
+            </select>
+          </div>
+
           {/* Mobile Card Stack for Expenses */}
           <div className="md:hidden space-y-3">
-            {expenses.map((exp) => {
+            {paginatedExpenses.map((exp) => {
               const vehicle = vehicles.find((v) => v.id === exp.veiculoId);
               return (
                 <div key={exp.id} className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs space-y-2.5">
@@ -1136,7 +1187,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {expenses.map((exp) => {
+                  {paginatedExpenses.map((exp) => {
                     const vehicle = vehicles.find((v) => v.id === exp.veiculoId);
                     return (
                       <tr key={exp.id} className="hover:bg-slate-50/70 transition-colors">
@@ -1171,6 +1222,33 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               </table>
             </div>
           </div>
+
+          {filteredExpenses.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <span>
+                Mostrando <strong>{(safeExpensesPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safeExpensesPage * FINANCE_PAGE_SIZE, filteredExpenses.length)}</strong> de <strong>{filteredExpenses.length}</strong> despesa(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeExpensesPage <= 1}
+                  onClick={() => setExpensesPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+                </button>
+                <span className="font-semibold text-slate-800">Página {safeExpensesPage} de {totalExpensesPages}</span>
+                <button
+                  type="button"
+                  disabled={safeExpensesPage >= totalExpensesPages}
+                  onClick={() => setExpensesPage((p) => Math.min(totalExpensesPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  Próxima <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

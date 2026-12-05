@@ -16,7 +16,12 @@ import {
   ToggleLeft,
   ToggleRight,
   X,
-  FileCheck
+  FileCheck,
+  Search,
+  List,
+  LayoutGrid,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL } from '../../lib/validation';
@@ -57,6 +62,29 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
   const [showModal, setShowModal] = useState<boolean>(false);
   const [editingPackage, setEditingPackage] = useState<PackageOffer | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ATIVOS' | 'PAUSADOS'>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [viewMode, setViewMode] = useState<'LIST' | 'CARDS'>('LIST');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const PAGE_SIZE = 10;
+
+  const activeCategories = Array.from(new Set(packages.map((p) => p.categoriaCnh).filter(Boolean)));
+  const filteredPackages = packages.filter((pkg) => {
+    if (statusFilter === 'ATIVOS' && !pkg.ativo) return false;
+    if (statusFilter === 'PAUSADOS' && pkg.ativo) return false;
+    if (categoryFilter !== 'ALL' && pkg.categoriaCnh !== categoryFilter) return false;
+    const term = searchTerm.trim().toLowerCase();
+    if (term) {
+      const matchName = (pkg.nome || '').toLowerCase().includes(term);
+      const matchDesc = (pkg.descricao || '').toLowerCase().includes(term);
+      if (!matchName && !matchDesc) return false;
+    }
+    return true;
+  });
+  const totalPages = Math.max(1, Math.ceil(filteredPackages.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPackages = filteredPackages.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const [form, setForm] = useState<{
     nome: string;
@@ -239,9 +267,173 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
       )}
 
       {saveError && <p role="alert" className="p-4 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-sm">{saveError}</p>}
-      {/* Packages Grid */}
+
+      {/* Barra de Filtros e Alternador Lista/Cards */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            aria-label="Buscar pacotes"
+            type="text"
+            placeholder="Buscar pacote por nome ou descrição..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filtrar por status do pacote"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as any);
+              setCurrentPage(1);
+            }}
+            className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+          >
+            <option value="ALL">Status: Todos ({packages.length})</option>
+            <option value="ATIVOS">Liberados</option>
+            <option value="PAUSADOS">Pausados</option>
+          </select>
+          {activeCategories.length > 0 && (
+            <select
+              aria-label="Filtrar por categoria CNH"
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+            >
+              <option value="ALL">CNH: Todas</option>
+              {activeCategories.map((cat) => (
+                <option key={cat} value={cat}>CNH {cat}</option>
+              ))}
+            </select>
+          )}
+          <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode('LIST')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Lista
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('CARDS')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'CARDS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Cards
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {filteredPackages.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          Nenhum pacote encontrado para os filtros selecionados.
+        </div>
+      ) : viewMode === 'LIST' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[11px]">
+                <tr>
+                  <th className="py-3 px-4">Pacote</th>
+                  <th className="py-3 px-3">CNH / Aulas</th>
+                  <th className="py-3 px-3">Valor Total</th>
+                  <th className="py-3 px-3">Pagamento</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paginatedPackages.map((pkg) => {
+                  const paymentInfo = getPaymentLabel(pkg.formaPagamento);
+                  const enrolledCount = students.filter((s) => s.pacoteId === pkg.id).length;
+                  return (
+                    <tr key={pkg.id} className={`hover:bg-slate-50/70 transition-colors ${!pkg.ativo ? 'opacity-70 bg-slate-50/40' : ''}`}>
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-slate-900">{pkg.nome}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {pkg.instrutorNome || 'Geral CFC'} · {enrolledCount} matrícula(s)
+                        </p>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[11px] font-bold mr-1.5">
+                          CNH {pkg.categoriaCnh}
+                        </span>
+                        <span className="text-slate-700 font-semibold">{pkg.totalAulas} aulas</span>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="font-mono font-black text-slate-900">{formatCurrencyBRL(pkg.valorCentavos)}</span>
+                        <span className="block text-[11px] text-blue-700 font-mono">
+                          {formatCurrencyBRL(Math.round(pkg.valorCentavos / (pkg.totalAulas || 1)))}/aula
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className={`inline-block px-2 py-0.5 rounded-lg text-[11px] font-semibold ${paymentInfo.color}`}>
+                          {paymentInfo.label}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(pkg)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                          {pkg.ativo ? (
+                            <>
+                              <ToggleRight className="w-5 h-5 text-emerald-600" />
+                              <span className="text-emerald-700">Liberado</span>
+                            </>
+                          ) : (
+                            <>
+                              <ToggleLeft className="w-5 h-5 text-slate-400" />
+                              <span className="text-slate-500">Pausado</span>
+                            </>
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(pkg)}
+                            className="p-1.5 text-slate-500 hover:text-blue-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                            title="Editar pacote"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(pkg)}
+                            className="p-1.5 text-slate-500 hover:text-red-600 rounded-lg hover:bg-slate-100 cursor-pointer"
+                            title="Excluir pacote"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      /* Packages Grid */
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {packages.map((pkg) => {
+        {paginatedPackages.map((pkg) => {
           const paymentInfo = getPaymentLabel(pkg.formaPagamento);
           const enrolledCount = students.filter((s) => s.pacoteId === pkg.id).length;
           const isMine = !pkg.instrutorId || pkg.instrutorId === currentUser.id;
@@ -374,6 +566,34 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
           );
         })}
       </div>
+      )}
+
+      {filteredPackages.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+          <span>
+            Mostrando <strong>{(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredPackages.length)}</strong> de <strong>{filteredPackages.length}</strong> pacote(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+            </button>
+            <span className="font-semibold text-slate-800">Página {safePage} de {totalPages}</span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              Próxima <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Package Creation/Edit Modal */}
       {showModal && (
