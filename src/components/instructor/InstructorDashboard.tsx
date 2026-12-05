@@ -209,88 +209,46 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
         </div>
       </div>
 
-      {/* SaaS Plan & Coupons Quick Status Card */}
-      <div className="bg-gradient-to-r from-purple-900/10 via-indigo-900/5 to-blue-900/10 border border-purple-200/80 rounded-2xl p-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700 border border-purple-200 shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-900">Seu Plano:</span>
-                <span className={`px-2 py-0.5 rounded-full border text-xs font-extrabold ${planDetails.corBadge}`}>
-                  {planDetails.nome}
-                </span>
-                {currentOrg.status === 'TESTE' && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">
-                    Período de Teste
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-700 font-medium mt-1">
-                {currentOrg.dataVencimentoPlano ? (
-                  <>
-                    Próxima Cobrança / Validade: <strong className="text-slate-900 font-mono font-bold">{formatDateBR(currentOrg.dataVencimentoPlano)}</strong>
-                    {currentOrg.valorMensalidadeCentavos !== undefined && currentOrg.valorMensalidadeCentavos > 0 && (
-                      <span> · Mensalidade: <strong className="text-slate-900 font-mono font-bold">{formatCurrencyBRL(currentOrg.valorMensalidadeCentavos)}</strong></span>
-                    )}
-                  </>
-                ) : (
-                  'Validade da Assinatura: Contínua / Indeterminada'
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-purple-100 shrink-0">
-            <div className="text-left sm:text-right">
-              <span className="text-xs uppercase font-extrabold text-purple-800 block">Cupons de Alunos</span>
-              <span className="text-sm font-extrabold text-slate-900">
-                {instructorCoupons.length} gerado(s) <span className="text-xs font-medium text-slate-600">({activeCouponsCount} ativos · {totalCouponsUsed} resgates)</span>
-              </span>
-            </div>
-            <button
-              onClick={() => onNavigate('FINANCE')}
-              className="flex items-center gap-1 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-xs"
-            >
-              <Ticket className="w-3.5 h-3.5" />
-              <span>Gerenciar</span>
-            </button>
-          </div>
+      {/* Compact Status Strip: Plan, Coupons & Geo Demand */}
+      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`px-2.5 py-0.5 rounded-full border font-extrabold ${planDetails.corBadge}`}>
+            {planDetails.nome}
+          </span>
+          {currentOrg.status === 'TESTE' && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">
+              Teste
+            </span>
+          )}
+          {currentOrg.dataVencimentoPlano && (
+            <span className="text-slate-500 hidden sm:inline">
+              Validade: <strong className="text-slate-800 font-mono">{formatDateBR(currentOrg.dataVencimentoPlano)}</strong>
+            </span>
+          )}
+          <span className="text-slate-300 hidden sm:inline">|</span>
+          <button
+            type="button"
+            onClick={() => onNavigate('FINANCE')}
+            className="inline-flex items-center gap-1 text-purple-700 hover:text-purple-900 font-semibold cursor-pointer"
+          >
+            <Ticket className="w-3.5 h-3.5" />
+            <span>{instructorCoupons.length} cupom(ns) ({activeCouponsCount} ativo)</span>
+          </button>
         </div>
-      </div>
 
-      {/* Card de Acesso Rápido: Mapa de Alunos, Área de Atendimento (5–40 km) & Mensagens/Notificações */}
-      <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-blue-950 text-white rounded-2xl p-4 border border-emerald-800/50 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
-            <MapPin className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs sm:text-sm font-extrabold text-white">
-                Mapa de Alunos, Cidades Atendidas ({savedCoverage?.raioAtendimentoKm || 20} km) & Notificações
-              </span>
-              {studentLeads.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-extrabold flex items-center gap-1">
-                  <Bell className="w-3 h-3" />
-                  <span>{studentLeads.length} aluno(s) procurando instrutor!</span>
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Veja no mapa quantos alunos e instrutores existem por cidade e bairro, configure seu raio de 5 a 40 km e atenda novos alunos via WhatsApp.
-            </p>
-          </div>
-        </div>
         <button
           type="button"
           onClick={() => onNavigate('GEO_DEMAND')}
-          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors cursor-pointer"
         >
-          <MapPin className="w-4 h-4" />
-          <span>Abrir Mapa & Notificações</span>
+          <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Mapa ({savedCoverage?.raioAtendimentoKm || 20} km)</span>
+          {studentLeads.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold inline-flex items-center gap-0.5">
+              <Bell className="w-2.5 h-2.5" />
+              {studentLeads.length}
+            </span>
+          )}
         </button>
       </div>
 
@@ -398,132 +356,102 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
         </div>
       )}
 
-      {/* KPI Cards Grid */}
+      {/* KPI Cards Grid — 4 Indicadores Executivos */}
       <div className={`grid grid-cols-2 ${isSimplified ? 'lg:grid-cols-2' : 'lg:grid-cols-4'} gap-3 sm:gap-4`}>
-        {/* Recebido */}
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        {/* Recebido & Saldo Líquido */}
+        <div
+          onClick={() => onNavigate('FINANCE')}
+          className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs flex flex-col justify-between transition-colors cursor-pointer"
+        >
           <div className="flex items-center justify-between gap-1">
             <span className="text-xs font-semibold text-slate-600">Recebido Total</span>
-            <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+            <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2">
-            <p className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+            <p className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
               {formatCurrencyBRL(totalRecebidoCentavos)}
             </p>
-            <p className="text-xs text-emerald-800 font-semibold flex items-center gap-1 mt-0.5">
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Entradas confirmadas</span>
+            <p className={`text-[11px] font-semibold mt-0.5 truncate ${saldoLiquidoCentavos >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+              Líquido: {formatCurrencyBRL(saldoLiquidoCentavos)} · Desp: {formatCurrencyBRL(totalDespesasPagasCentavos)}
             </p>
           </div>
         </div>
 
-        {/* Em Aberto / Pendente */}
-        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        {/* A Receber & Atrasados */}
+        <div
+          onClick={() => onNavigate(overdueAccounts.length > 0 ? 'WHATSAPP' : 'FINANCE')}
+          className={`bg-white p-4 rounded-2xl border shadow-xs flex flex-col justify-between transition-colors cursor-pointer ${
+            overdueAccounts.length > 0 ? 'border-red-200 bg-red-50/20 hover:border-red-300' : 'border-slate-200 hover:border-blue-300'
+          }`}
+        >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-semibold text-slate-600">A Receber</span>
-            <div className="p-1.5 sm:p-2 rounded-xl bg-blue-50 text-blue-600 shrink-0">
-              <DollarSign className="w-4 h-4" />
+            <span className={`text-xs font-semibold ${overdueAccounts.length > 0 ? 'text-red-700' : 'text-slate-600'}`}>
+              A Receber
+            </span>
+            <div className={`p-1.5 rounded-xl shrink-0 ${overdueAccounts.length > 0 ? 'bg-red-100 text-red-700' : 'bg-blue-50 text-blue-600'}`}>
+              {overdueAccounts.length > 0 ? <AlertTriangle className="w-4 h-4" /> : <DollarSign className="w-4 h-4" />}
             </div>
           </div>
           <div className="mt-2">
-            <p className="text-base sm:text-xl font-extrabold text-blue-700 tracking-tight truncate">
+            <p className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${overdueAccounts.length > 0 ? 'text-red-600' : 'text-blue-700'}`}>
               {formatCurrencyBRL(totalPendenteCentavos)}
             </p>
-            <p className="text-xs text-slate-600 font-medium mt-0.5 truncate">Parcelas a vencer</p>
+            <p className={`text-[11px] font-semibold mt-0.5 truncate ${overdueAccounts.length > 0 ? 'text-red-700' : 'text-slate-500'}`}>
+              {overdueAccounts.length > 0
+                ? `${overdueAccounts.length} vencida(s) (${formatCurrencyBRL(totalVencidoCentavos)})`
+                : 'Nenhuma parcela vencida'}
+            </p>
           </div>
         </div>
 
         {!isSimplified && (
           <>
-            {/* Inadimplência / Vencido */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-red-200 bg-red-50/20 shadow-xs flex flex-col justify-between">
+            {/* Alunos Ativos */}
+            <div
+              onClick={() => onNavigate('STUDENTS')}
+              className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs flex flex-col justify-between transition-colors cursor-pointer"
+            >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold text-red-700">Atrasados / Vencidos</span>
-                <div className="p-1.5 sm:p-2 rounded-xl bg-red-100 text-red-700 shrink-0">
-                  <AlertTriangle className="w-4 h-4" />
+                <span className="text-xs font-semibold text-slate-600">Alunos Ativos</span>
+                <div className="p-1.5 rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                  <Users className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-2">
-                <p className="text-base sm:text-xl font-extrabold text-red-600 tracking-tight truncate">
-                  {formatCurrencyBRL(totalVencidoCentavos)}
+                <p className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                  {students.length}
                 </p>
-                <button
-                  onClick={() => onNavigate('WHATSAPP')}
-                  className="text-xs text-red-700 font-bold hover:underline flex items-center gap-1 mt-0.5 cursor-pointer"
-                >
-                  <span>{overdueAccounts.length} cobrança(s)</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                </button>
+                <p className="text-[11px] text-blue-600 font-semibold mt-0.5">
+                  Ver lista completa →
+                </p>
               </div>
             </div>
 
-            {/* Saldo Líquido Operacional */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            {/* Aulas Hoje */}
+            <div
+              onClick={() => onNavigate('SCHEDULE')}
+              className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs flex flex-col justify-between transition-colors cursor-pointer"
+            >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold text-slate-600">Saldo Líquido</span>
-                <div className="p-1.5 sm:p-2 rounded-xl bg-slate-100 text-slate-800 shrink-0">
-                  <DollarSign className="w-4 h-4" />
+                <span className="text-xs font-semibold text-slate-600">Aulas Hoje</span>
+                <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+                  <Calendar className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-2">
-                <p className={`text-base sm:text-xl font-extrabold tracking-tight truncate ${saldoLiquidoCentavos >= 0 ? 'text-slate-900' : 'text-red-600'}`}>
-                  {formatCurrencyBRL(saldoLiquidoCentavos)}
+                <p className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                  {todayLessons.length}
                 </p>
-                <p className="text-xs text-slate-600 font-medium mt-0.5 truncate">
-                  Receitas (-) Despesas
+                <p className="text-[11px] text-slate-500 font-semibold mt-0.5 truncate">
+                  Investimentos: {formatCurrencyBRL(totalInvestimentosCentavos)}
                 </p>
               </div>
             </div>
           </>
         )}
       </div>
-
-      {/* Secondary Quick Metrics (Full Mode only) */}
-      {!isSimplified && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
-              <Users className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-600 truncate">Alunos Ativos</p>
-              <p className="text-base font-bold text-slate-900">{students.length}</p>
-            </div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
-              <Calendar className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-600 truncate">Aulas Hoje</p>
-              <p className="text-base font-bold text-slate-900">{todayLessons.length}</p>
-            </div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
-            <div className="p-2 bg-amber-50 text-amber-600 rounded-lg shrink-0">
-              <Fuel className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-600 truncate">Despesas Pagas</p>
-              <p className="text-base font-bold text-slate-900 truncate">{formatCurrencyBRL(totalDespesasPagasCentavos)}</p>
-            </div>
-          </div>
-
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center gap-3">
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-lg shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-600 truncate">Investimentos</p>
-              <p className="text-base font-bold text-slate-900 truncate">{formatCurrencyBRL(totalInvestimentosCentavos)}</p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Overdue Alert Banner if any */}
       {overdueAccounts.length > 0 && (
