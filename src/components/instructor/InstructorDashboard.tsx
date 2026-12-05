@@ -625,8 +625,8 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
               </div>
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
-              {students.map((student) => {
+            <div className="space-y-2.5">
+              {students.slice(0, 5).map((student) => {
                 const studentLessons = lessons.filter((l) => l.alunoId === student.id && l.status === 'CONCLUIDA');
                 const whatsappUrl = buildWhatsAppLink(student.telefone, `Olá ${student.nome}, sou seu instrutor!`) || null;
 
@@ -680,6 +680,15 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                   </div>
                 );
               })}
+              {students.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('STUDENTS')}
+                  className="w-full py-2 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50/70 hover:bg-blue-50 rounded-xl border border-blue-100 transition-colors cursor-pointer"
+                >
+                  Ver todos os {students.length} alunos →
+                </button>
+              )}
             </div>
           )}
         </div>

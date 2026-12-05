@@ -398,7 +398,7 @@ export default function App() {
         {/* Navigation Bar for Instructors and Admins - Always accessible in Full Mode or on Tablet/Desktop */}
         {!isStudent && (
           <aside className={`workspace-sidebar no-print ${isSimplified ? 'hidden md:block' : 'block'}`}>
-            <div className="px-4 pt-4 pb-3 hidden md:block"><p className="text-[10px] font-bold tracking-[0.18em] uppercase text-slate-400">Seu espa?o de trabalho</p><p className="mt-1 text-sm font-semibold text-slate-800">Navegação</p></div>
+            <div className="px-4 pt-4 pb-3 hidden md:block"><p className="text-[10px] font-bold tracking-[0.18em] uppercase text-slate-400">Seu espaço de trabalho</p><p className="mt-1 text-sm font-semibold text-slate-800">Navegação</p></div>
             <SmartScrollNav
               ariaLabel="Menu de Navegação Principal"
               className="workspace-nav"

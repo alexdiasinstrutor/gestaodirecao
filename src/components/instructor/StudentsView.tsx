@@ -13,6 +13,9 @@ import {
   Phone,
   Mail,
   ChevronRight,
+  ChevronLeft,
+  LayoutGrid,
+  List,
   ShieldAlert,
   Save,
   ArrowRightLeft,
@@ -71,6 +74,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'EM_ANDAMENTO' | 'CONCLUIDO' | 'PAUSADO'>('ALL');
+  const [pendingFilter, setPendingFilter] = useState<'ALL' | 'AULAS_PENDENTES' | 'FINANCEIRO_PENDENTE'>('ALL');
+  const [viewMode, setViewMode] = useState<'LIST' | 'CARDS'>('LIST');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
 
   // Categorias que possuem pelo menos 1 aluno cadastrado para este instrutor (não polui a barra de menu com categorias vazias)
@@ -149,9 +157,28 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       s.telefone.includes(term);
 
     const matchCategory = selectedCategory === 'ALL' || s.categoriaCnh === selectedCategory;
+    const matchStatus = statusFilter === 'ALL' || s.status === statusFilter;
 
-    return matchSearch && matchCategory;
+    let matchPending = true;
+    if (pendingFilter === 'AULAS_PENDENTES') {
+      matchPending = (s.aulasCumpridas || 0) < (s.totalAulasContratadas || 20);
+    } else if (pendingFilter === 'FINANCEIRO_PENDENTE') {
+      const saldo = accounts
+        .filter((a) => a.alunoId === s.id)
+        .reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
+      matchPending = saldo > 0;
+    }
+
+    return matchSearch && matchCategory && matchStatus && matchPending;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedStudents = filteredStudents.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedCategory, statusFilter, pendingFilter, pageSize]);
 
   const getInstructorPackagesForStudent = (student: Student) => {
     const targetInstructorId = student.instrutorId || (currentUser.papel === 'INSTRUTOR' ? currentUser.id : undefined);
@@ -687,21 +714,73 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input aria-label="Buscar registros"
-            type="text"
-            placeholder="Buscar por nome, telefone ou CPF..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-white"
-          />
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+        <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input aria-label="Buscar registros"
+              type="text"
+              placeholder="Buscar por nome, telefone ou CPF..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filtrar por status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 focus:border-blue-600 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">Status: Todos</option>
+              <option value="EM_ANDAMENTO">Em Andamento</option>
+              <option value="CONCLUIDO">Concluídos</option>
+              <option value="PAUSADO">Pausados</option>
+            </select>
+
+            <select
+              aria-label="Filtrar por pendência"
+              value={pendingFilter}
+              onChange={(e) => setPendingFilter(e.target.value as any)}
+              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 focus:border-blue-600 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">Pendência: Todas</option>
+              <option value="AULAS_PENDENTES">Com aulas a cumprir</option>
+              <option value="FINANCEIRO_PENDENTE">Com saldo pendente</option>
+            </select>
+
+            <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('LIST')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'LIST' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Visualização em lista compacta"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Lista</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('CARDS')}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  viewMode === 'CARDS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Visualização em cards"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Cards</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Category Filters (Exibe estritamente as categorias que possuem alunos cadastrados) */}
         {activeStudentCategories.length > 0 && (
-          <div className="flex items-center gap-1 p-1 bg-slate-200/80 rounded-xl w-full sm:w-auto overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-full overflow-x-auto no-scrollbar">
             <button
               onClick={() => setSelectedCategory('ALL')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${selectedCategory === 'ALL'
@@ -724,7 +803,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   title={cat.label}
                 >
                   <span>{cat.badge || `Cat. ${cat.value}`}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200/70 text-slate-700">
                     {count}
                   </span>
                 </button>
@@ -734,9 +813,104 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         )}
       </div>
 
-      {/* Students Grid Cards */}
+      {filteredStudents.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+          Nenhum aluno encontrado para os filtros selecionados.
+        </div>
+      ) : viewMode === 'LIST' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[11px]">
+                <tr>
+                  <th className="py-3 px-4">Aluno</th>
+                  <th className="py-3 px-3">Categoria</th>
+                  <th className="py-3 px-3">Aulas</th>
+                  <th className="py-3 px-3">Financeiro</th>
+                  <th className="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paginatedStudents.map((student) => {
+                  const progressPercent = Math.min(
+                    100,
+                    Math.round((student.aulasCumpridas / student.totalAulasContratadas) * 100)
+                  );
+                  const studentAccs = accounts.filter((a) => a.alunoId === student.id);
+                  const saldoDevedor = studentAccs.reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
+
+                  return (
+                    <tr
+                      key={student.id}
+                      onClick={() => handleOpenStudentModal(student)}
+                      className="hover:bg-blue-50/40 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0 border border-blue-100">
+                            {student.nome.charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">{student.nome}</p>
+                            <p className="text-[11px] text-slate-500 font-mono truncate">
+                              {student.cpfMascarado} · {student.pacoteNome || `Cat. ${student.categoriaCnh}`}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-[11px]">
+                          {CNH_CATEGORIES.find((c) => c.value === student.categoriaCnh)?.badge || `Cat. ${student.categoriaCnh}`}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-slate-800">
+                            {student.aulasCumpridas}/{student.totalAulasContratadas}
+                          </span>
+                          <span className="text-[11px] text-slate-500">({progressPercent}%)</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {saldoDevedor > 0 ? (
+                          <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-[11px]">
+                            Pendente {formatCurrencyBRL(saldoDevedor)}
+                          </span>
+                        ) : (
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px] inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Quitado
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTransferStudentTarget(student);
+                            }}
+                            className="px-2 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Transferir
+                          </button>
+                          <span className="text-blue-600 font-bold inline-flex items-center gap-0.5">
+                            Ficha <ChevronRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      /* Students Grid Cards */
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filteredStudents.map((student) => {
+        {paginatedStudents.map((student) => {
           const progressPercent = Math.min(
             100,
             Math.round((student.aulasCumpridas / student.totalAulasContratadas) * 100)
@@ -847,6 +1021,52 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           );
         })}
       </div>
+      )}
+
+      {/* Pagination Bar */}
+      {filteredStudents.length > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>
+              Mostrando <strong className="text-slate-900">{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredStudents.length)}</strong> de <strong className="text-slate-900">{filteredStudents.length}</strong> aluno(s)
+            </span>
+            <select
+              aria-label="Itens por página"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="px-2 py-1 border border-slate-300 rounded-lg bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+            >
+              <option value={10}>10 / pág</option>
+              <option value={20}>20 / pág</option>
+              <option value={50}>50 / pág</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Anterior</span>
+            </button>
+            <span className="font-semibold text-slate-800 px-1">
+              Página {safePage} de {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              <span>Próxima</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* STUDENT DETAIL MODAL */}
       {activeStudent && editingSkills && (
