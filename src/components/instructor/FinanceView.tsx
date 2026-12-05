@@ -26,7 +26,10 @@ import {
   Pencil,
   Trash2,
   HeartPulse,
-  Ticket
+  Ticket,
+  Search,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
@@ -74,7 +77,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 }) => {
   const orgId = currentOrg.id;
 
-  const [activeSubTab, setActiveSubTab] = useState<'RECEIVABLES' | 'EXPENSES' | 'INVESTMENTS' | 'PACKAGES' | 'COUPONS' | 'DRE' | 'IRPF'>('RECEIVABLES');
+  const [activeSubTab, setActiveSubTab] = useState<'RECEIVABLES' | 'PAYMENTS' | 'EXPENSES' | 'INVESTMENTS' | 'PACKAGES' | 'COUPONS' | 'DRE' | 'IRPF'>('RECEIVABLES');
+
+  // Filtros e paginação (Etapa 2 UX/UI)
+  const [receivablesSearch, setReceivablesSearch] = useState<string>('');
+  const [receivablesStatus, setReceivablesStatus] = useState<'ALL' | 'PENDENTE' | 'VENCIDO' | 'PAGO'>('ALL');
+  const [hideCancelledReceivables, setHideCancelledReceivables] = useState<boolean>(true);
+  const [receivablesPage, setReceivablesPage] = useState<number>(1);
+  const [paymentsSearch, setPaymentsSearch] = useState<string>('');
+  const [paymentsPage, setPaymentsPage] = useState<number>(1);
+  const FINANCE_PAGE_SIZE = 10;
 
   // IRPF & Receipt states
   const [irpfYear, setIrpfYear] = useState<number>(new Date().getFullYear());
@@ -111,6 +123,42 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const investments = db.getInvestments(orgId);
   const students = db.getStudents(orgId);
   const vehicles = db.getVehicles(orgId);
+
+  const filteredAccounts = accounts.filter((acc) => {
+    const isCancelled = (acc.descricao || '').toUpperCase().includes('[CANCELADO');
+    if (hideCancelledReceivables && isCancelled) return false;
+    if (receivablesStatus !== 'ALL' && acc.status !== receivablesStatus) return false;
+    const term = receivablesSearch.trim().toLowerCase();
+    if (term) {
+      const st = students.find((s) => s.id === acc.alunoId);
+      const matchName = (st?.nome || '').toLowerCase().includes(term);
+      const matchDesc = (acc.descricao || '').toLowerCase().includes(term);
+      if (!matchName && !matchDesc) return false;
+    }
+    return true;
+  });
+  const totalReceivablesPages = Math.max(1, Math.ceil(filteredAccounts.length / FINANCE_PAGE_SIZE));
+  const safeReceivablesPage = Math.min(receivablesPage, totalReceivablesPages);
+  const paginatedAccounts = filteredAccounts.slice(
+    (safeReceivablesPage - 1) * FINANCE_PAGE_SIZE,
+    safeReceivablesPage * FINANCE_PAGE_SIZE
+  );
+
+  const filteredPayments = payments.filter((pay) => {
+    const term = paymentsSearch.trim().toLowerCase();
+    if (!term) return true;
+    const st = students.find((s) => s.id === pay.alunoId);
+    return (
+      (st?.nome || '').toLowerCase().includes(term) ||
+      (pay.metodo || '').toLowerCase().includes(term)
+    );
+  });
+  const totalPaymentsPages = Math.max(1, Math.ceil(filteredPayments.length / FINANCE_PAGE_SIZE));
+  const safePaymentsPage = Math.min(paymentsPage, totalPaymentsPages);
+  const paginatedPayments = filteredPayments.slice(
+    (safePaymentsPage - 1) * FINANCE_PAGE_SIZE,
+    safePaymentsPage * FINANCE_PAGE_SIZE
+  );
 
   // Totals
   const totalRecebidoCentavos = payments.reduce((acc, p) => acc + p.valorCentavos, 0);
@@ -477,7 +525,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              A Receber ({accounts.length})
+              A Receber ({filteredAccounts.length})
+            </button>
+            <button
+              onClick={() => setActiveSubTab('PAYMENTS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                activeSubTab === 'PAYMENTS'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Recibos ({payments.length})
             </button>
             <button
               onClick={() => setActiveSubTab('EXPENSES')}
@@ -575,9 +633,55 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </div>
           </div>
 
+          {/* Barra de Filtros de Cobranças */}
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                aria-label="Buscar cobranças"
+                type="text"
+                placeholder="Buscar por aluno ou descrição..."
+                value={receivablesSearch}
+                onChange={(e) => {
+                  setReceivablesSearch(e.target.value);
+                  setReceivablesPage(1);
+                }}
+                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar status de cobrança"
+                value={receivablesStatus}
+                onChange={(e) => {
+                  setReceivablesStatus(e.target.value as any);
+                  setReceivablesPage(1);
+                }}
+                className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="ALL">Status: Todos</option>
+                <option value="PENDENTE">Pendentes</option>
+                <option value="VENCIDO">Vencidos</option>
+                <option value="PAGO">Pagos</option>
+              </select>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hideCancelledReceivables}
+                  onChange={(e) => {
+                    setHideCancelledReceivables(e.target.checked);
+                    setReceivablesPage(1);
+                  }}
+                  className="rounded border-slate-300 text-blue-600"
+                />
+                <span>Ocultar cancelados</span>
+              </label>
+            </div>
+          </div>
+
           {/* Mobile Card View (Cards stack for small screens to prevent clipping) */}
           <div className="md:hidden space-y-3">
-            {accounts.map((acc) => {
+            {paginatedAccounts.map((acc) => {
               const student = students.find((s) => s.id === acc.alunoId);
               return (
                 <div key={acc.id} className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs space-y-3">
@@ -681,7 +785,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {accounts.map((acc) => {
+                  {paginatedAccounts.map((acc) => {
                     const student = students.find((s) => s.id === acc.alunoId);
                     return (
                       <tr key={acc.id} className="hover:bg-slate-50/70 transition-colors">
@@ -761,8 +865,40 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </div>
           </div>
 
-          {/* Seção: Histórico de Recebimentos Realizados & Emissão de Recibos */}
-          <div className="space-y-3 pt-4 border-t border-slate-200">
+          {/* Paginação de Cobranças */}
+          {filteredAccounts.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <span>
+                Mostrando <strong>{(safeReceivablesPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safeReceivablesPage * FINANCE_PAGE_SIZE, filteredAccounts.length)}</strong> de <strong>{filteredAccounts.length}</strong> cobrança(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeReceivablesPage <= 1}
+                  onClick={() => setReceivablesPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+                </button>
+                <span className="font-semibold text-slate-800">Página {safeReceivablesPage} de {totalReceivablesPages}</span>
+                <button
+                  type="button"
+                  disabled={safeReceivablesPage >= totalReceivablesPages}
+                  onClick={() => setReceivablesPage((p) => Math.min(totalReceivablesPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  Próxima <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-TAB: PAYMENTS / RECIBOS */}
+      {activeSubTab === 'PAYMENTS' && (
+        <div className="space-y-4">
+          <div className="space-y-3">
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -775,6 +911,23 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               </div>
               <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
                 Total Recebido: <strong>{formatCurrencyBRL(totalRecebidoCentavos)}</strong> ({payments.length} pagamentos)
+              </div>
+            </div>
+
+            <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  aria-label="Buscar recibos"
+                  type="text"
+                  placeholder="Buscar por aluno ou método..."
+                  value={paymentsSearch}
+                  onChange={(e) => {
+                    setPaymentsSearch(e.target.value);
+                    setPaymentsPage(1);
+                  }}
+                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+                />
               </div>
             </div>
 
@@ -792,7 +945,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {payments.map((pay) => {
+                    {paginatedPayments.map((pay) => {
                       const student = students.find((s) => s.id === pay.alunoId);
                       return (
                         <tr key={pay.id} className="hover:bg-slate-50/70 transition-colors">
@@ -840,6 +993,33 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </table>
               </div>
             </div>
+
+            {filteredPayments.length > 0 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+                <span>
+                  Mostrando <strong>{(safePaymentsPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safePaymentsPage * FINANCE_PAGE_SIZE, filteredPayments.length)}</strong> de <strong>{filteredPayments.length}</strong> pagamento(s)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safePaymentsPage <= 1}
+                    onClick={() => setPaymentsPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+                  </button>
+                  <span className="font-semibold text-slate-800">Página {safePaymentsPage} de {totalPaymentsPages}</span>
+                  <button
+                    type="button"
+                    disabled={safePaymentsPage >= totalPaymentsPages}
+                    onClick={() => setPaymentsPage((p) => Math.min(totalPaymentsPages, p + 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                  >
+                    Próxima <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
