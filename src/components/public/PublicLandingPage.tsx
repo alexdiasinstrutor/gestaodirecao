@@ -10,7 +10,6 @@ import {
   FileText,
   QrCode,
   Navigation,
-  Building2,
   GraduationCap,
   Sparkles,
   Menu,
@@ -21,6 +20,7 @@ import {
   TrendingUp,
   ChevronRight,
   BookOpen,
+  Gift,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { LegalDocumentsAccess } from '../legal/LegalDocumentsAccess';
@@ -41,7 +41,7 @@ export interface PublicLandingPageProps {
   onOpenInstructorRegister: (planId?: SaaSPlanType) => void;
 }
 
-type AudienceTab = 'INSTRUTOR' | 'ALUNO' | 'CFC';
+type AudienceTab = 'INSTRUTOR' | 'ALUNO';
 
 const AUDIENCE_CONTENT: Record<
   AudienceTab,
@@ -51,12 +51,12 @@ const AUDIENCE_CONTENT: Record<
     subheadline: string;
     bullets: { title: string; desc: string }[];
     ctaLabel: string;
-    ctaType: 'INSTRUCTOR_PLANS' | 'FIND_INSTRUCTOR' | 'FIND_STUDENT';
+    ctaType: 'INSTRUCTOR_PLANS' | 'FIND_INSTRUCTOR';
   }
 > = {
   INSTRUTOR: {
     badge: 'Para Instrutores Autônomos',
-    headline: 'Transforme seu celular em um escritório completo e lote sua agenda sem depender de intermediários',
+    headline: 'Transforme seu celular em um escritório completo e lote sua agenda sem intermediários',
     subheadline:
       'Chega de perder alunos no WhatsApp, esquecer horários ou fazer contas no caderno. Receba 100% direto na sua chave PIX e entregue uma experiência profissional.',
     bullets: [
@@ -73,23 +73,27 @@ const AUDIENCE_CONTENT: Record<
         desc: 'Emita declarações profissionais com seu registro DETRAN, veículo, assinatura digital e código de validação — liberados na hora na tela do aluno.',
       },
       {
-        title: 'Financeiro, DRE, Frota e Carnê-Leão (IRPF)',
-        desc: 'Controle combustível, manutenção de veículos, pacotes, lucro líquido mensal e relatório organizado para o Imposto de Renda.',
+        title: 'Financeiro, DRE, Veículos e Carnê-Leão (IRPF)',
+        desc: 'Controle combustível, manutenção dos seus veículos, pacotes, lucro líquido mensal e relatório organizado para o Imposto de Renda.',
       },
       {
         title: 'Novos alunos chegando pela sua região',
         desc: 'Apareça no mapa de busca por CEP/cidade (5 a 40 km) e receba alertas de alunos procurando aulas na sua categoria.',
       },
     ],
-    ctaLabel: 'Ver Planos e Cadastrar como Instrutor',
+    ctaLabel: 'Ver Planos a partir de R$ 19,90/mês',
     ctaType: 'INSTRUCTOR_PLANS',
   },
   ALUNO: {
-    badge: 'Para Alunos e Candidatos à CNH',
-    headline: 'Encontre um instrutor credenciado perto de você e acompanhe cada evolução até a aprovação',
+    badge: 'Para Alunos — 100% Gratuito',
+    headline: 'Encontre um instrutor credenciado perto de você e acompanhe cada evolução sem pagar nada pela plataforma',
     subheadline:
-      'Total transparência do primeiro contato ao dia da prova prática: horários claros, notas por habilidade, trajeto GPS e comprovantes em PDF sempre à mão.',
+      'Para o aluno o acesso é totalmente gratuito: você não paga mensalidade nem taxa de cadastro. Combine as aulas direto com o instrutor e acompanhe tudo pelo celular.',
     bullets: [
+      {
+        title: '100% Gratuito para o Aluno',
+        desc: 'Zero mensalidade e zero taxa de adesão. Você paga apenas pelas aulas combinadas diretamente com o seu instrutor.',
+      },
       {
         title: 'Busca inteligente de instrutores no mapa',
         desc: 'Pesquise por Estado, CEP, raio de distância, categoria CNH e câmbio (manual ou automático) — e se não achar, deixe seus dados para instrutores da região te chamarem.',
@@ -104,41 +108,19 @@ const AUDIENCE_CONTENT: Record<
       },
       {
         title: 'Check-in GPS e Recibos de Aula em PDF',
-        desc: 'Registre o percurso das suas aulas no mapa e baixe comprovantes assinados pelo instrutor direto na tela inicial.',
+        desc: 'Registre o percurso das suas aulas no mapa e baixe comprovantes assinados pelo instrutor direto na sua tela inicial.',
       },
     ],
-    ctaLabel: 'Achar um Instrutor Agora',
+    ctaLabel: 'Achar um Instrutor Agora (Grátis)',
     ctaType: 'FIND_INSTRUCTOR',
-  },
-  CFC: {
-    badge: 'Para Autoescolas e CFCs',
-    headline: 'Gestão padronizada de instrutores, frota, financeiro e conformidade LGPD em um único painel',
-    subheadline:
-      'Reduza retrabalho operacional, dê previsibilidade ao fluxo de caixa e ofereça um portal moderno que diferencia a sua autoescola na cidade.',
-    bullets: [
-      {
-        title: 'Múltiplos instrutores e frota integrada',
-        desc: 'Organize alunos por instrutor, controle veículos manuais/automáticos, revisões e custos operacionais por carro ou moto.',
-      },
-      {
-        title: 'Financeiro consolidado, DRE e Saúde Financeira',
-        desc: 'Acompanhe contas a receber, inadimplência, despesas por categoria, metas de renovação de frota e exportações em PDF e CSV.',
-      },
-      {
-        title: 'Contratos digitais, recibos e auditoria LGPD',
-        desc: 'Formalize termos com aceite eletrônico, proteja CPFs com mascaramento automático e mantenha trilha de auditoria imutável.',
-      },
-      {
-        title: 'Aplicativo leve (PWA) e funcionamento Offline-First',
-        desc: 'Funciona no celular sem pesar na memória e sincroniza automaticamente quando o sinal de internet volta na rua.',
-      },
-    ],
-    ctaLabel: 'Conhecer Plano Master / CFC',
-    ctaType: 'INSTRUCTOR_PLANS',
   },
 };
 
 const FAQ_ITEMS = [
+  {
+    q: 'O aluno paga alguma coisa para usar a plataforma Gestão AD?',
+    a: 'Não! Para o aluno a plataforma é 100% gratuita. Não existe mensalidade nem taxa de cadastro para buscar instrutores, agendar aulas, acompanhar notas, fazer Check-in GPS ou baixar recibos em PDF.',
+  },
   {
     q: 'Como funciona o "Ache um Instrutor" se ainda não houver instrutor cadastrado no meu bairro?',
     a: 'Ao abrir o mapa e informar seu Estado, CEP ou cidade, se nenhum instrutor aparecer no raio escolhido, você preenche um cadastro rápido na mesma tela informando sua categoria CNH e WhatsApp. Seus dados aparecem automaticamente no painel "Mapa & Notificações" dos instrutores que atendem sua região e categoria.',
@@ -149,17 +131,39 @@ const FAQ_ITEMS = [
   },
   {
     q: 'O Gestão AD cobra comissão sobre as aulas que o instrutor recebe dos alunos?',
-    a: 'Não! Todo pagamento de aula ou pacote feito via PIX vai 100% direto para a chave PIX do instrutor ou do CFC. Você paga apenas a assinatura transparente do plano escolhido.',
+    a: 'Não! Todo pagamento de aula ou pacote feito via PIX vai 100% direto para a chave PIX do instrutor. Você paga apenas o valor fixo mensal do plano escolhido (Básico R$ 19,90, Avançado R$ 39,90 ou Master R$ 59,90).',
   },
   {
-    q: 'Os alunos precisam pagar alguma coisa para usar o Portal do Aluno?',
-    a: 'Não. O acesso ao Portal do Aluno (agendamento, notas, Check-in GPS, PIX e download de recibos em PDF) é totalmente gratuito para os alunos vinculados a um instrutor ou CFC da plataforma.',
-  },
-  {
-    q: 'Posso usar no celular durante as aulas na rua?',
-    a: 'Sim! A plataforma foi construída com design responsivo e tecnologia PWA (pode ser instalada na tela inicial do Android, iPhone ou computador) e possui Modo Simplificado e suporte offline com sincronização automática.',
+    q: 'Já sou instrutor cadastrado: preciso passar pelo site toda vez para entrar?',
+    a: 'Não! Você pode salvar o acesso direto em /login ou /app nos favoritos, ou instalar o aplicativo (PWA) na tela inicial do celular — ele já abre diretamente no sistema.',
   },
 ];
+
+function formatPublicPlanDisplay(plan: SaaSPlanDefinition): {
+  title: string;
+  subtitle: string;
+  priceCentavos: number;
+} {
+  if (plan.id === 'BASICO') {
+    return {
+      title: 'Plano Básico',
+      subtitle: 'O essencial para o instrutor autônomo organizar agenda, alunos e PIX',
+      priceCentavos: plan.precoSugeridoMensalCentavos === 6990 ? 1990 : plan.precoSugeridoMensalCentavos,
+    };
+  }
+  if (plan.id === 'AVANCADO') {
+    return {
+      title: 'Plano Avançado',
+      subtitle: 'Gestão completa com despesas, recibos digitais em PDF e cobrança WhatsApp',
+      priceCentavos: plan.precoSugeridoMensalCentavos === 13990 ? 3990 : plan.precoSugeridoMensalCentavos,
+    };
+  }
+  return {
+    title: 'Plano Master',
+    subtitle: 'Todos os recursos liberados: alunos ilimitados, IRPF/Carnê-Leão e Saúde Financeira',
+    priceCentavos: plan.precoSugeridoMensalCentavos === 24990 ? 5990 : plan.precoSugeridoMensalCentavos,
+  };
+}
 
 export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   onOpenLogin,
@@ -198,8 +202,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   const handleAudienceCta = () => {
     if (currentAudience.ctaType === 'FIND_INSTRUCTOR') {
       onOpenFindInstructorMap();
-    } else if (currentAudience.ctaType === 'FIND_STUDENT') {
-      onOpenFindStudentLogin();
     } else {
       const el = document.getElementById('planos');
       if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -211,7 +213,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
     <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
       <LegalDocumentsAccess />
 
-      {/* Semantic Header + Single Navigation Landmark (Modern Web Guidance) */}
+      {/* Semantic Header + Single Navigation Landmark */}
       <header className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-3">
@@ -275,7 +277,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer min-h-10"
               >
                 <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Entrar</span>
+                <span>Entrar no Sistema</span>
               </button>
 
               <button
@@ -312,7 +314,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 }}
                 className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-300 hover:bg-slate-800 cursor-pointer"
               >
-                Ache um Instrutor (Mapa)
+                Ache um Instrutor (Grátis para Alunos)
               </button>
               <button
                 type="button"
@@ -357,9 +359,15 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-6 space-y-6">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-sky-300 text-xs font-bold">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" aria-hidden="true" />
-                  <span>Plataforma Completa para Instrutores, Alunos e CFCs</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-sky-300 text-xs font-bold">
+                    <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" aria-hidden="true" />
+                    <span>Para Instrutores Autônomos e Alunos</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">
+                    <Gift className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>100% Gratuito para Alunos</span>
+                  </span>
                 </div>
 
                 <h1
@@ -367,13 +375,13 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   style={{ fontSize: 'clamp(2rem, 1.35rem + 2.6vw, 3.35rem)' }}
                 >
                   A gestão inteligente que conecta <span className="text-sky-400">alunos</span> aos melhores{' '}
-                  <span className="text-emerald-400">instrutores de direção</span>.
+                  <span className="text-emerald-400">instrutores autônomos</span>.
                 </h1>
 
                 <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
                   Agenda prática sem conflitos, Check-in GPS ao vivo, notas padrão DETRAN, recibos em PDF com assinatura
                   digital, cobranças PIX 100% diretas e mapa inteligente para encontrar instrutores ou alunos na sua
-                  região.
+                  região. <strong className="text-emerald-300">Para o aluno, o uso é 100% gratuito.</strong>
                 </p>
 
                 {/* Primary & Secondary CTAs */}
@@ -384,7 +392,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition-all cursor-pointer min-h-12"
                   >
                     <MapPin className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Ache um Instrutor</span>
+                    <span>Ache um Instrutor (Grátis)</span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </button>
 
@@ -427,7 +435,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
               </div>
 
-              {/* Hero LCP Showcase Image (fetchPriority="high", no lazy loading, explicit dimensions -> 0 CLS) */}
+              {/* Hero LCP Showcase Image */}
               <div className="lg:col-span-6">
                 <div className="relative rounded-2xl border border-slate-700/80 bg-slate-900/90 p-2 shadow-2xl shadow-blue-950/60">
                   <div className="flex items-center gap-1.5 px-2 pb-2">
@@ -452,7 +460,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* QUICK JOURNEY CARDS (4 PILLARS REQUESTED) */}
+        {/* QUICK JOURNEY CARDS */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <a
@@ -465,7 +473,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
                 <h2 className="text-base font-bold text-slate-900">Sobre a Plataforma</h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Veja todos os benefícios para Instrutores, Alunos e CFCs com telas reais.
+                  Veja todos os benefícios para Instrutores Autônomos e Alunos com telas reais.
                 </p>
               </div>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-600 group-hover:translate-x-0.5 transition-transform">
@@ -484,7 +492,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
                 <h2 className="text-base font-bold text-slate-900">Ache um Instrutor</h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Consulte o mapa por cidade/CEP (5 a 40 km) ou cadastre seu interesse por categoria.
+                  Grátis para alunos: consulte o mapa por cidade/CEP (5 a 40 km) ou cadastre seu interesse.
                 </p>
               </div>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-600 group-hover:translate-x-0.5 transition-transform">
@@ -521,7 +529,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
                 <h2 className="text-base font-bold text-slate-900">Cadastro de Instrutor</h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Compare os planos atualizados e finalize seu cadastro direto na plataforma.
+                  Planos a partir de R$ 19,90/mês. Escolha o seu e finalize o cadastro direto no app.
                 </p>
               </div>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-purple-600 group-hover:translate-x-0.5 transition-transform">
@@ -531,7 +539,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 1: SOBRE A PLATAFORMA (MARKETING DIGITAL POR PERFIL + ILUSTRAÇÕES) */}
+        {/* SECTION 1: SOBRE A PLATAFORMA (INSTRUTORES AUTÔNOMOS E ALUNOS) */}
         <section id="sobre" className="scroll-mt-20 py-16 sm:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto">
@@ -542,21 +550,20 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 className="mt-3 font-extrabold text-slate-900 tracking-tight"
                 style={{ fontSize: 'clamp(1.6rem, 1.2rem + 1.6vw, 2.5rem)' }}
               >
-                Feita para cada lado da direção: Instrutor, Aluno e Autoescola (CFC)
+                Feita para quem ensina e para quem aprende a dirigir
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
                 Selecione o seu perfil abaixo e descubra exatamente como o Gestão AD economiza tempo, profissionaliza
-                o atendimento e aumenta seus resultados desde o primeiro dia.
+                o atendimento do instrutor autônomo e oferece acompanhamento 100% gratuito para o aluno.
               </p>
             </div>
 
-            {/* Audience Switcher Tabs */}
+            {/* Audience Switcher Tabs (Only Instrutor Autônomo & Aluno) */}
             <div className="mt-8 flex flex-wrap justify-center gap-2" role="tablist" aria-label="Perfis da plataforma">
               {(
                 [
                   { id: 'INSTRUTOR', label: 'Sou Instrutor Autônomo', icon: Car },
-                  { id: 'ALUNO', label: 'Sou Aluno (CNH)', icon: GraduationCap },
-                  { id: 'CFC', label: 'Sou Autoescola / CFC', icon: Building2 },
+                  { id: 'ALUNO', label: 'Sou Aluno (100% Gratuito)', icon: GraduationCap },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -568,7 +575,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setAudienceTab(tab.id)}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer min-h-11 ${
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer min-h-11 ${
                       active
                         ? 'bg-slate-900 text-white shadow-md'
                         : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
@@ -621,7 +628,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </div>
             </div>
 
-            {/* Illustrated Visual Showcase (Below-the-fold lazy loading only per Modern Web Guidance) */}
+            {/* Illustrated Visual Showcase */}
             <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
               <figure className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
                 <img
@@ -633,10 +640,10 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   className="w-full h-auto rounded-xl border border-slate-200 aspect-[1200/518] object-cover object-top"
                 />
                 <figcaption className="mt-3 px-1">
-                  <strong className="text-sm text-slate-900 block">Portal do Aluno Transparente</strong>
+                  <strong className="text-sm text-slate-900 block">Portal do Aluno Transparente e 100% Gratuito</strong>
                   <span className="text-xs text-slate-600">
                     O aluno acompanha carga horária cumprida, notas de domínio prático, agenda e baixa recibos assinados
-                    em 1 clique.
+                    em 1 clique — sem pagar nada pela plataforma.
                   </span>
                 </figcaption>
               </figure>
@@ -655,8 +662,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     Comprovantes &amp; Recibos Profissionais em PDF
                   </strong>
                   <span className="text-xs text-slate-600">
-                    Emissão instantânea com registro DETRAN, todos os veículos da frota, assinatura digital e código de
-                    autenticidade.
+                    Emissão instantânea com registro DETRAN, todos os veículos do instrutor, assinatura digital e código
+                    de autenticidade.
                   </span>
                 </figcaption>
               </figure>
@@ -664,15 +671,20 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 2: ACHE UM INSTRUTOR (ÁREA DO ALUNO + MAPA + DEMANDA REVERSA) */}
+        {/* SECTION 2: ACHE UM INSTRUTOR (ÁREA DO ALUNO — 100% GRATUITO) */}
         <section id="ache-instrutor" className="scroll-mt-20 py-16 bg-emerald-950 text-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
               <div className="lg:col-span-6 space-y-5">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase">
-                  <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
-                  Área do Aluno · Ache um Instrutor
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold uppercase">
+                    <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+                    Área do Aluno · Ache um Instrutor
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-extrabold">
+                    100% GRATUITO PARA ALUNOS
+                  </span>
+                </div>
 
                 <h2
                   className="font-extrabold tracking-tight leading-tight"
@@ -682,15 +694,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </h2>
 
                 <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed">
-                  Use o mesmo mapa interativo da plataforma: escolha seu <strong>Estado</strong>, digite seu{' '}
-                  <strong>CEP</strong>, filtre por <strong>categoria CNH (A, B, AB, C, D, E)</strong>, tipo de veículo e
-                  câmbio (manual ou automático) em um raio de <strong>5 a 40 km</strong>.
+                  <strong>O aluno não paga nada para usar a plataforma.</strong> Use o mesmo mapa interativo do app:
+                  escolha seu <strong>Estado</strong>, digite seu <strong>CEP</strong>, filtre por{' '}
+                  <strong>categoria CNH (A, B, AB, C, D, E)</strong>, tipo de veículo e câmbio (manual ou automático) em
+                  um raio de <strong>5 a 40 km</strong>.
                 </p>
 
                 <ul className="space-y-2.5 text-sm text-emerald-100">
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>Contato direto pelo WhatsApp com instrutores verificados na sua região.</span>
+                    <span>Contato direto pelo WhatsApp com instrutores autônomos verificados na sua região.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -716,7 +729,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     onClick={onOpenStudentRegister}
                     className="inline-flex items-center gap-2 px-4 py-3.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 text-emerald-100 border border-emerald-700 font-semibold text-sm transition-colors cursor-pointer"
                   >
-                    <span>Já tenho código do instrutor (Cadastrar)</span>
+                    <span>Já tenho código do instrutor (Cadastrar Grátis)</span>
                   </button>
                 </div>
               </div>
@@ -737,7 +750,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 3: LOCALIZE UM ALUNO (ÁREA DO INSTRUTOR COM LOGIN DIRETO PARA DEMANDA REGIONAL) */}
+        {/* SECTION 3: LOCALIZE UM ALUNO (ÁREA DO INSTRUTOR) */}
         <section id="localize-aluno" className="scroll-mt-20 py-16 bg-white border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 lg:p-12 shadow-xl relative overflow-hidden">
@@ -783,28 +796,54 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 4: PLANOS & CADASTRO DE INSTRUTOR (SINCRONIZADO EM TEMPO REAL COM O MASTER) */}
+        {/* SECTION 4: PLANOS & CADASTRO DE INSTRUTOR (19,90 / 39,90 / 59,90 + DESTAQUE ALUNO GRÁTIS) */}
         <section id="planos" className="scroll-mt-20 py-16 sm:py-20 bg-slate-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold uppercase tracking-wider">
-                Planos &amp; Cadastro de Instrutor
+                Planos Exclusivos para Instrutores Autônomos
               </span>
               <h2
                 className="mt-3 font-extrabold text-slate-900 tracking-tight"
                 style={{ fontSize: 'clamp(1.6rem, 1.2rem + 1.6vw, 2.5rem)' }}
               >
-                Escolha o plano ideal e comece a usar hoje mesmo
+                Planos acessíveis para profissionalizar suas aulas
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                Valores e limites sincronizados em tempo real com a plataforma. Ao escolher um plano, você será levado
-                diretamente à tela de cadastro do instrutor já com o plano selecionado.
+                Escolha o plano ideal para o seu momento e finalize seu cadastro diretamente na plataforma, sem taxa
+                sobre suas aulas.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            {/* Banner explícito: Alunos não pagam nada */}
+            <div className="mt-7 max-w-4xl mx-auto rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Gift className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-emerald-950">
+                    Para Alunos é 100% Gratuito — você não paga nada!
+                  </h3>
+                  <p className="text-xs sm:text-sm text-emerald-900/90 mt-0.5">
+                    Os planos abaixo são <strong>exclusivos para Instrutores Autônomos</strong>. Alunos usam o mapa,
+                    agendamento, notas e recibos em PDF gratuitamente.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenFindInstructorMap}
+                className="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors cursor-pointer"
+              >
+                Sou Aluno — Buscar Grátis
+              </button>
+            </div>
+
+            <div className="mt-9 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               {publicPlans.map((plan) => {
                 const isFeatured = plan.id === 'AVANCADO';
+                const display = formatPublicPlanDisplay(plan);
                 return (
                   <article
                     key={plan.id}
@@ -816,7 +855,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-extrabold">{plan.nome}</h3>
+                        <h3 className="text-lg font-extrabold">{display.title}</h3>
                         {isFeatured && (
                           <span className="px-2.5 py-1 rounded-full bg-blue-500 text-white text-[11px] font-extrabold uppercase">
                             Mais Popular
@@ -824,38 +863,39 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                         )}
                       </div>
                       <p className={`text-xs mt-1.5 leading-relaxed ${isFeatured ? 'text-slate-300' : 'text-slate-500'}`}>
-                        {plan.recomendadoPara || plan.tagline}
+                        {display.subtitle}
                       </p>
 
                       <div className="mt-5 pb-5 border-b border-slate-200/20">
                         <div className="flex items-baseline gap-1">
                           <span className="text-3xl font-black tracking-tight">
-                            {formatCurrencyBRL(plan.precoSugeridoMensalCentavos)}
+                            {formatCurrencyBRL(display.priceCentavos)}
                           </span>
                           <span className={`text-xs font-medium ${isFeatured ? 'text-slate-400' : 'text-slate-500'}`}>
                             / mês
                           </span>
                         </div>
                         <p className={`text-xs mt-1.5 ${isFeatured ? 'text-sky-300' : 'text-blue-700'} font-semibold`}>
-                          {plan.limiteAlunos > 0 ? `Até ${plan.limiteAlunos} alunos ativos` : 'Alunos ilimitados'} ·{' '}
-                          {plan.limiteInstrutores > 0
-                            ? `${plan.limiteInstrutores} instrutor(es)`
-                            : 'Instrutores ilimitados'}
+                          {plan.limiteAlunos > 0 ? `Até ${plan.limiteAlunos} alunos ativos` : 'Alunos ilimitados'} ·
+                          Sem comissão por aula
                         </p>
                       </div>
 
                       <ul className="mt-5 space-y-2.5 text-xs sm:text-sm">
-                        {(plan.destaques || []).slice(0, 6).map((feat: string) => (
-                          <li key={feat} className="flex items-start gap-2">
-                            <CheckCircle2
-                              className={`w-4 h-4 shrink-0 mt-0.5 ${
-                                isFeatured ? 'text-emerald-400' : 'text-emerald-600'
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <span className={isFeatured ? 'text-slate-200' : 'text-slate-700'}>{feat}</span>
-                          </li>
-                        ))}
+                        {(plan.destaques || [])
+                          .filter((f) => !/cfc|autoescola/i.test(f))
+                          .slice(0, 6)
+                          .map((feat: string) => (
+                            <li key={feat} className="flex items-start gap-2">
+                              <CheckCircle2
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                  isFeatured ? 'text-emerald-400' : 'text-emerald-600'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className={isFeatured ? 'text-slate-200' : 'text-slate-700'}>{feat}</span>
+                            </li>
+                          ))}
                       </ul>
                     </div>
 
@@ -869,7 +909,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                             : 'bg-slate-900 hover:bg-slate-800 text-white'
                         }`}
                       >
-                        <span>Escolher {plan.nome}</span>
+                        <span>Escolher {display.title}</span>
                         <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
                     </div>
@@ -880,7 +920,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 5: DÚVIDAS FREQUENTES (Native <details> / <summary> Accordion per Modern Web Guidance) */}
+        {/* SECTION 5: DÚVIDAS FREQUENTES */}
         <section id="duvidas" className="scroll-mt-20 py-16 bg-white border-t border-slate-200" aria-labelledby="faq-heading">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-10">
@@ -922,7 +962,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               <Logo theme="dark" size="sm" showSubtitle={false} />
               <p className="text-xs text-slate-400 max-w-md">
                 Plataforma completa de gestão pedagógica, financeira, agenda prática e conexão regional para Instrutores
-                Autônomos, Alunos e Centros de Formação de Condutores (CFCs).
+                Autônomos e Alunos (100% gratuito para alunos).
               </p>
             </div>
             <div className="flex flex-wrap gap-3 text-xs font-semibold">
@@ -931,7 +971,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 onClick={onOpenFindInstructorMap}
                 className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-emerald-300 cursor-pointer"
               >
-                Ache um Instrutor
+                Ache um Instrutor (Grátis)
               </button>
               <button
                 type="button"
@@ -952,7 +992,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 onClick={onOpenLogin}
                 className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
               >
-                Entrar no Sistema
+                Acesso Direto (/login)
               </button>
             </div>
           </div>

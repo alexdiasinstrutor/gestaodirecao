@@ -93,7 +93,26 @@ export default function App() {
   const [pending2FAUser, setPending2FAUser] = useState<User | null>(null);
 
   // Modals & Public Site Navigation
-  const [publicView, setPublicView] = useState<'LANDING' | 'LOGIN'>('LANDING');
+  // Acesso direto ao login via /app, /login, ?login=1 ou PWA instalado (sem passar pelo site)
+  const [publicView, setPublicView] = useState<'LANDING' | 'LOGIN'>(() => {
+    if (typeof window === 'undefined') return 'LANDING';
+    const path = window.location.pathname.toLowerCase();
+    const params = new URLSearchParams(window.location.search);
+    const isStandalonePWA =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches;
+    if (
+      path.startsWith('/app') ||
+      path.startsWith('/login') ||
+      params.get('login') === '1' ||
+      params.has('instrutor') ||
+      params.has('convite') ||
+      isStandalonePWA
+    ) {
+      return 'LOGIN';
+    }
+    return 'LANDING';
+  });
   const [postLoginTargetTab, setPostLoginTargetTab] = useState<string | null>(null);
   const [selectedRegisterPlanId, setSelectedRegisterPlanId] = useState<SaaSPlanType | undefined>(undefined);
   const [showPublicLocatorMap, setShowPublicLocatorMap] = useState<boolean>(false);
@@ -292,10 +311,12 @@ export default function App() {
             onOpenLogin={() => {
               setPostLoginTargetTab(null);
               setPublicView('LOGIN');
+              if (typeof window !== 'undefined') window.history.replaceState({}, '', '/login');
             }}
             onOpenFindStudentLogin={() => {
               setPostLoginTargetTab('GEO_DEMAND');
               setPublicView('LOGIN');
+              if (typeof window !== 'undefined') window.history.replaceState({}, '', '/login');
             }}
             onOpenFindInstructorMap={() => setShowPublicLocatorMap(true)}
             onOpenStudentRegister={() => setShowStudentSelfRegisterModal(true)}
@@ -310,6 +331,7 @@ export default function App() {
             onBackToSite={() => {
               setPostLoginTargetTab(null);
               setPublicView('LANDING');
+              if (typeof window !== 'undefined') window.history.replaceState({}, '', '/');
             }}
             postLoginHint={
               postLoginTargetTab === 'GEO_DEMAND'

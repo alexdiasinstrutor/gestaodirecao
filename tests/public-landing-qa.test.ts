@@ -39,11 +39,13 @@ test('Todas as 4 imagens otimizadas do showcase existem em public/showcase (< 25
   }
 });
 
-test('Landing Page contempla Sobre (Instrutor/Aluno/CFC), Ache um Instrutor, Localize um Aluno e Planos ao vivo', () => {
+test('Landing Page foca exclusivamente em Instrutores Autônomos e Alunos (sem CFC) e deixa claro que Aluno não paga nada', () => {
   assert.ok(landingSrc.includes('id="sobre"'), 'Seção Sobre a Plataforma ausente');
   assert.ok(landingSrc.includes('Para Instrutores Autônomos'), 'Benefícios para Instrutores ausentes');
-  assert.ok(landingSrc.includes('Para Alunos e Candidatos à CNH'), 'Benefícios para Alunos ausentes');
-  assert.ok(landingSrc.includes('Para Autoescolas e CFCs'), 'Benefícios para CFCs ausentes');
+  assert.ok(landingSrc.includes('100% Gratuito para Alunos'), 'Destaque de gratuidade para alunos ausente');
+  assert.ok(landingSrc.includes('você não paga nada'), 'Aviso explícito de gratuidade para alunos ausente');
+  const visibleLanding = landingSrc.replace(/filter\(\(f\) => !\/cfc\|autoescola\/i\.test\(f\)\)/g, '');
+  assert.equal(/\bCFCs?\b/i.test(visibleLanding), false, 'Landing Page não deve mencionar CFC');
   assert.ok(landingSrc.includes('id="ache-instrutor"'), 'Seção Ache um Instrutor ausente');
   assert.ok(landingSrc.includes('id="localize-aluno"'), 'Seção Localize um Aluno ausente');
   assert.ok(landingSrc.includes('id="planos"'), 'Seção Planos & Cadastro ausente');
@@ -61,12 +63,21 @@ test('Conformidade Modern Web Guidance (LCP fetchPriority, lazy loading, clamp, 
   assert.equal(/<summary[^>]*>(?:(?!<\/summary>)[\s\S])*<h[1-6]/i.test(jsxNoComments), false, 'Não colocar headings dentro de <summary>');
 });
 
-test('App.tsx integra Landing Page aos fluxos reais do app sem duplicação', () => {
+test('App.tsx suporta acesso direto via /app, /login e ?login=1 sem passar pelo site + fluxos reais', () => {
   assert.ok(appSrc.includes('<PublicLandingPage'), 'App.tsx deve renderizar PublicLandingPage');
+  assert.ok(appSrc.includes("path.startsWith('/app')"), 'Rota direta /app ausente');
+  assert.ok(appSrc.includes("path.startsWith('/login')"), 'Rota direta /login ausente');
   assert.ok(appSrc.includes('<InstructorLocatorMapModal'), 'Ache um Instrutor deve abrir o mapa real do app');
   assert.ok(appSrc.includes("setPostLoginTargetTab('GEO_DEMAND')"), 'Localize um Aluno deve redirecionar para GEO_DEMAND pós-login');
   assert.ok(appSrc.includes('initialPlanId={selectedRegisterPlanId}'), 'Escolha de plano deve pré-selecionar o plano no InstructorRegisterModal');
   assert.ok(instModalSrc.includes('initialPlanId?: SaaSPlanType'), 'InstructorRegisterModal deve aceitar initialPlanId');
+});
+
+test('Preços padrão dos planos SaaS configurados para 19,90 (Básico), 39,90 (Avançado) e 59,90 (Master)', () => {
+  const saasSrc = fs.readFileSync(path.join(root, 'src/lib/saasPlans.ts'), 'utf8');
+  assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 1990'), 'Preço Básico deve ser 19,90');
+  assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 3990'), 'Preço Avançado deve ser 39,90');
+  assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 5990'), 'Preço Master deve ser 59,90');
 });
 
 console.log(`\nTotal QA Landing Page: ${passed} teste(s) aprovado(s).`);

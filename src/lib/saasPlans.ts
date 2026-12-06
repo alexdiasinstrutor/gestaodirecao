@@ -172,7 +172,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     id: 'BASICO',
     nome: 'Plano Básico (Operacional)',
     tagline: 'O essencial para o instrutor autônomo organizar sua rotina e cobranças',
-    precoSugeridoMensalCentavos: 6990, // R$ 69,90/mês
+    precoSugeridoMensalCentavos: 1990, // R$ 19,90/mês
     limiteAlunos: 25,
     limiteInstrutores: 1,
     diasValidadePadrao: 30,
@@ -201,7 +201,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     id: 'AVANCADO',
     nome: 'Plano Avançado (Profissional)',
     tagline: 'Gestão completa com controle de despesas, metas, recibos digitais e WhatsApp',
-    precoSugeridoMensalCentavos: 13990, // R$ 139,90/mês
+    precoSugeridoMensalCentavos: 3990, // R$ 39,90/mês
     limiteAlunos: 100,
     limiteInstrutores: 3,
     diasValidadePadrao: 30,
@@ -231,14 +231,14 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
       'Disparo de lembretes e cobranças pelo WhatsApp',
       'Ficha pedagógica do aluno em PDF A4 e DRE gerencial'
     ],
-    recomendadoPara: 'Instrutores experientes e pequenas parcerias de autoescola'
+    recomendadoPara: 'Instrutores autônomos em crescimento que buscam gestão financeira e recibos digitais'
   },
 
   MASTER: {
     id: 'MASTER',
-    nome: 'Plano Master / CFC Enterprise (Total)',
-    tagline: 'Controle irrestrito para autoescolas consolidadas e instrutores de alto volume',
-    precoSugeridoMensalCentavos: 24990, // R$ 249,90/mês
+    nome: 'Plano Master (Profissional Total)',
+    tagline: 'Controle irrestrito para instrutores autônomos de alto volume com IRPF e Saúde Financeira',
+    precoSugeridoMensalCentavos: 5990, // R$ 59,90/mês
     limiteAlunos: 0, // Ilimitado
     limiteInstrutores: 0, // Ilimitado
     diasValidadePadrao: 30,
@@ -246,15 +246,15 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     // Todos os módulos homologados ativos por padrão no Plano Master
     modulosPermitidos: ALL_SYSTEM_MODULES.map((m) => m.id),
     destaques: [
-      'Alunos e instrutores ILIMITADOS',
+      'Alunos ILIMITADOS',
       'Tudo do Plano Avançado +',
       'Relatório Fiscal para IRPF / Carnê-Leão com exportação PDF e CSV',
       'Módulo de Saúde Financeira com simulador de custos de aula e regras DETRAN',
-      'Gestão completa da frota veicular e alertas de revisões',
+      'Gestão completa dos seus veículos e alertas de revisões',
       'Auditoria forense e conformidade LGPD perene',
-      'Suporte prioritário e reatribuição livre de alunos'
+      'Suporte prioritário e todos os módulos liberados'
     ],
-    recomendadoPara: 'Centros de Formação de Condutores (CFCs) e grandes frotas'
+    recomendadoPara: 'Instrutores autônomos de alto volume que querem todos os recursos liberados'
   }
 };
 
