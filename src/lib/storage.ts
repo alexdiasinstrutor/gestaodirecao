@@ -2950,12 +2950,16 @@ export const db = {
     }
     notifyDataChange();
     if (supabaseAdapter.enabled) {
-      await supabaseAdapter.saveSlot(slot).catch(console.error);
-      const currentPending = readList<string>(STORAGE_KEYS.PENDING_NEW_SLOTS);
-      writeList(
-        STORAGE_KEYS.PENDING_NEW_SLOTS,
-        currentPending.filter((id) => id !== slot.id)
-      );
+      try {
+        await supabaseAdapter.saveSlot(slot);
+        const currentPending = readList<string>(STORAGE_KEYS.PENDING_NEW_SLOTS);
+        writeList(
+          STORAGE_KEYS.PENDING_NEW_SLOTS,
+          currentPending.filter((id) => id !== slot.id)
+        );
+      } catch (err) {
+        console.error('[Storage] Falha ao sincronizar slot; preservado em PENDING_NEW_SLOTS:', err);
+      }
     }
     notifyDataChange();
   },
@@ -2983,9 +2987,13 @@ export const db = {
     notifyDataChange();
 
     if (supabaseAdapter.enabled) {
-      await supabaseAdapter.saveSlotsBatch(slotsToSave).catch(console.error);
-      const afterPending = readList<string>(STORAGE_KEYS.PENDING_NEW_SLOTS).filter((id) => !saveIdsSet.has(id));
-      writeList(STORAGE_KEYS.PENDING_NEW_SLOTS, afterPending);
+      try {
+        await supabaseAdapter.saveSlotsBatch(slotsToSave);
+        const afterPending = readList<string>(STORAGE_KEYS.PENDING_NEW_SLOTS).filter((id) => !saveIdsSet.has(id));
+        writeList(STORAGE_KEYS.PENDING_NEW_SLOTS, afterPending);
+      } catch (err) {
+        console.error('[Storage] Falha ao sincronizar lote de slots; preservado em PENDING_NEW_SLOTS:', err);
+      }
     }
 
     const first = slotsToSave[0];

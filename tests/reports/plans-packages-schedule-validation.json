@@ -1,0 +1,72 @@
+{
+  "executedAt": "2026-12-06T19:28:16.756Z",
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "allPassed": true,
+  "results": [
+    {
+      "id": 1,
+      "suite": "Pacotes do Instrutor",
+      "name": "Cadastro de pacote pelo instrutor persiste após recarregamento e aparece para o aluno",
+      "status": "PASS",
+      "details": "Pacote salvo, mantido após reload e visível ao aluno (R$ 1.850,00 / 15 aulas)."
+    },
+    {
+      "id": 2,
+      "suite": "Pacotes do Instrutor",
+      "name": "Edição e desativação de pacote persistem após recarregamento e ocultam inativos do aluno",
+      "status": "PASS",
+      "details": "Edição de valor (R$ 1.990,00) e ocultação de pacote inativo validadas."
+    },
+    {
+      "id": 3,
+      "suite": "Agenda & Horários",
+      "name": "Liberação de horários em lote persiste e aparece para o aluno agendar",
+      "status": "PASS",
+      "details": "2 horários livres em 2026-12-11 (08:00 e 09:00) visíveis ao aluno; bloqueado oculto."
+    },
+    {
+      "id": 4,
+      "suite": "Agenda & Horários",
+      "name": "Falha temporária na nuvem preserva slot em PENDING_NEW_SLOTS (não some ao atualizar)",
+      "status": "PASS",
+      "details": "Slot offline mantido em agd_pending_new_slots para reenvio seguro."
+    },
+    {
+      "id": 5,
+      "suite": "Agenda & Horários",
+      "name": "Aluno agenda aula em horário liberado e aula persiste para aluno e instrutor",
+      "status": "PASS",
+      "details": "Aula 2026-12-11 08:00–08:50 gravada, visível em ambos os perfis e conflito duplicado bloqueado."
+    },
+    {
+      "id": 6,
+      "suite": "Planos SaaS (Master -> Instrutor)",
+      "name": "Edição de plano SaaS pelo Master persiste após recarregamento e dispara evento de atualização",
+      "status": "PASS",
+      "details": "Plano AVANCADO salvo (R$ 149,90 / 85 alunos), sincronizado e evento disparado."
+    },
+    {
+      "id": 7,
+      "suite": "Planos SaaS (Master -> Instrutor)",
+      "name": "Novo instrutor em navegador limpo recebe os planos atualizados pelo Master ao sincronizar",
+      "status": "PASS",
+      "details": "Navegador limpo sincronizou e exibiu os 3 planos com as alterações do Master."
+    },
+    {
+      "id": 8,
+      "suite": "Planos SaaS (Master -> Instrutor)",
+      "name": "Usuário não-Master é bloqueado ao tentar alterar planos SaaS",
+      "status": "PASS",
+      "details": "Bloqueio RBAC confirmado para perfis não-SUPER_ADMIN."
+    },
+    {
+      "id": 9,
+      "suite": "Integridade de UI & RLS",
+      "name": "InstructorRegisterModal, SaaSPlansTableView e migrações RLS estão sincronizados",
+      "status": "PASS",
+      "details": "Componentes reativos e políticas RLS públicas validados."
+    }
+  ]
+}

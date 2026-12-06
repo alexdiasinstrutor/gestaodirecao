@@ -259,6 +259,13 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
 };
 
 export const SAAS_PLANS = DEFAULT_SAAS_PLANS;
+export const SAAS_PLANS_UPDATED_EVENT = 'agd:saas-plans-updated';
+
+function notifySaaSPlansUpdated(): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(SAAS_PLANS_UPDATED_EVENT));
+  }
+}
 
 const STORAGE_KEY_PLANS = 'agd_saas_custom_plans_v1';
 const CHECKIN_GPS_ROLLOUT_KEY = 'agd_checkin_gps_released_v1';
@@ -312,10 +319,12 @@ export async function saveSaaSPlan(planId: string, planDef: SaaSPlanDefinition):
   localStorage.setItem(STORAGE_KEY_PLANS, next);
   localStorage.setItem('agd_pending_saas_' + planId, updated.atualizadoEm);
   recordDataChange(STORAGE_KEY_PLANS, previous, next);
+  notifySaaSPlansUpdated();
   await supabaseAdapter.addAuditLog({ id: 'saasplan_' + planId, organizacaoId: user.organizacaoId,
     usuarioId: user.id, usuarioNome: user.nome, acao: 'ATUALIZAR_PLANO_SAAS', entidade: 'SaaSPlanDefinition', entidadeId: planId,
     detalhes: JSON.stringify(updated), timestamp: updated.atualizadoEm });
   if (localStorage.getItem('agd_pending_saas_' + planId) === updated.atualizadoEm) localStorage.removeItem('agd_pending_saas_' + planId);
+  notifySaaSPlansUpdated();
 }
 export async function syncSaaSPlans(): Promise<void> {
   const user = JSON.parse(localStorage.getItem('agd_current_user') || 'null') as User | null;
@@ -347,6 +356,7 @@ export async function syncSaaSPlans(): Promise<void> {
     } catch { /* Invalid legacy records do not replace valid plans. */ }
   }
   localStorage.setItem(STORAGE_KEY_PLANS, JSON.stringify(plans));
+  notifySaaSPlansUpdated();
 }
 export async function resetSaaSPlans(): Promise<void> {
   for (const plan of Object.values(DEFAULT_SAAS_PLANS)) await saveSaaSPlan(plan.id, structuredClone(plan));

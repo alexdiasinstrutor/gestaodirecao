@@ -54,5 +54,5 @@ Todas as novas telas, modais, formulários, relatórios e evoluções construíd
    - Validar layout sem overflow horizontal, sem truncamento crítico de nomes/botões e com áreas de toque adequadas no mobile.
 4. **Testes de Validação e Garantia de Não-Quebra:**
    - Nunca alterar ou quebrar funcionalidades já homologadas e em produção.
-   - Executar obrigatoriamente `npm run lint` (`tsc --noEmit`), `npm run build` (`vite build`) e as suítes de testes automatizados (`tests/lesson-attendance-receipt.test.ts`, `tests/checkin-expenses-sorting.test.ts` e demais suítes afetadas) antes de concluir e fazer push.
+   - Executar obrigatoriamente `npm run lint` (`tsc --noEmit`), `npm run build` (`vite build`) e todas as suítes automatizadas (`tests/plans-packages-schedule-persistence.test.ts`, `tests/system-manuals-rbac.test.ts`, `tests/lesson-attendance-receipt.test.ts`, `tests/checkin-expenses-sorting.test.ts` — atalho `npm run test:all`) antes de concluir e fazer push, garantindo a persistência integral de planos SaaS, pacotes de instrutores, agenda de aulas e demais módulos homologados.
    - Manter `dossie.md` atualizado com as entregas homologadas.

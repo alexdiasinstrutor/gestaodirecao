@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -18,7 +18,15 @@ import {
   Square,
   RotateCcw
 } from 'lucide-react';
-import { ALL_SYSTEM_MODULES, getSaaSPlans, saveSaaSPlan, resetSaaSPlans, SaaSPlanDefinition } from '../../lib/saasPlans';
+import {
+  ALL_SYSTEM_MODULES,
+  getSaaSPlans,
+  saveSaaSPlan,
+  syncSaaSPlans,
+  resetSaaSPlans,
+  SAAS_PLANS_UPDATED_EVENT,
+  SaaSPlanDefinition
+} from '../../lib/saasPlans';
 import { formatCurrencyBRL } from '../../lib/validation';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
@@ -50,6 +58,23 @@ export const SaaSPlansTableView: React.FC = () => {
     setPlansMap(getSaaSPlans());
   };
 
+  useEffect(() => {
+    let active = true;
+    const onUpdated = () => {
+      if (active) setPlansMap(getSaaSPlans());
+    };
+    window.addEventListener(SAAS_PLANS_UPDATED_EVENT, onUpdated);
+    syncSaaSPlans()
+      .then(() => {
+        if (active) setPlansMap(getSaaSPlans());
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener(SAAS_PLANS_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
+
   const handleOpenEdit = (plan: SaaSPlanDefinition) => {
     setEditingPlan({ ...plan });
     setPriceInput((plan.precoSugeridoMensalCentavos / 100).toFixed(2).replace('.', ','));
@@ -77,7 +102,10 @@ export const SaaSPlansTableView: React.FC = () => {
     setEditingPlan(null);
     setSuccessMsg(`Plano "${updatedPlan.nome}" atualizado com sucesso!`);
     setTimeout(() => setSuccessMsg(''), 4000);
-    } catch { setSaveError('Plano preservado neste dispositivo. O banco não confirmou a atualização; tente novamente.'); }
+    } catch {
+      refreshPlans();
+      setSaveError('Plano preservado neste dispositivo. O banco não confirmou a atualização; tente novamente.');
+    }
     finally { setSaving(false); }
   };
 

@@ -1653,4 +1653,14 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
     - `INSTRUTOR` / `ADMIN_ORG` → acessa exclusivamente o **Manual do Instrutor / CFC**.
     - `SUPER_ADMIN` (Administrador Master) → acessa **todos os 3 manuais** (Administrador, Instrutor e Aluno), com abertura em nova aba e download direto em `.pdf`.
   - **Refinamento Tipográfico do Recibo de Aula Prática (`lessonAttendanceReceiptGenerator.ts`):** Ampliação proporcional da tipografia do texto principal (`12pt–14pt`), cabeçalhos, tabela de aulas e bloco de assinatura para máxima legibilidade impressa e digital.
-  - **Validação Completa (v9.1):** `tsc --noEmit` (0 erros), `vite build` (2.013 módulos, 0 erros) e **23/23 testes automatizados aprovados** (`system-manuals-rbac.test.ts` 6/6, `lesson-attendance-receipt.test.ts` 6/6 e `checkin-expenses-sorting.test.ts` 11/11). Publicado em `origin/main` (commits `3459382` e `5b18e19`).
+  - **Validação Completa (v9.1):** `tsc --noEmit` (0 erros), `vite build` (2.013 módulos, 0 erros) e **32/32 testes automatizados aprovados** via `npm run test:all`.
+
+### 21.8 Correções de Persistência (Planos SaaS & Agenda) + Suíte Automatizada Obrigatória (`tests/plans-packages-schedule-persistence.test.ts`)
+- **Bugs Identificados e Corrigidos:**
+  - `src/lib/saasPlans.ts`: emissão do evento reativo `SAAS_PLANS_UPDATED_EVENT` (`agd:saas-plans-updated`) ao salvar e sincronizar planos SaaS.
+  - `src/components/auth/InstructorRegisterModal.tsx` e `src/components/admin/SaaSPlansTableView.tsx`: passaram a sincronizar `syncSaaSPlans()` ao montar e escutar `SAAS_PLANS_UPDATED_EVENT`, garantindo que alterações feitas pelo Master apareçam após atualizar a página e para novos instrutores em qualquer dispositivo.
+  - `supabase/migrations/202612060003_public_saas_plans_rls.sql`: política RLS pública segura (`anon`/`authenticated`) estritamente para `audit_logs` com `entidade = 'SaaSPlanDefinition'`, permitindo leitura dos planos SaaS atualizados na tela de cadastro de instrutor sem expor nenhum dado sensível.
+  - `src/lib/storage.ts` (`saveSlotAsync` e `saveSlotsBatchAsync`): corrigido o descarte prematuro de `PENDING_NEW_SLOTS` quando ocorria falha momentânea de rede no envio à nuvem, impedindo que horários liberados sumissem após recarregar a página.
+- **Nova Suíte Obrigatória (`npm run test:plans` / `npm run test:all`):**
+  - `tests/plans-packages-schedule-persistence.test.ts` (**9/9 PASS**) com geração automática de relatório em `tests/reports/plans-packages-schedule-validation.json`, cobrindo cadastro/edição/visibilidade de pacotes do instrutor para alunos, liberação de agenda e agendamento pelo aluno (inclusive proteção contra duplicidade e falha offline), persistência de planos SaaS Master → cadastro de instrutor e integridade de políticas RLS.
+  - Registrada como obrigatória em `AGENTS.md` e `package.json` (`npm run test:all` → **32/32 testes aprovados**).

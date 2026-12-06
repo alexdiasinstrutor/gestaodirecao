@@ -1,6 +1,6 @@
 import { RegistrationTerms } from '../legal/RegistrationTerms';
 import { registrationConsent } from '../../legal/registrationConsent';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Car,
@@ -21,7 +21,12 @@ import { isValidCPF, generateCPFFingerprint, getCPFLast4, maskCPF, formatCurrenc
 import { isValidCEPFormat } from '../../lib/cepService';
 import { User, Organization, AddressFields, SaaSPlanType } from '../../types';
 import { AddressCepFields } from '../common/AddressCepFields';
-import { getSaaSPlans, SaaSPlanDefinition } from '../../lib/saasPlans';
+import {
+  getSaaSPlans,
+  syncSaaSPlans,
+  SAAS_PLANS_UPDATED_EVENT,
+  SaaSPlanDefinition
+} from '../../lib/saasPlans';
 import { normalizeCouponCode, buildPlatformSubscription, CouponDiscountResult } from '../../lib/coupons';
 import { signInWithGoogleOAuth } from '../../lib/supabaseClient';
 
@@ -34,8 +39,24 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
   // Passos: 1 = Escolha do Plano & Cupom SaaS, 2 = Dados Pessoais & Endereço, 3 = Criação da Senha & Conclusão
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Lista de planos
-  const plansMap = getSaaSPlans();
+  // Lista de planos (reativa e sincronizada com a nuvem para refletir alterações do Master)
+  const [plansMap, setPlansMap] = useState<Record<string, SaaSPlanDefinition>>(() => getSaaSPlans());
+  useEffect(() => {
+    let active = true;
+    const onUpdated = () => {
+      if (active) setPlansMap(getSaaSPlans());
+    };
+    window.addEventListener(SAAS_PLANS_UPDATED_EVENT, onUpdated);
+    syncSaaSPlans()
+      .then(() => {
+        if (active) setPlansMap(getSaaSPlans());
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener(SAAS_PLANS_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
   const availablePlans: SaaSPlanDefinition[] = ['BASICO', 'AVANCADO', 'MASTER']
     .map((id) => plansMap[id])
     .filter(Boolean);
