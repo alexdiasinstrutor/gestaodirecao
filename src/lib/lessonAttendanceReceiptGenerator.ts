@@ -71,7 +71,8 @@ export function generateLessonAttendancePdf(data: LessonAttendanceReceiptData): 
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 18;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
   const primaryColor: [number, number, number] = [37, 99, 235];
@@ -80,46 +81,8 @@ export function generateLessonAttendancePdf(data: LessonAttendanceReceiptData): 
   const lightBg: [number, number, number] = [248, 250, 252];
 
   const totalAulas = data.aulas.reduce((acc, item) => acc + (Number(item.quantidadeAulas) || 1), 0);
-  const rowHeight = 8;
-  const tableHeight = Math.max(16, (data.aulas.length + 1) * rowHeight + 4);
-  const cardHeight = Math.min(255, 138 + tableHeight + (data.observacoes ? 14 : 0));
 
-  let y = margin;
-
-  // Moldura principal
-  doc.setDrawColor(203, 213, 225);
-  doc.setFillColor(...lightBg);
-  doc.roundedRect(margin, y, contentWidth, cardHeight, 4, 4, 'FD');
-
-  // Faixa superior
-  doc.setFillColor(...primaryColor);
-  doc.roundedRect(margin, y, contentWidth, 11, 4, 4, 'F');
-  doc.rect(margin, y + 6, contentWidth, 5, 'F');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(255, 255, 255);
-  doc.text('SISTEMA DE GESTÃO DE DIREÇÃO · COMPROVANTE DE AULA PRÁTICA', margin + 6, y + 7.2);
-  doc.text(`Nº ${data.numeroComprovante}`, margin + contentWidth - 6, y + 7.2, { align: 'right' });
-
-  y += 19;
-
-  // Título e resumo de carga horária
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.setTextColor(...darkColor);
-  doc.text('COMPROVANTE / DECLARAÇÃO DE AULA', margin + 6, y);
-
-  doc.setFillColor(236, 253, 245);
-  doc.setDrawColor(167, 243, 208);
-  doc.roundedRect(margin + contentWidth - 44, y - 6, 38, 9, 2, 2, 'FD');
-  doc.setFontSize(9);
-  doc.setTextColor(5, 150, 105);
-  doc.text(`${totalAulas} ${totalAulas === 1 ? 'AULA' : 'AULAS'}`, margin + contentWidth - 25, y - 0.3, { align: 'center' });
-
-  y += 8;
-
-  // Texto formal da declaração
+  // Texto formal da declaração (pré-calculado para dimensionar a moldura com precisão)
   const cadastroText = data.instrutor.registroDetran
     ? `Registro DETRAN nº ${data.instrutor.registroDetran}`
     : data.instrutor.documento
@@ -134,79 +97,135 @@ export function generateLessonAttendancePdf(data: LessonAttendanceReceiptData): 
     `conforme datas, horários e veículos discriminados abaixo:`;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(13);
+  const splitDecl = doc.splitTextToSize(declarationText, contentWidth - 14);
+  const declHeight = splitDecl.length * 6.4;
+
+  const headerRowHeight = 9.5;
+  const rowHeight = 10;
+  const tableHeight = headerRowHeight + Math.max(1, data.aulas.length) * rowHeight;
+
+  let obsLines: string[] = [];
+  let obsHeight = 0;
+  if (data.observacoes?.trim()) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(11);
+    obsLines = doc.splitTextToSize(`Obs.: ${data.observacoes.trim()}`, contentWidth - 14);
+    obsHeight = obsLines.length * 5.6 + 6;
+  }
+
+  // Altura total exata da moldura: topo + título + declaração + tabela + obs + data/assinatura + rodapé
+  const estimatedHeight = 13 + 18 + declHeight + 8 + tableHeight + 8 + obsHeight + 62 + 16;
+  const cardHeight = Math.min(pageHeight - margin * 2, Math.max(185, estimatedHeight));
+
+  let y = margin;
+
+  // Moldura principal
+  doc.setDrawColor(203, 213, 225);
+  doc.setFillColor(...lightBg);
+  doc.roundedRect(margin, y, contentWidth, cardHeight, 4, 4, 'FD');
+
+  // Faixa superior
+  doc.setFillColor(...primaryColor);
+  doc.roundedRect(margin, y, contentWidth, 13, 4, 4, 'F');
+  doc.rect(margin, y + 7, contentWidth, 6, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(255, 255, 255);
+  doc.text('SISTEMA DE GESTÃO DE DIREÇÃO · COMPROVANTE DE AULA PRÁTICA', margin + 7, y + 8.5);
+  doc.text(`Nº ${data.numeroComprovante}`, margin + contentWidth - 7, y + 8.5, { align: 'right' });
+
+  y += 23;
+
+  // Título e resumo de carga horária
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16.5);
   doc.setTextColor(...darkColor);
-  const splitDecl = doc.splitTextToSize(declarationText, contentWidth - 12);
-  doc.text(splitDecl, margin + 6, y);
-  y += splitDecl.length * 4.6 + 4;
+  doc.text('COMPROVANTE / DECLARAÇÃO DE AULA', margin + 7, y);
+
+  doc.setFillColor(236, 253, 245);
+  doc.setDrawColor(167, 243, 208);
+  doc.roundedRect(margin + contentWidth - 47, y - 7.5, 40, 11, 2.5, 2.5, 'FD');
+  doc.setFontSize(11);
+  doc.setTextColor(5, 150, 105);
+  doc.text(`${totalAulas} ${totalAulas === 1 ? 'AULA' : 'AULAS'}`, margin + contentWidth - 27, y - 0.5, { align: 'center' });
+
+  y += 10;
+
+  // Declaração principal (fonte 13pt)
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(13);
+  doc.setTextColor(...darkColor);
+  doc.text(splitDecl, margin + 7, y, { lineHeightFactor: 1.35 });
+  y += declHeight + 7;
 
   // Tabela de aulas
   const colX = {
-    data: margin + 6,
-    horario: margin + 32,
-    qtd: margin + 66,
-    veiculo: margin + 84,
-    topico: margin + 132,
+    data: margin + 8,
+    horario: margin + 35,
+    qtd: margin + 74,
+    veiculo: margin + 89,
+    topico: margin + 143,
   };
 
   doc.setFillColor(226, 232, 240);
-  doc.rect(margin + 5, y, contentWidth - 10, 7.5, 'F');
+  doc.rect(margin + 6, y, contentWidth - 12, headerRowHeight, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(10);
   doc.setTextColor(...darkColor);
-  doc.text('DATA', colX.data, y + 5);
-  doc.text('HORÁRIO', colX.horario, y + 5);
-  doc.text('QTD', colX.qtd, y + 5);
-  doc.text('VEÍCULO', colX.veiculo, y + 5);
-  doc.text('CONTEÚDO', colX.topico, y + 5);
-  y += 7.5;
+  doc.text('DATA', colX.data, y + 6.4);
+  doc.text('HORÁRIO', colX.horario, y + 6.4);
+  doc.text('QTD', colX.qtd, y + 6.4);
+  doc.text('VEÍCULO', colX.veiculo, y + 6.4);
+  doc.text('CONTEÚDO', colX.topico, y + 6.4);
+  y += headerRowHeight;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(10.5);
   data.aulas.forEach((item, idx) => {
     if (idx % 2 === 1) {
       doc.setFillColor(241, 245, 249);
-      doc.rect(margin + 5, y, contentWidth - 10, rowHeight, 'F');
+      doc.rect(margin + 6, y, contentWidth - 12, rowHeight, 'F');
     }
     doc.setTextColor(...darkColor);
-    doc.text(formatDateBR(item.data), colX.data, y + 5.2);
-    doc.text(`${item.horaInicio} às ${item.horaFim}`, colX.horario, y + 5.2);
-    doc.text(String(item.quantidadeAulas || 1), colX.qtd + 2, y + 5.2);
-    doc.text((item.veiculoDescricao || 'Veículo de instrução').slice(0, 26), colX.veiculo, y + 5.2);
+    doc.text(formatDateBR(item.data), colX.data, y + 6.6);
+    doc.text(`${item.horaInicio} às ${item.horaFim}`, colX.horario, y + 6.6);
+    doc.text(String(item.quantidadeAulas || 1), colX.qtd + 2.5, y + 6.6);
+    doc.text((item.veiculoDescricao || 'Veículo de instrução').slice(0, 26), colX.veiculo, y + 6.6);
     doc.setTextColor(...slateColor);
-    doc.text((item.topico || 'Direção prática').slice(0, 22), colX.topico, y + 5.2);
+    doc.text((item.topico || 'Direção prática').slice(0, 19), colX.topico, y + 6.6);
     y += rowHeight;
   });
 
-  y += 5;
+  y += 7;
 
-  if (data.observacoes?.trim()) {
+  if (obsLines.length > 0) {
     doc.setFont('helvetica', 'italic');
-    doc.setFontSize(8.5);
+    doc.setFontSize(11);
     doc.setTextColor(...slateColor);
-    const obsLines = doc.splitTextToSize(`Obs.: ${data.observacoes.trim()}`, contentWidth - 12);
-    doc.text(obsLines, margin + 6, y);
-    y += obsLines.length * 4.2 + 4;
+    doc.text(obsLines, margin + 7, y, { lineHeightFactor: 1.3 });
+    y += obsHeight;
   }
 
   // Local e Data
   const cidadeUf = [data.instrutor.cidade, data.instrutor.estado].filter(Boolean).join('/');
   const localData = `${cidadeUf ? `${cidadeUf}, ` : ''}${formatLongDatePTBR(data.dataEmissao)}`;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(12);
   doc.setTextColor(...darkColor);
-  doc.text(localData, margin + contentWidth / 2, y + 3, { align: 'center' });
-  y += 10;
+  doc.text(localData, margin + contentWidth / 2, y + 4, { align: 'center' });
+  y += 12;
 
   // Assinatura Digital do Instrutor
   const sigCenterX = margin + contentWidth / 2;
   if (data.instrutor.assinaturaUrl) {
     try {
       const cfg = data.instrutor.assinaturaConfig || { scale: 100, offsetX: 0, offsetY: 0 };
-      const sigW = (38 * (cfg.scale || 100)) / 100;
-      const sigH = (14 * (cfg.scale || 100)) / 100;
-      const offX = ((cfg.offsetX || 0) * 0.25);
-      const offY = ((cfg.offsetY || 0) * 0.25);
+      const sigW = (48 * (cfg.scale || 100)) / 100;
+      const sigH = (18 * (cfg.scale || 100)) / 100;
+      const offX = ((cfg.offsetX || 0) * 0.28);
+      const offY = ((cfg.offsetY || 0) * 0.28);
       const fmt = data.instrutor.assinaturaUrl.includes('image/png') ? 'PNG' : 'JPEG';
       doc.addImage(
         data.instrutor.assinaturaUrl,
@@ -221,37 +240,37 @@ export function generateLessonAttendancePdf(data: LessonAttendanceReceiptData): 
     }
   }
 
-  const lineY = y + 16;
+  const lineY = y + 20;
   doc.setDrawColor(100, 116, 139);
-  doc.line(sigCenterX - 42, lineY, sigCenterX + 42, lineY);
+  doc.line(sigCenterX - 48, lineY, sigCenterX + 48, lineY);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(12);
   doc.setTextColor(...darkColor);
-  doc.text(data.instrutor.nome, sigCenterX, lineY + 4.5, { align: 'center' });
+  doc.text(data.instrutor.nome, sigCenterX, lineY + 6, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(10);
   doc.setTextColor(...slateColor);
   doc.text(
     `${cadastroText}${data.instrutor.telefone ? ` · Tel: ${data.instrutor.telefone}` : ''}`,
     sigCenterX,
-    lineY + 8.5,
+    lineY + 11,
     { align: 'center' }
   );
 
   // Rodapé com Código de Validação
-  const footerY = margin + cardHeight - 9;
+  const footerY = margin + cardHeight - 10;
   doc.setDrawColor(203, 213, 225);
-  doc.line(margin + 6, footerY - 3, margin + contentWidth - 6, footerY - 3);
+  doc.line(margin + 7, footerY - 4, margin + contentWidth - 7, footerY - 4);
   doc.setFont('courier', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(10);
   doc.setTextColor(...primaryColor);
-  doc.text(`CÓDIGO DE VALIDAÇÃO: ${data.codigoValidacao}`, margin + 6, footerY + 1.5);
+  doc.text(`CÓDIGO DE VALIDAÇÃO: ${data.codigoValidacao}`, margin + 7, footerY + 2);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
+  doc.setFontSize(9.5);
   doc.setTextColor(...slateColor);
-  doc.text(`Emitido em ${formatDateBR(data.dataEmissao)}`, margin + contentWidth - 6, footerY + 1.5, { align: 'right' });
+  doc.text(`Emitido em ${formatDateBR(data.dataEmissao)}`, margin + contentWidth - 7, footerY + 2, { align: 'right' });
 
   return doc;
 }
