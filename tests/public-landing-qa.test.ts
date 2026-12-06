@@ -73,11 +73,12 @@ test('App.tsx mantém / direto no Login e separa o Site em /site (ou domínio co
   assert.ok(instModalSrc.includes('initialPlanId?: SaaSPlanType'), 'InstructorRegisterModal deve aceitar initialPlanId');
 });
 
-test('Preços padrão dos planos SaaS configurados para 19,90 (Básico), 39,90 (Avançado) e 59,90 (Master)', () => {
+test('Preços padrão dos planos SaaS configurados para 19,90 (Básico), 39,90 (Avançado) e 59,90 (Master) com alunos ilimitados e WhatsApp de atendimento', () => {
   const saasSrc = fs.readFileSync(path.join(root, 'src/lib/saasPlans.ts'), 'utf8');
   assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 1990'), 'Preço Básico deve ser 19,90');
   assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 3990'), 'Preço Avançado deve ser 39,90');
   assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 5990'), 'Preço Master deve ser 59,90');
+  assert.ok(landingSrc.includes('wa.me/5531993963275'), 'Link WhatsApp do atendimento +5531993963275 ausente');
 });
 
 console.log(`\nTotal QA Landing Page: ${passed} teste(s) aprovado(s).`);

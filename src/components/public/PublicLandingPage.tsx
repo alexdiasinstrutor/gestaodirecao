@@ -21,6 +21,7 @@ import {
   ChevronRight,
   BookOpen,
   Gift,
+  MessageCircle,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { LegalDocumentsAccess } from '../legal/LegalDocumentsAccess';
@@ -139,6 +140,10 @@ const FAQ_ITEMS = [
   },
 ];
 
+export const SUPPORT_WHATSAPP_NUMBER = '5531993963275';
+export const SUPPORT_WHATSAPP_URL =
+  'https://wa.me/5531993963275?text=Ol%C3%A1!%20Vim%20pelo%20site%20do%20Gest%C3%A3o%20AD%20e%20gostaria%20de%20falar%20com%20o%20atendimento.';
+
 function formatPublicPlanDisplay(plan: SaaSPlanDefinition): {
   title: string;
   subtitle: string;
@@ -147,21 +152,21 @@ function formatPublicPlanDisplay(plan: SaaSPlanDefinition): {
   if (plan.id === 'BASICO') {
     return {
       title: 'Plano Básico',
-      subtitle: 'O essencial para o instrutor autônomo organizar agenda, alunos e PIX',
-      priceCentavos: plan.precoSugeridoMensalCentavos === 6990 ? 1990 : plan.precoSugeridoMensalCentavos,
+      subtitle: 'O essencial para o instrutor autônomo organizar agenda, alunos ilimitados e PIX',
+      priceCentavos: plan.precoSugeridoMensalCentavos,
     };
   }
   if (plan.id === 'AVANCADO') {
     return {
       title: 'Plano Avançado',
-      subtitle: 'Gestão completa com despesas, recibos digitais em PDF e cobrança WhatsApp',
-      priceCentavos: plan.precoSugeridoMensalCentavos === 13990 ? 3990 : plan.precoSugeridoMensalCentavos,
+      subtitle: 'Gestão completa com alunos ilimitados, despesas, recibos em PDF e cobrança WhatsApp',
+      priceCentavos: plan.precoSugeridoMensalCentavos,
     };
   }
   return {
     title: 'Plano Master',
     subtitle: 'Todos os recursos liberados: alunos ilimitados, IRPF/Carnê-Leão e Saúde Financeira',
-    priceCentavos: plan.precoSugeridoMensalCentavos === 24990 ? 5990 : plan.precoSugeridoMensalCentavos,
+    priceCentavos: plan.precoSugeridoMensalCentavos,
   };
 }
 
@@ -898,8 +903,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                           </span>
                         </div>
                         <p className={`text-xs mt-1.5 ${isFeatured ? 'text-sky-300' : 'text-blue-700'} font-semibold`}>
-                          {plan.limiteAlunos > 0 ? `Até ${plan.limiteAlunos} alunos ativos` : 'Alunos ilimitados'} ·
-                          Sem comissão por aula
+                          Alunos ilimitados · Sem comissão por aula
                         </p>
                       </div>
 
@@ -972,6 +976,23 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </details>
               ))}
             </div>
+            <div className="mt-8 p-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-sm font-extrabold text-emerald-950">Ainda tem alguma dúvida?</p>
+                <p className="text-xs sm:text-sm text-emerald-900">
+                  Fale diretamente com o atendimento do Gestão AD pelo WhatsApp e tire suas dúvidas agora mesmo.
+                </p>
+              </div>
+              <a
+                href={SUPPORT_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm shrink-0"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Falar no WhatsApp</span>
+              </a>
+            </div>
           </div>
         </section>
       </main>
@@ -1009,6 +1030,15 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               >
                 Cadastrar Instrutor
               </button>
+              <a
+                href={SUPPORT_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white"
+              >
+                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>WhatsApp Atendimento</span>
+              </a>
               <button
                 type="button"
                 onClick={onOpenLogin}
@@ -1027,6 +1057,18 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </div>
       </footer>
+
+      {/* Botão flutuante de Atendimento WhatsApp (+55 31 99396-3275) */}
+      <a
+        href={SUPPORT_WHATSAPP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Falar com o atendimento do Gestão AD no WhatsApp"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-950/35 border border-emerald-300/60 min-h-12"
+      >
+        <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+        <span className="hidden sm:inline">Atendimento WhatsApp</span>
+      </a>
     </div>
   );
 };

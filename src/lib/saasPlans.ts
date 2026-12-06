@@ -173,7 +173,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     nome: 'Plano Básico (Operacional)',
     tagline: 'O essencial para o instrutor autônomo organizar sua rotina e cobranças',
     precoSugeridoMensalCentavos: 1990, // R$ 19,90/mês
-    limiteAlunos: 25,
+    limiteAlunos: 0, // Ilimitado
     limiteInstrutores: 1,
     diasValidadePadrao: 30,
     corBadge: 'bg-blue-50 text-blue-800 border-blue-200',
@@ -187,7 +187,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
       'LESSON_CHECKIN_GPS'
     ],
     destaques: [
-      'Até 25 alunos ativos simultâneos',
+      'Alunos ILIMITADOS',
       '1 Instrutor credenciado titular',
       'Agenda prática completa (dia e noite)',
       'Check-in de aula com cronômetro, telemetria GPS e percurso',
@@ -202,7 +202,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     nome: 'Plano Avançado (Profissional)',
     tagline: 'Gestão completa com controle de despesas, metas, recibos digitais e WhatsApp',
     precoSugeridoMensalCentavos: 3990, // R$ 39,90/mês
-    limiteAlunos: 100,
+    limiteAlunos: 0, // Ilimitado
     limiteInstrutores: 3,
     diasValidadePadrao: 30,
     corBadge: 'bg-purple-50 text-purple-800 border-purple-200',
@@ -222,8 +222,7 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
       'LESSON_CHECKIN_GPS'
     ],
     destaques: [
-      'Até 100 alunos ativos simultâneos',
-      'Até 3 instrutores vinculados',
+      'Alunos ILIMITADOS',
       'Tudo do Plano Básico +',
       'Despesas operacionais (gasolina e manutenção do carro)',
       'Metas de investimento, troca de frota e reservas',
@@ -270,6 +269,22 @@ function notifySaaSPlansUpdated(): void {
 const STORAGE_KEY_PLANS = 'agd_saas_custom_plans_v1';
 const CHECKIN_GPS_ROLLOUT_KEY = 'agd_checkin_gps_released_v1';
 const CHECKIN_GPS_RELEASE_ISO = '2026-11-19T23:00:00.000Z';
+const PRICING_UNLIMITED_ROLLOUT_ISO = '2026-12-06T22:00:00.000Z';
+
+function normalizePlanForCurrentPricing(plan: SaaSPlanDefinition): SaaSPlanDefinition {
+  const def = DEFAULT_SAAS_PLANS[plan.id];
+  if (!def) return plan;
+  if (plan.id !== 'BASICO' && plan.id !== 'AVANCADO' && plan.id !== 'MASTER') return plan;
+  if (!plan.atualizadoEm || plan.atualizadoEm < PRICING_UNLIMITED_ROLLOUT_ISO) {
+    return {
+      ...plan,
+      precoSugeridoMensalCentavos: def.precoSugeridoMensalCentavos,
+      limiteAlunos: 0,
+      destaques: def.destaques,
+    };
+  }
+  return plan;
+}
 
 function ensureCheckinModuleInPlan(plan: SaaSPlanDefinition): SaaSPlanDefinition {
   if (!plan || !Array.isArray(plan.modulosPermitidos) || plan.modulosPermitidos.includes('LESSON_CHECKIN_GPS')) {
@@ -287,6 +302,11 @@ export function getSaaSPlans(): Record<string, SaaSPlanDefinition> {
     if (raw) {
       const parsed = JSON.parse(raw);
       const merged = { ...DEFAULT_SAAS_PLANS, ...parsed };
+      for (const planId of ['BASICO', 'AVANCADO', 'MASTER']) {
+        if (merged[planId]) {
+          merged[planId] = normalizePlanForCurrentPricing(merged[planId]);
+        }
+      }
       if (!localStorage.getItem(CHECKIN_GPS_ROLLOUT_KEY)) {
         for (const planId of Object.keys(DEFAULT_SAAS_PLANS)) {
           if (merged[planId]) {
@@ -343,10 +363,11 @@ export async function syncSaaSPlans(): Promise<void> {
       if (!DEFAULT_SAAS_PLANS[parsedPlan.id] || !Array.isArray(parsedPlan.modulosPermitidos)) continue;
       // Planos salvos no Supabase antes da liberação global recebem LESSON_CHECKIN_GPS automaticamente;
       // alterações explícitas após a liberação são preservadas integralmente.
-      const normalizedPlan =
+      const withCheckin =
         (parsedPlan.atualizadoEm || '') < CHECKIN_GPS_RELEASE_ISO
           ? ensureCheckinModuleInPlan(parsedPlan)
           : parsedPlan;
+      const normalizedPlan = normalizePlanForCurrentPricing(withCheckin);
       if (
         !localStorage.getItem('agd_pending_saas_' + normalizedPlan.id) &&
         (!plans[normalizedPlan.id].atualizadoEm || (normalizedPlan.atualizadoEm || '') > plans[normalizedPlan.id].atualizadoEm!)
