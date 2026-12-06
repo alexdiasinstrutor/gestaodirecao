@@ -63,10 +63,10 @@ test('Conformidade Modern Web Guidance (LCP fetchPriority, lazy loading, clamp, 
   assert.equal(/<summary[^>]*>(?:(?!<\/summary>)[\s\S])*<h[1-6]/i.test(jsxNoComments), false, 'Não colocar headings dentro de <summary>');
 });
 
-test('App.tsx suporta acesso direto via /app, /login e ?login=1 sem passar pelo site + fluxos reais', () => {
+test('App.tsx mantém / direto no Login e separa o Site em /site (ou domínio com VITE_DEFAULT_PUBLIC_VIEW=LANDING)', () => {
   assert.ok(appSrc.includes('<PublicLandingPage'), 'App.tsx deve renderizar PublicLandingPage');
-  assert.ok(appSrc.includes("path.startsWith('/app')"), 'Rota direta /app ausente');
-  assert.ok(appSrc.includes("path.startsWith('/login')"), 'Rota direta /login ausente');
+  assert.ok(appSrc.includes("path.startsWith('/site')"), 'Rota dedicada /site ausente');
+  assert.ok(appSrc.includes("VITE_DEFAULT_PUBLIC_VIEW === 'LANDING'"), 'Suporte a domínio dedicado na Vercel ausente');
   assert.ok(appSrc.includes('<InstructorLocatorMapModal'), 'Ache um Instrutor deve abrir o mapa real do app');
   assert.ok(appSrc.includes("setPostLoginTargetTab('GEO_DEMAND')"), 'Localize um Aluno deve redirecionar para GEO_DEMAND pós-login');
   assert.ok(appSrc.includes('initialPlanId={selectedRegisterPlanId}'), 'Escolha de plano deve pré-selecionar o plano no InstructorRegisterModal');

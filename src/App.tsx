@@ -93,9 +93,11 @@ export default function App() {
   const [pending2FAUser, setPending2FAUser] = useState<User | null>(null);
 
   // Modals & Public Site Navigation
-  // Acesso direto ao login via /app, /login, ?login=1 ou PWA instalado (sem passar pelo site)
+  // Padrão na raiz (/) do app: abre DIRETO no Login para não impactar instrutores já ativos.
+  // O Site Institucional fica em endereço dedicado (/site, /divulgacao, ?site=1) ou em um
+  // 2º projeto/domínio na Vercel configurado com VITE_DEFAULT_PUBLIC_VIEW=LANDING.
   const [publicView, setPublicView] = useState<'LANDING' | 'LOGIN'>(() => {
-    if (typeof window === 'undefined') return 'LANDING';
+    if (typeof window === 'undefined') return 'LOGIN';
     const path = window.location.pathname.toLowerCase();
     const params = new URLSearchParams(window.location.search);
     const isStandalonePWA =
@@ -111,7 +113,14 @@ export default function App() {
     ) {
       return 'LOGIN';
     }
-    return 'LANDING';
+    if (
+      path.startsWith('/site') ||
+      path.startsWith('/divulgacao') ||
+      params.get('site') === '1'
+    ) {
+      return 'LANDING';
+    }
+    return import.meta.env.VITE_DEFAULT_PUBLIC_VIEW === 'LANDING' ? 'LANDING' : 'LOGIN';
   });
   const [postLoginTargetTab, setPostLoginTargetTab] = useState<string | null>(null);
   const [selectedRegisterPlanId, setSelectedRegisterPlanId] = useState<SaaSPlanType | undefined>(undefined);
@@ -146,7 +155,7 @@ export default function App() {
       setActiveTab('DASHBOARD');
     }
     setPostLoginTargetTab(null);
-    setPublicView('LANDING');
+    setPublicView('LOGIN');
   }, []);
 
   // Encerra a sessão e limpa credenciais ativas
@@ -331,7 +340,7 @@ export default function App() {
             onBackToSite={() => {
               setPostLoginTargetTab(null);
               setPublicView('LANDING');
-              if (typeof window !== 'undefined') window.history.replaceState({}, '', '/');
+              if (typeof window !== 'undefined') window.history.replaceState({}, '', '/site');
             }}
             postLoginHint={
               postLoginTargetTab === 'GEO_DEMAND'
