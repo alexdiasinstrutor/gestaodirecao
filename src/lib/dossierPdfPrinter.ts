@@ -2,8 +2,8 @@
 
 export const DOSSIER_METADATA = {
   title: 'Dossiê Técnico Homologado - Gestão AD (Auto Direção)',
-  version: 'v8.1 — Homologada (Check-in & Rota GPS, 25 Manutenções, Ordem A–Z e RLS Supabase)',
-  date: '19 de Novembro de 2026',
+  version: 'v9.1 — Homologada (Supabase Auth JWT, RLS Multi-Tenant, UX/UI Compacta, Recibo de Aula PDF e Manuais 300 DPI por Perfil)',
+  date: '06 de Dezembro de 2026',
   masterAdmin: 'cassiordcosta@gmail.com',
   regulations: 'CTB, CONTRAN e LGPD (Lei 13.709/2018)'
 };
@@ -11,12 +11,12 @@ export const DOSSIER_METADATA = {
 export function getOfficialDossierHtml(): string {
   return `
   <div class="dossier-document">
-    <section class="doc-section"><h2>Revisão Homologada de 19/11/2026 (v8.1 — Vercel HTTPS + Supabase RLS)</h2><p>Implantado e homologado no celular o módulo <strong>Check-in &amp; Rota GPS</strong> (cronômetro com deslocamento/parada, mapa OpenStreetMap + Google Maps, detecção anti-falha de hardware, fallback anti-esquecimento, relatório individual por aluno/instrutor e tabela <code>lesson_checkins</code> com RLS), além da classificação alfabética <strong>A–Z</strong> dos alunos em todas as seleções e do catálogo de <strong>25 tipos de manutenção/despesa + opção "Outro"</strong>. Liberado nos planos para instrutores e visualização dos alunos (commits <code>c742391</code> e <code>ea453fa</code>). Detalhes completos em <code>dossie.md</code>, seções 16 a 19.</p></section>
+    <section class="doc-section"><h2>Revisão Homologada de 06/12/2026 (v9.1 — Supabase Auth JWT + RLS Multi-Tenant + UX/UI v9 + Recibo de Aula PDF + Manuais 300 DPI)</h2><p>Consolidada a virada arquitetural v2 (Supabase único com Auth JWT, RLS Multi-Tenant estrito e IndexedDB), reforma completa de UX/UI (listas compactas, filtros, paginação, 24/24 modais padronizados com <code>Esc</code> e scroll interno, e Dashboard executiva compacta), <strong>Recibo / Comprovante de Aula Prática em PDF</strong> (com tipografia ampliada 12–14pt, todos os veículos do instrutor em ordem A–Z, assinatura digital, código de validação e download na tela principal do aluno) e os <strong>3 Manuais Oficiais Didáticos em PDF (300+ DPI, legendas visuais, passo a passo, contratos legíveis, Sumário com sublinks e Índice Remissivo A–Z clicáveis)</strong> habilitados por perfil (<code>ALUNO</code>, <code>INSTRUTOR</code> e <code>SUPER_ADMIN</code> com acesso aos 3). Validado com <strong>23/23 testes automatizados aprovados</strong>. Detalhes completos em <code>dossie.md</code>, seção 21.</p></section>
     <!-- Header Oficial de Homologação -->
     <header class="doc-header">
       <div class="header-badges">
         <span class="badge primary">DOCUMENTO OFICIAL HOMOLOGADO</span>
-        <span class="badge success">SISTEMA AUDITADO & BLINDADO (17/17 TESTES)</span>
+        <span class="badge success">SISTEMA AUDITADO & BLINDADO (23/23 TESTES)</span>
         <span class="badge neutral">CONFORMIDADE CTB / CONTRAN / LGPD</span>
       </div>
       <h1 class="doc-title">Gestão AD (Auto Direção)</h1>
@@ -25,7 +25,7 @@ export function getOfficialDossierHtml(): string {
       <div class="meta-grid">
         <div class="meta-item">
           <strong>Versão da Plataforma:</strong>
-          <span>v6.8 Estável e Homologada (Mapa 5–40 km + Blindagem de Pacotes + Gestão de Veículos + 17/17 Testes)</span>
+          <span>v9.1 Estável e Homologada (Supabase Auth JWT + RLS + UX/UI Compacta + Recibo de Aula PDF + Manuais 300 DPI + 23/23 Testes)</span>
         </div>
         <div class="meta-item">
           <strong>Administrador Master:</strong>
@@ -33,7 +33,7 @@ export function getOfficialDossierHtml(): string {
         </div>
         <div class="meta-item">
           <strong>Data de Registro:</strong>
-          <span>Novembro de 2026</span>
+          <span>06 de Dezembro de 2026</span>
         </div>
         <div class="meta-item">
           <strong>Tipo de Banco de Dados:</strong>

@@ -42,7 +42,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
 
   doc.setFontSize(7.5);
   doc.setTextColor(...greenColor);
-  doc.text('HOMOLOGAÇÃO OFICIAL v8.1 ESTÁVEL (RLS + GPS + TESTES OK)', pageWidth - margin, currentY, { align: 'right' });
+  doc.text('HOMOLOGAÇÃO OFICIAL v9.1 ESTÁVEL (RLS + UX/UI + MANUAIS + 23/23 OK)', pageWidth - margin, currentY, { align: 'right' });
   currentY += 6;
 
   // Título Principal
@@ -56,7 +56,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(...slateColor);
-  doc.text('Dossiê Técnico, Check-in & Rota GPS, 25 Manutenções, Ordem A-Z, Mapa Geográfico, Cloud Vault e Supabase RLS', margin, currentY);
+  doc.text('Dossiê Técnico, Supabase Auth JWT/RLS, UX/UI Compacta, Recibo de Aula PDF, Manuais 300 DPI, Check-in GPS e Cloud Vault', margin, currentY);
   currentY += 6;
 
   // Caixa de Metadados
@@ -69,7 +69,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setTextColor(...darkColor);
   doc.text('Versão da Plataforma:', margin + 4, currentY + 5);
   doc.setFont('helvetica', 'normal');
-  doc.text('v8.1 (Check-in GPS + 25 Manutenções + Ordem A-Z)', margin + 35, currentY + 5);
+  doc.text('v9.1 (Auth JWT + RLS + Recibo Aula + Manuais 300 DPI)', margin + 35, currentY + 5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Administrador Master:', margin + 4, currentY + 10);
