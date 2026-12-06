@@ -16,7 +16,10 @@ export type ChatbotActionType =
   | 'OPEN_MAP'
   | 'OPEN_INSTRUCTOR_REGISTER'
   | 'OPEN_LOGIN'
-  | 'OPEN_WHATSAPP';
+  | 'OPEN_WHATSAPP'
+  | 'OPEN_REPORT'
+  | 'OPEN_POLICY'
+  | 'START_BOT_REPORT';
 
 export interface ChatbotAction {
   label: string;
@@ -39,7 +42,7 @@ export const CHATBOT_WHATSAPP_URL =
 export const CHATBOT_QUICK_SUGGESTIONS: string[] = [
   'Aluno paga alguma coisa?',
   'Quais os planos e preços?',
-  'Como achar um instrutor?',
+  'Fazer uma denúncia',
 ];
 
 export const CHATBOT_WELCOME_MESSAGE: ChatbotResponse = {
@@ -267,6 +270,41 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     keywords: ['whatsapp', 'zap', 'atendente', 'humano', 'suporte', 'contato', 'telefone', 'ajuda'],
     text: `Nosso atendimento humano no WhatsApp é ${CHATBOT_WHATSAPP_DISPLAY}. Clique abaixo para chamar agora!`,
     actions: [{ label: 'Abrir WhatsApp', type: 'OPEN_WHATSAPP' }],
+  },
+  {
+    id: 'report_denuncia',
+    phrases: [
+      'fazer uma denuncia',
+      'registrar denuncia',
+      'quero denunciar',
+      'denunciar instrutor',
+      'denunciar aluno',
+      'problema com instrutor',
+      'problema com aluno',
+      'departamento juridico',
+    ],
+    keywords: ['denuncia', 'denunciar', 'reclamacao', 'reclamar', 'golpe', 'fraude', 'assedio', 'juridico', 'ocorrencia'],
+    text:
+      'A Gestão AD é uma ferramenta de gestão isenta de responsabilidade pela relação Aluno × Instrutor, mas toda denúncia é encaminhada ao nosso Departamento Jurídico para avaliação.\n\nPosso coletar os dados agora mesmo aqui pelo chat ou abrir o formulário da Guia de Denúncia.',
+    actions: [
+      { label: 'Iniciar denúncia aqui', type: 'START_BOT_REPORT' },
+      { label: 'Abrir Guia de Denúncia', type: 'OPEN_REPORT' },
+    ],
+  },
+  {
+    id: 'policy_responsibility',
+    phrases: [
+      'politica de responsabilidades',
+      'termos do site',
+      'isencao de responsabilidade',
+      'quem se responsabiliza',
+      'responsabilidade das aulas',
+    ],
+    keywords: ['responsabilidade', 'responsabilidades', 'termo', 'termos', 'politica', 'privacidade', 'lgpd', 'isencao', 'acordo'],
+    text:
+      'A Gestão AD é apenas uma ferramenta de gestão para instrutores autônomos e não se responsabiliza pelas aulas, pagamentos ou acordos firmados entre Aluno × Instrutor. Denúncias são avaliadas pelo Departamento Jurídico.',
+    actions: [{ label: 'Ler Política & LGPD', type: 'OPEN_POLICY' }],
+    suggestions: ['Fazer uma denúncia'],
   },
   {
     id: 'greeting',

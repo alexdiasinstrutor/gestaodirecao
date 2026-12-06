@@ -14,6 +14,10 @@ import {
   ChatbotAction,
   getSiteChatbotReply,
 } from '../../lib/siteChatbotKnowledge';
+import {
+  ReportRelationType,
+  submitPlatformReport,
+} from '../../lib/platformReports';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 interface ChatMessage {
@@ -30,7 +34,27 @@ export interface SiteAssistantChatbotProps {
   onOpenInstructorRegister: () => void;
   onOpenLogin: () => void;
   onScrollToPlans: () => void;
+  onOpenReportModal?: () => void;
+  onOpenPolicyModal?: () => void;
   externalOpenSignal?: number;
+  externalReportSignal?: number;
+}
+
+type ReportWizardStep =
+  | 'NONE'
+  | 'RELATION'
+  | 'REPORTER_NAME'
+  | 'REPORTER_CONTACT'
+  | 'REPORTED_INFO'
+  | 'DESCRIPTION'
+  | 'LEGAL_ACCEPT';
+
+interface ReportWizardDraft {
+  tipoRelacao: ReportRelationType;
+  denuncianteNome: string;
+  denuncianteTelefone: string;
+  denunciadoNome: string;
+  descricao: string;
 }
 
 type MascotMode = 'IDLE' | 'PROMPT' | 'CHAT';
@@ -77,13 +101,24 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   onOpenInstructorRegister,
   onOpenLogin,
   onScrollToPlans,
+  onOpenReportModal,
+  onOpenPolicyModal,
   externalOpenSignal = 0,
+  externalReportSignal = 0,
 }) => {
   const [mode, setMode] = useState<MascotMode>('IDLE');
   const [styleIndex, setStyleIndex] = useState(0);
   const [isThinking, setIsThinking] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [liveStatus, setLiveStatus] = useState('');
+  const [reportStep, setReportStep] = useState<ReportWizardStep>('NONE');
+  const [reportDraft, setReportDraft] = useState<ReportWizardDraft>({
+    tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
+    denuncianteNome: '',
+    denuncianteTelefone: '',
+    denunciadoNome: '',
+    descricao: '',
+  });
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome-1',
@@ -174,6 +209,26 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const startBotReportWizard = useCallback(() => {
+    setReportStep('RELATION');
+    setReportDraft({
+      tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
+      denuncianteNome: '',
+      denuncianteTelefone: '',
+      denunciadoNome: '',
+      descricao: '',
+    });
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `bot-rep-start-${Date.now()}`,
+        sender: 'bot',
+        text: 'Vou coletar as informações da sua denúncia para encaminhar ao Departamento Jurídico.\n\n1/5 · Quem está registrando a denúncia?',
+        suggestions: ['Sou Aluno denunciando Instrutor', 'Sou Instrutor denunciando Aluno', 'Cancelar denúncia'],
+      },
+    ]);
+  }, []);
+
   // Abertura via botão externo da página (ex: FAQ "Perguntar ao Turbo AD")
   useEffect(() => {
     if (externalOpenSignal > 0) {
@@ -182,6 +237,16 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       setMode('CHAT');
     }
   }, [externalOpenSignal]);
+
+  // Abertura direta para coleta de denúncia pelo mascote
+  useEffect(() => {
+    if (externalReportSignal > 0) {
+      const targetW = Math.min(window.innerWidth - 24, 392);
+      setChatPos(clampToViewport(window.innerWidth - targetW - 20, TOP_REST_OFFSET_Y, targetW, 540));
+      setMode('CHAT');
+      startBotReportWizard();
+    }
+  }, [externalReportSignal, startBotReportWizard]);
 
   useEffect(() => {
     if (mode !== 'CHAT') return;
@@ -362,7 +427,167 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
 
     // Exibe o balão "pensando..." saindo do mascote antes de entregar a resposta objetiva
     if (thinkTimerRef.current) window.clearTimeout(thinkTimerRef.current);
-    thinkTimerRef.current = window.setTimeout(() => {
+    thinkTimerRef.current = window.setTimeout(async () => {
+      const normalized = trimmed.toLowerCase();
+
+      // Fluxo guiado de coleta de denúncia pelo mascote
+      if (reportStep !== 'NONE') {
+        if (normalized.includes('cancelar')) {
+          setReportStep('NONE');
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `bot-${Date.now()}`,
+              sender: 'bot',
+              text: 'Coleta de denúncia cancelada. Se precisar de outra ajuda, estou por aqui!',
+              suggestions: CHATBOT_WELCOME_MESSAGE.suggestions,
+            },
+          ]);
+          setIsThinking(false);
+          thinkTimerRef.current = null;
+          return;
+        }
+
+        if (reportStep === 'RELATION') {
+          const isInstrutor = normalized.includes('instrutor denunciando');
+          const rel: ReportRelationType = isInstrutor ? 'INSTRUTOR_CONTRA_ALUNO' : 'ALUNO_CONTRA_INSTRUTOR';
+          setReportDraft((d) => ({ ...d, tipoRelacao: rel }));
+          setReportStep('REPORTER_NAME');
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `bot-${Date.now()}`,
+              sender: 'bot',
+              text: '2/5 · Informe o seu nome completo:',
+            },
+          ]);
+        } else if (reportStep === 'REPORTER_NAME') {
+          if (trimmed.length < 3) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Por favor, digite seu nome completo (mínimo 3 letras):' },
+            ]);
+          } else {
+            setReportDraft((d) => ({ ...d, denuncianteNome: trimmed }));
+            setReportStep('REPORTER_CONTACT');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: '3/5 · Qual o seu WhatsApp/telefone (com DDD) para retorno do Departamento Jurídico?',
+              },
+            ]);
+          }
+        } else if (reportStep === 'REPORTER_CONTACT') {
+          if (trimmed.replace(/\D/g, '').length < 8) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Digite um telefone/WhatsApp válido com DDD (ex: 31 99999-9999):' },
+            ]);
+          } else {
+            setReportDraft((d) => ({ ...d, denuncianteTelefone: trimmed }));
+            setReportStep('REPORTED_INFO');
+            const alvo = reportDraft.tipoRelacao === 'ALUNO_CONTRA_INSTRUTOR' ? 'instrutor' : 'aluno';
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: `4/5 · Informe o nome do ${alvo} denunciado (e telefone/cidade, se souber):`,
+              },
+            ]);
+          }
+        } else if (reportStep === 'REPORTED_INFO') {
+          if (trimmed.length < 2) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Por favor, informe o nome da pessoa envolvida:' },
+            ]);
+          } else {
+            setReportDraft((d) => ({ ...d, denunciadoNome: trimmed }));
+            setReportStep('DESCRIPTION');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: '5/5 · Descreva o que aconteceu (com detalhes e data aproximada):',
+              },
+            ]);
+          }
+        } else if (reportStep === 'DESCRIPTION') {
+          if (trimmed.length < 15) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Conte um pouco mais de detalhes (pelo menos 15 caracteres) para o Jurídico avaliar:' },
+            ]);
+          } else {
+            setReportDraft((d) => ({ ...d, descricao: trimmed }));
+            setReportStep('LEGAL_ACCEPT');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: 'Para concluir e protocolar: você declara que os dados são verdadeiros, está ciente de que a Gestão AD é apenas uma ferramenta de gestão isenta de responsabilidade sobre a relação Aluno × Instrutor, e concorda com a análise pelo Departamento Jurídico?',
+                suggestions: ['Sim, confirmo e protocolar', 'Cancelar denúncia'],
+              },
+            ]);
+          }
+        } else if (reportStep === 'LEGAL_ACCEPT') {
+          if (normalized.includes('sim') || normalized.includes('confirm')) {
+            try {
+              const { report } = await submitPlatformReport({
+                tipoRelacao: reportDraft.tipoRelacao,
+                categoria: 'CONDUTA_INADEQUADA',
+                denuncianteNome: reportDraft.denuncianteNome,
+                denuncianteTelefone: reportDraft.denuncianteTelefone,
+                denunciadoNome: reportDraft.denunciadoNome,
+                descricao: reportDraft.descricao,
+                aceitouIsencaoLegal: true,
+                origem: 'MASCOTE_TURBO_AD',
+              });
+              setReportStep('NONE');
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `bot-${Date.now()}`,
+                  sender: 'bot',
+                  text: `Denúncia protocolada com sucesso!\nProtocolo: ${report.protocolo}\n\nA plataforma foi notificada e o registro foi encaminhado para avaliação do Departamento Jurídico.`,
+                  actions: [{ label: 'Ler Política & LGPD', type: 'OPEN_POLICY' }],
+                },
+              ]);
+            } catch (err) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `bot-${Date.now()}`,
+                  sender: 'bot',
+                  text: err instanceof Error ? err.message : 'Não foi possível protocolar agora. Tente abrir a Guia de Denúncia.',
+                  actions: [{ label: 'Abrir Guia de Denúncia', type: 'OPEN_REPORT' }],
+                },
+              ]);
+              setReportStep('NONE');
+            }
+          } else {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: 'Sem a confirmação da ciência legal não podemos protocolar. Clique em "Sim, confirmo e protocolar" ou "Cancelar denúncia".',
+                suggestions: ['Sim, confirmo e protocolar', 'Cancelar denúncia'],
+              },
+            ]);
+          }
+        }
+
+        setIsThinking(false);
+        thinkTimerRef.current = null;
+        return;
+      }
+
       const reply = getSiteChatbotReply(trimmed);
       const botMsg: ChatMessage = {
         id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -375,7 +600,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       setMessages((prev) => [...prev, botMsg]);
       setIsThinking(false);
       thinkTimerRef.current = null;
-    }, 700);
+    }, 650);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -389,6 +614,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       thinkTimerRef.current = null;
     }
     setIsThinking(false);
+    setReportStep('NONE');
     setMessages([
       {
         id: `welcome-${Date.now()}`,
@@ -420,6 +646,17 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
         break;
       case 'OPEN_WHATSAPP':
         window.open(CHATBOT_WHATSAPP_URL, '_blank', 'noopener,noreferrer');
+        break;
+      case 'OPEN_REPORT':
+        closeToTopCar();
+        onOpenReportModal?.();
+        break;
+      case 'OPEN_POLICY':
+        closeToTopCar();
+        onOpenPolicyModal?.();
+        break;
+      case 'START_BOT_REPORT':
+        startBotReportWizard();
         break;
     }
   };
@@ -626,11 +863,12 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                   {msg.text}
                 </div>
 
-                {/* Ação objetiva (apenas na resposta correspondente) */}
+                {/* Ações objetivas (até 2 quando for denúncia: chat guiado ou formulário) */}
                 {isBot && msg.actions && msg.actions.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {msg.actions.slice(0, 1).map((action) => {
+                    {msg.actions.slice(0, 2).map((action) => {
                       const isWa = action.type === 'OPEN_WHATSAPP';
+                      const isReport = action.type === 'OPEN_REPORT' || action.type === 'START_BOT_REPORT';
                       return (
                         <button
                           key={`${msg.id}-${action.label}`}
@@ -639,7 +877,9 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
                             isWa
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white'
+                              : isReport
+                                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
                           }`}
                         >
                           <span>{action.label}</span>

@@ -1444,6 +1444,10 @@ export const supabaseAdapter = {
   async getSaaSPlanAuditLogs(): Promise<AuditLog[]> {
     return supabaseSelect('audit_logs', rowToAudit, { entidade: 'SaaSPlanDefinition' });
   },
+  async getPlatformReportAuditLogs(): Promise<AuditLog[]> {
+    const list = await supabaseSelect('audit_logs', rowToAudit, { entidade: 'PlatformReport' });
+    return list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || '')).slice(0, 500);
+  },
   async getSignatureMetaAuditLogs(): Promise<AuditLog[]> {
     const list = await supabaseSelect('audit_logs', rowToAudit, { entidade: 'InstructorSignatureMeta' });
     return list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || '')).slice(0, 500);

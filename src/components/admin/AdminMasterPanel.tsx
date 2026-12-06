@@ -61,6 +61,8 @@ import { MasterUserEditModal } from './MasterUserEditModal';
 import { InstructorEditModal } from '../common/InstructorEditModal';
 import { CouponsManager } from '../common/CouponsManager';
 import { AdminStudentLeadsView } from './AdminStudentLeadsView';
+import { AdminPlatformReportsView } from './AdminPlatformReportsView';
+import { getPlatformReports, PLATFORM_REPORTS_UPDATED_EVENT } from '../../lib/platformReports';
 
 interface AdminMasterPanelProps {
   currentUser: User;
@@ -87,8 +89,18 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
   const allPayments = db.getPayments(organizations[0]?.id || '');
   const studentLeads = db.getStudentLeads();
   const pendingLeadsCount = studentLeads.filter((l) => l.status === 'AGUARDANDO_INSTRUTOR').length;
+  const [platformReportsCount, setPlatformReportsCount] = useState<number>(
+    () => getPlatformReports().filter((r) => r.status === 'PENDENTE').length
+  );
 
-  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
+  React.useEffect(() => {
+    const syncCount = () =>
+      setPlatformReportsCount(getPlatformReports().filter((r) => r.status === 'PENDENTE').length);
+    window.addEventListener(PLATFORM_REPORTS_UPDATED_EVENT, syncCount);
+    return () => window.removeEventListener(PLATFORM_REPORTS_UPDATED_EVENT, syncCount);
+  }, []);
+
+  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'DENUNCIAS' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
     () => (isSimplified ? 'ORGS' : 'VERIFICADOR')
   );
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -489,6 +501,23 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
           {pendingLeadsCount > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 font-black text-xs animate-pulse">
               {pendingLeadsCount} novo(s)
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('DENUNCIAS')}
+          className={`flex items-center justify-center lg:flex-1 gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-xs xl:text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            activeSubTab === 'DENUNCIAS'
+              ? 'bg-amber-600 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <ShieldAlert className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+          <span>Denúncias Jurídicas</span>
+          {platformReportsCount > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white font-black text-xs animate-pulse">
+              {platformReportsCount} nova(s)
             </span>
           )}
         </button>
@@ -1363,6 +1392,11 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
           currentUser={currentUser}
           showFeedback={showFeedback}
         />
+      )}
+
+      {/* TAB: DENÚNCIAS JURÍDICAS (SITE PÚBLICO & MASCOTE TURBO AD) */}
+      {activeSubTab === 'DENUNCIAS' && (
+        <AdminPlatformReportsView currentUserName={currentUser.nome} />
       )}
 
       {/* TAB 3: PLANOS SAAS & MÓDULOS */}

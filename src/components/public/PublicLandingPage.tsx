@@ -22,10 +22,13 @@ import {
   BookOpen,
   Gift,
   MessageCircle,
+  Scale,
+  ShieldAlert,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
-import { LegalDocumentsAccess } from '../legal/LegalDocumentsAccess';
 import { SiteAssistantChatbot } from './SiteAssistantChatbot';
+import { PublicSitePolicyModal } from './PublicSitePolicyModal';
+import { PublicReportModal } from './PublicReportModal';
 import {
   getSaaSPlans,
   syncSaaSPlans,
@@ -206,6 +209,9 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   const currentAudience = AUDIENCE_CONTENT[audienceTab];
 
   const [chatbotOpenSignal, setChatbotOpenSignal] = useState(0);
+  const [chatbotReportSignal, setChatbotReportSignal] = useState(0);
+  const [showPublicPolicyModal, setShowPublicPolicyModal] = useState(false);
+  const [showPublicReportModal, setShowPublicReportModal] = useState(false);
 
   const handleScrollToPlans = () => {
     const el = document.getElementById('planos');
@@ -223,8 +229,6 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
   return (
     <div className="mwg-landing min-h-dvh bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
-      <LegalDocumentsAccess />
-
       {/* Semantic Header + Single Navigation Landmark */}
       <header className="sticky top-0 z-40 bg-slate-950/92 backdrop-blur-lg border-b border-sky-500/20 text-white shadow-lg shadow-slate-950/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -283,6 +287,14 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     className="px-3 py-2 rounded-lg hover:bg-slate-800/80 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-sky-400"
                   >
                     Dúvidas
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#denuncias"
+                    className="px-3 py-2 rounded-lg hover:bg-slate-800/80 text-amber-300 hover:text-amber-200 transition-colors focus-visible:outline-2 focus-visible:outline-sky-400"
+                  >
+                    Denúncias
                   </a>
                 </li>
               </ul>
@@ -355,6 +367,13 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-200 hover:bg-slate-800"
               >
                 Dúvidas Frequentes
+              </a>
+              <a
+                href="#denuncias"
+                onClick={() => setMobileNavOpen(false)}
+                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-amber-300 hover:bg-slate-800"
+              >
+                Canal de Denúncias &amp; Responsabilidades
               </a>
             </div>
           )}
@@ -1013,6 +1032,71 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </div>
           </div>
         </section>
+        {/* SECTION 6: RESPONSABILIDADES, LGPD & CANAL DE DENÚNCIAS (DEPARTAMENTO JURÍDICO) */}
+        <section
+          id="denuncias"
+          className="scroll-mt-20 py-14 bg-slate-100 border-t border-slate-200"
+          aria-labelledby="denuncias-heading"
+        >
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-2 max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold uppercase tracking-wider">
+                    <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+                    Política de Responsabilidades, LGPD &amp; Canal de Denúncias
+                  </span>
+                  <h2
+                    id="denuncias-heading"
+                    className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight"
+                  >
+                    Guia de Denúncia (Aluno × Profissional) &amp; Isenção Legal
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    A <strong>Gestão AD</strong> é exclusivamente uma <strong>ferramenta de gestão</strong> para
+                    instrutores autônomos — <strong>não se responsabiliza pelas aulas, pagamentos ou condutas</strong>{' '}
+                    entre <strong>Instrutor × Aluno</strong> e <strong>Aluno × Instrutor</strong>, nem pelos cadastros
+                    de alunos procurando instrutores. Ambas as partes firmam seus acordos diretamente entre si.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowPublicReportModal(true)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Registrar Denúncia Oficial</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatbotReportSignal((n) => n + 1)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                    <span>Denunciar com o Mascote Turbo AD</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+                <p>
+                  Toda denúncia registrada é protocolada e encaminhada para avaliação exclusiva do{' '}
+                  <strong>Departamento Jurídico da Gestão AD</strong>, em conformidade com a LGPD.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowPublicPolicyModal(true)}
+                  className="inline-flex items-center gap-1.5 font-extrabold text-blue-700 hover:text-blue-800 underline shrink-0 cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ler Termo Resumido de Responsabilidades &amp; LGPD</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* FOOTER */}
@@ -1066,15 +1150,43 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </button>
             </div>
           </div>
-          <div className="mt-8 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <span>© {new Date().getFullYear()} Gestão AD (Auto Direção) · Conformidade CONTRAN &amp; LGPD</span>
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>PWA · Offline-First · 100% Responsivo</span>
-            </span>
+          <div className="mt-8 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+            <span>© {new Date().getFullYear()} Gestão AD (Auto Direção) · Ferramenta de Gestão SaaS · LGPD</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setShowPublicPolicyModal(true)}
+                className="hover:text-white underline cursor-pointer"
+              >
+                Política de Responsabilidades &amp; LGPD
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPublicReportModal(true)}
+                className="text-amber-300 hover:text-amber-200 underline cursor-pointer"
+              >
+                Canal de Denúncias (Jurídico)
+              </button>
+              <span className="inline-flex items-center gap-1.5 text-slate-500">
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>PWA · Offline-First</span>
+              </span>
+            </div>
           </div>
         </div>
       </footer>
+
+      {/* Modais exclusivos do Site Público: Termo Resumido Legal & Guia de Denúncias */}
+      <PublicSitePolicyModal
+        isOpen={showPublicPolicyModal}
+        onClose={() => setShowPublicPolicyModal(false)}
+        onOpenReportModal={() => setShowPublicReportModal(true)}
+      />
+      <PublicReportModal
+        isOpen={showPublicReportModal}
+        onClose={() => setShowPublicReportModal(false)}
+        onOpenPolicyModal={() => setShowPublicPolicyModal(true)}
+      />
 
       {/* Dock flutuante com Mascote 3D Turbo AD (Chatbot Seguro) + Atendimento WhatsApp (+55 31 99396-3275) */}
       <SiteAssistantChatbot
@@ -1082,7 +1194,10 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         onOpenInstructorRegister={() => onOpenInstructorRegister()}
         onOpenLogin={onOpenLogin}
         onScrollToPlans={handleScrollToPlans}
+        onOpenReportModal={() => setShowPublicReportModal(true)}
+        onOpenPolicyModal={() => setShowPublicPolicyModal(true)}
         externalOpenSignal={chatbotOpenSignal}
+        externalReportSignal={chatbotReportSignal}
       />
     </div>
   );

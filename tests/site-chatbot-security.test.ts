@@ -8,6 +8,10 @@ import {
   getSiteChatbotReply,
   isManualOrRestrictedDisclosureQuery,
 } from '../src/lib/siteChatbotKnowledge.ts';
+import {
+  generateReportProtocol,
+  submitPlatformReport,
+} from '../src/lib/platformReports.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,9 +19,9 @@ const projectRoot = path.resolve(__dirname, '..');
 
 let passed = 0;
 
-function runTest(name: string, fn: () => void) {
+async function runTest(name: string, fn: () => void | Promise<void>) {
   try {
-    fn();
+    await fn();
     passed += 1;
     console.log(`PASS: ${name}`);
   } catch (err) {
@@ -121,4 +125,50 @@ runTest('6. 5 GIFs animados transparentes existem (GIF89a < 250 KB) e componente
   assert.ok(!/Manual_do_/i.test(compSrc), 'Componente do chatbot público nunca pode referenciar arquivos de manual');
 });
 
-console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/6)`);
+runTest('7. Site público removeu LegalDocumentsAccess interno e exibe Política Resumida + Guia de Denúncias', () => {
+  const landingSrc = fs.readFileSync(
+    path.join(projectRoot, 'src', 'components', 'public', 'PublicLandingPage.tsx'),
+    'utf8'
+  );
+  assert.ok(!landingSrc.includes('LegalDocumentsAccess'), 'Termos internos do sistema não devem aparecer no site público');
+  assert.ok(landingSrc.includes('PublicSitePolicyModal'), 'Site deve oferecer o Termo Resumido de Responsabilidades & LGPD');
+  assert.ok(landingSrc.includes('PublicReportModal'), 'Site deve oferecer a Guia Oficial de Denúncias');
+  assert.ok(landingSrc.includes('Departamento Jurídico'), 'Site deve destacar avaliação pelo Departamento Jurídico');
+
+  const policySrc = fs.readFileSync(
+    path.join(projectRoot, 'src', 'components', 'public', 'PublicSitePolicyModal.tsx'),
+    'utf8'
+  );
+  assert.match(policySrc, /12\.965\/2014|Marco Civil/i);
+  assert.match(policySrc, /13\.709\/2018|LGPD/i);
+  assert.match(policySrc, /Departamento Jurídico/i);
+});
+
+await runTest('8. Mascote responde sobre denúncias/isenção e serviço protocola denúncia exigindo ciência legal', async () => {
+  const reply = getSiteChatbotReply('Quero fazer uma denúncia contra um instrutor');
+  assert.equal(reply.intentId, 'report_denuncia');
+  assert.match(reply.text, /Departamento Jurídico/i);
+  assert.ok(reply.actions?.some((a) => a.type === 'START_BOT_REPORT'));
+
+  const proto = generateReportProtocol();
+  assert.match(proto, /^DEN-\d{8}-[A-Z0-9]{4}$/);
+
+  let rejectedWithoutAccept = false;
+  try {
+    await submitPlatformReport({
+      tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
+      categoria: 'CONDUTA_INADEQUADA',
+      denuncianteNome: 'Aluno Teste',
+      denuncianteTelefone: '31999998888',
+      denunciadoNome: 'Instrutor Exemplo',
+      descricao: 'Relato detalhado de teste para validação do aceite obrigatório.',
+      aceitouIsencaoLegal: false,
+      origem: 'MASCOTE_TURBO_AD',
+    });
+  } catch {
+    rejectedWithoutAccept = true;
+  }
+  assert.equal(rejectedWithoutAccept, true, 'Denúncia sem ciência da isenção legal deve ser recusada');
+});
+
+console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/8)`);
