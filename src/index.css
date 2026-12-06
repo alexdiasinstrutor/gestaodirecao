@@ -294,7 +294,7 @@
   background-size: 42px 42px;
 }
 
-/* Modern Web Guidance: non-modal <dialog> scoped strictly to [open] + scroll containment */
+/* Modern Web Guidance: non-modal <dialog> scoped strictly to [open] + scroll containment + drag handle */
 dialog.mwg-chat-dialog {
   margin: 0;
   padding: 0;
@@ -307,4 +307,25 @@ dialog.mwg-chat-dialog[open] {
 }
 .mwg-chat-scroll {
   overscroll-behavior: contain;
+}
+.mwg-drag-handle {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mwg-drag-handle.is-dragging {
+  cursor: grabbing;
+}
+@keyframes mwgThinkPulse {
+  0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+.mwg-think-dot {
+  animation: mwgThinkPulse 1.2s infinite ease-in-out;
+}
+.mwg-think-dot:nth-child(2) { animation-delay: 0.18s; }
+.mwg-think-dot:nth-child(3) { animation-delay: 0.36s; }
+@media (prefers-reduced-motion: reduce) {
+  .mwg-think-dot { animation: none; opacity: 0.85; }
 }

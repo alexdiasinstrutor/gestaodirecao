@@ -3,7 +3,8 @@
  *
  * SEGURANÇA PRIMORDIAL:
  * - Este módulo responde dúvidas comerciais e funcionais sobre o Gestão AD
- *   usando informações públicas derivadas das funcionalidades do sistema.
+ *   de forma objetiva, enxuta e conversacional (sem despejar várias
+ *   informações de uma vez).
  * - NUNCA exibe, vincula, cita caminhos ou permite download dos manuais em PDF
  *   (/manuais/*.pdf) nem expõe procedimentos internos/administrativos.
  * - Os manuais oficiais ilustrados são exclusivos para assinantes/usuários
@@ -38,16 +39,13 @@ export const CHATBOT_WHATSAPP_URL =
 export const CHATBOT_QUICK_SUGGESTIONS: string[] = [
   'Aluno paga alguma coisa?',
   'Quais os planos e preços?',
-  'O que o sistema oferece para instrutores?',
-  'Como achar um instrutor na minha cidade?',
-  'Falar no WhatsApp',
+  'Como achar um instrutor?',
 ];
 
 export const CHATBOT_WELCOME_MESSAGE: ChatbotResponse = {
   intentId: 'welcome',
   blockedManualDisclosure: false,
-  text:
-    'Olá! Eu sou o Turbo AD, apresentador oficial do Gestão AD! Posso tirar suas dúvidas sobre planos para instrutores autônomos, uso 100% gratuito para alunos, agenda, Check-in GPS, PIX, recibos e busca no mapa. Como posso ajudar você hoje?',
+  text: 'Oi! Pode mandar sua pergunta por aqui — respondo rapidinho e direto ao ponto.',
   suggestions: CHATBOT_QUICK_SUGGESTIONS,
 };
 
@@ -124,18 +122,11 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'custo para aluno',
       'preco para aluno',
     ],
-    keywords: ['aluno', 'grátis', 'gratis', 'gratuito', 'paga', 'pagar', 'mensalidade'],
+    keywords: ['aluno', 'grátis', 'gratis', 'gratuito', 'paga', 'pagar'],
     text:
-      'Para Alunos o Gestão AD é 100% GRATUITO — você não paga absolutamente nada para usar a plataforma! Você pode buscar instrutores credenciados no mapa por cidade/CEP, acompanhar sua carga horária e notas práticas, validar aulas por Check-in GPS e baixar seus recibos assinados sem nenhuma taxa.',
-    actions: [
-      { label: 'Abrir Mapa — Ache um Instrutor', type: 'OPEN_MAP' },
-      { label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' },
-    ],
-    suggestions: [
-      'Como achar um instrutor na minha cidade?',
-      'Quais os planos e preços?',
-      'Como funciona o Check-in GPS?',
-    ],
+      'Para Alunos é 100% GRATUITO — você não paga nada pela plataforma! Pode buscar instrutores no mapa, acompanhar aulas, notas e recibos sem custo.',
+    actions: [{ label: 'Abrir Mapa Grátis', type: 'OPEN_MAP' }],
+    suggestions: ['Como achar um instrutor?', 'Quais os planos para instrutores?'],
   },
   {
     id: 'plans_pricing',
@@ -152,16 +143,9 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['plano', 'planos', 'preco', 'precos', 'valor', 'valores', 'mensalidade', 'assinatura', '19,90', '39,90', '59,90', 'ilimitado', 'ilimitados'],
     text:
-      'Os planos são exclusivos para Instrutores Autônomos e TODOS incluem Alunos ILIMITADOS e zero comissão sobre suas aulas:\n\n• Básico — R$ 19,90/mês: alunos ilimitados, agenda prática inteligente, Check-in GPS, gestão de veículos e recibos em PDF.\n• Avançado — R$ 39,90/mês (Mais Popular): tudo do Básico + financeiro completo, controle de despesas, pacotes de aulas, DRE e captação de alunos no mapa.\n• Master — R$ 59,90/mês: tudo do Avançado + relatórios avançados de saúde financeira, apoio fiscal (IRPF/Carnê-Leão) e recursos completos para escalar sua operação.\n\nE lembre-se: seus alunos não pagam nada!',
-    actions: [
-      { label: 'Ver Planos na Página', type: 'OPEN_PLANS' },
-      { label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' },
-    ],
-    suggestions: [
-      'O que o sistema oferece para instrutores?',
-      'Aluno paga alguma coisa?',
-      'Como funciona o pagamento via PIX?',
-    ],
+      'Para Instrutores Autônomos, todos os planos têm Alunos ILIMITADOS e zero comissão:\n• Básico: R$ 19,90/mês\n• Avançado: R$ 39,90/mês\n• Master: R$ 59,90/mês\nE para Alunos é 100% gratuito.',
+    actions: [{ label: 'Ver Planos', type: 'OPEN_PLANS' }],
+    suggestions: ['O que inclui para instrutores?', 'Como funciona o PIX?'],
   },
   {
     id: 'find_instructor',
@@ -175,16 +159,9 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['mapa', 'achar', 'encontrar', 'buscar', 'cep', 'cidade', 'regiao', 'raio', 'categoria', 'cnh', 'cambio', 'automatico'],
     text:
-      'No mapa "Ache um Instrutor", você escolhe seu Estado, informa seu CEP, seleciona a categoria CNH desejada (A, B, AB, C, D ou E), tipo de veículo e câmbio (manual ou automático) em um raio de 5 a 40 km. Você fala direto com o instrutor pelo WhatsApp — e se ainda não houver instrutor disponível na hora, pode deixar seu pedido na mesma tela para receber contato.',
-    actions: [
-      { label: 'Abrir Mapa Agora (Grátis)', type: 'OPEN_MAP' },
-      { label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' },
-    ],
-    suggestions: [
-      'Aluno paga alguma coisa?',
-      'Como funciona o Check-in GPS?',
-      'Como acessar a plataforma direto?',
-    ],
+      'No mapa "Ache um Instrutor", você escolhe seu Estado, informa o CEP e filtra por categoria CNH e câmbio (manual/automático) em um raio de 5 a 40 km, falando direto no WhatsApp.',
+    actions: [{ label: 'Abrir Mapa', type: 'OPEN_MAP' }],
+    suggestions: ['Aluno paga alguma coisa?', 'Como funciona o Check-in GPS?'],
   },
   {
     id: 'find_student',
@@ -197,20 +174,15 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['localize', 'leads', 'captacao', 'notificacoes', 'procurando aulas'],
     text:
-      'Na área "Localize um Aluno", instrutores cadastrados acessam o painel Mapa & Notificações para visualizar alunos que estão procurando aulas práticas na sua região e nas categorias que você atende. É só fazer login e entrar em contato diretamente com o interessado.',
-    actions: [
-      { label: 'Entrar na Plataforma', type: 'OPEN_LOGIN' },
-      { label: 'Ver Planos para Instrutores', type: 'OPEN_PLANS' },
-    ],
-    suggestions: [
-      'Quais os planos e preços?',
-      'O que o sistema oferece para instrutores?',
-    ],
+      'Em "Localize um Aluno", o instrutor logado acessa o painel Mapa & Notificações para ver alunos procurando aulas na sua cidade e categorias.',
+    actions: [{ label: 'Entrar na Plataforma', type: 'OPEN_LOGIN' }],
+    suggestions: ['Quais os planos e preços?'],
   },
   {
     id: 'instructor_features',
     phrases: [
       'o que o sistema oferece',
+      'o que inclui para instrutores',
       'recursos para instrutores',
       'funcionalidades',
       'o que tem no sistema',
@@ -218,16 +190,9 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['recursos', 'funcionalidades', 'sistema', 'plataforma', 'instrutor', 'instrutores', 'ferramentas', 'modulos'],
     text:
-      'O Gestão AD reúne tudo o que o Instrutor Autônomo precisa no dia a dia: agenda inteligente (06h às 00h) com trava de cancelamento de 24h, cadastro ilimitado de alunos, avaliação pedagógica com notas práticas, Check-in GPS das aulas, emissão de recibos e comprovantes em PDF assinados, PIX direto na sua conta, pacotes de aulas, controle de despesas e veículos, DRE, relatórios fiscais (IRPF/Carnê-Leão) e captação de alunos pelo mapa.',
-    actions: [
-      { label: 'Ver Planos (a partir de R$ 19,90)', type: 'OPEN_PLANS' },
-      { label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' },
-    ],
-    suggestions: [
-      'Quais os planos e preços?',
-      'Como funciona o Check-in GPS?',
-      'Como funciona o pagamento via PIX?',
-    ],
+      'Para o Instrutor Autônomo: agenda 06h–00h com trava 24h, alunos ilimitados, Check-in GPS, PIX direto, recibos em PDF assinados, pacotes, controle financeiro/DRE e captação de alunos no mapa.',
+    actions: [{ label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' }],
+    suggestions: ['Quais os planos e preços?', 'Como funciona o PIX?'],
   },
   {
     id: 'schedule_checkin',
@@ -240,20 +205,14 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['agenda', 'horario', 'horarios', 'agendamento', 'checkin', 'check-in', 'gps', 'presenca', 'trava', 'cancelar', 'reagendar'],
     text:
-      'A agenda cobre horários das 06h às 00h com visualização clara por dia e semana, além de trava de cancelamento de 24h para proteger seu tempo. Durante a aula prática, o Check-in GPS valida a presença do aluno e do instrutor no local da aula, trazendo segurança e histórico confiável para os dois lados.',
-    actions: [
-      { label: 'Ver Planos para Instrutores', type: 'OPEN_PLANS' },
-    ],
-    suggestions: [
-      'Como funcionam os recibos e o PIX?',
-      'Quais os planos e preços?',
-      'Como acessar a plataforma direto?',
-    ],
+      'A agenda vai das 06h às 00h com trava de cancelamento de 24h. Na hora da aula prática, o Check-in GPS valida a presença do aluno e do instrutor com segurança.',
+    suggestions: ['Como funciona o PIX?', 'Quais os planos e preços?'],
   },
   {
     id: 'finance_pix_receipts',
     phrases: [
       'pagamento via pix',
+      'como funciona o pix',
       'recibos e o pix',
       'recibo em pdf',
       'comprovante em pdf',
@@ -262,15 +221,9 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['pix', 'recibo', 'recibos', 'comprovante', 'financeiro', 'dre', 'despesas', 'pacote', 'pacotes', 'comissao', 'taxa', 'irpf', 'carne', 'imposto'],
     text:
-      'O pagamento das aulas vai direto para a conta do instrutor via PIX — o Gestão AD não retém valores nem cobra comissão sobre suas aulas. Você também emite recibos de pagamento e comprovantes de aula prática em PDF com assinatura digital e código de autenticidade, controla pacotes, despesas do veículo, DRE mensal e relatórios de apoio ao IRPF/Carnê-Leão.',
-    actions: [
-      { label: 'Ver Planos para Instrutores', type: 'OPEN_PLANS' },
-      { label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' },
-    ],
-    suggestions: [
-      'Quais os planos e preços?',
-      'Como funciona a avaliação do aluno?',
-    ],
+      'O PIX cai direto na conta do instrutor, sem retenção nem comissão. Você também emite recibos e comprovantes de aula em PDF assinados e acompanha pacotes, despesas e DRE.',
+    actions: [{ label: 'Ver Planos', type: 'OPEN_PLANS' }],
+    suggestions: ['Quais os planos e preços?'],
   },
   {
     id: 'pedagogy_detran',
@@ -282,14 +235,8 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['nota', 'notas', 'avaliacao', 'pedagogica', 'detran', 'progresso', 'baliza', 'evolucao', 'historico', 'veiculo', 'veiculos'],
     text:
-      'O módulo pedagógico acompanha a carga horária cumprida e o desempenho prático do aluno em cada habilidade (como controle de embreagem, baliza, conversões e circulação). O aluno acompanha sua evolução de forma transparente e o instrutor mantém todo o histórico organizado por veículo e categoria.',
-    actions: [
-      { label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' },
-    ],
-    suggestions: [
-      'Quais os planos e preços?',
-      'Como funciona o Check-in GPS?',
-    ],
+      'O painel pedagógico registra a carga horária cumprida e notas práticas por habilidade (baliza, embreagem, conversões), com histórico visível para o aluno.',
+    suggestions: ['Como funciona o Check-in GPS?', 'Quais os planos e preços?'],
   },
   {
     id: 'direct_access_pwa',
@@ -303,15 +250,9 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['login', 'entrar', 'acesso', 'direto', 'celular', 'app', 'aplicativo', 'pwa', 'offline', 'android', 'iphone', 'lgpd'],
     text:
-      'Quem já é instrutor ou aluno cadastrado entra diretamente na plataforma sem precisar passar pelo site de apresentação! O Gestão AD funciona no navegador do computador e do celular, pode ser instalado na tela inicial como aplicativo (PWA), conta com suporte offline-first e segue as boas práticas da LGPD.',
-    actions: [
-      { label: 'Acessar Plataforma (/login)', type: 'OPEN_LOGIN' },
-      { label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' },
-    ],
-    suggestions: [
-      'Quais os planos e preços?',
-      'Aluno paga alguma coisa?',
-    ],
+      'Quem já tem cadastro acessa direto pelo login sem passar pelo site! Funciona no celular e computador, pode ser instalado como app (PWA) e segue a LGPD.',
+    actions: [{ label: 'Acessar Plataforma', type: 'OPEN_LOGIN' }],
+    suggestions: ['Quais os planos e preços?'],
   },
   {
     id: 'whatsapp_support',
@@ -324,25 +265,20 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
       'telefone de contato',
     ],
     keywords: ['whatsapp', 'zap', 'atendente', 'humano', 'suporte', 'contato', 'telefone', 'ajuda'],
-    text: `Você pode falar diretamente com o atendimento oficial do Gestão AD pelo WhatsApp ${CHATBOT_WHATSAPP_DISPLAY}. É só clicar no botão abaixo para abrir a conversa agora mesmo!`,
-    actions: [{ label: `Chamar no WhatsApp (${CHATBOT_WHATSAPP_DISPLAY})`, type: 'OPEN_WHATSAPP' }],
-    suggestions: [
-      'Quais os planos e preços?',
-      'Aluno paga alguma coisa?',
-    ],
+    text: `Nosso atendimento humano no WhatsApp é ${CHATBOT_WHATSAPP_DISPLAY}. Clique abaixo para chamar agora!`,
+    actions: [{ label: 'Abrir WhatsApp', type: 'OPEN_WHATSAPP' }],
   },
   {
     id: 'greeting',
     phrases: ['bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'ola', 'oi'],
     keywords: ['ola', 'oi', 'eai', 'salve', 'hello'],
-    text:
-      'Olá! Tudo ótimo por aqui na pista do Gestão AD! Eu sou o Turbo AD. Você é Instrutor Autônomo querendo conhecer os planos e recursos, ou Aluno procurando um instrutor grátis na sua cidade?',
+    text: 'Olá! Como posso ajudar você hoje?',
     suggestions: CHATBOT_QUICK_SUGGESTIONS,
   },
 ];
 
 /**
- * Gera uma resposta segura para a pergunta do visitante no site público.
+ * Gera uma resposta segura e enxuta para a pergunta do visitante no site público.
  */
 export function getSiteChatbotReply(rawQuery: string): ChatbotResponse {
   const query = normalizeText(rawQuery);
@@ -357,18 +293,10 @@ export function getSiteChatbotReply(rawQuery: string): ChatbotResponse {
       intentId: 'restricted_manual_guard',
       blockedManualDisclosure: true,
       text: sanitizePublicReply(
-        'Por segurança, os manuais oficiais ilustrados do Gestão AD são exclusivos para assinantes e usuários autenticados dentro da plataforma — não exibimos nem enviamos os arquivos dos manuais pelo site público.\n\nMas posso tirar todas as suas dúvidas por aqui sobre planos (a partir de R$ 19,90 com alunos ilimitados), recursos do sistema e uso 100% gratuito para alunos! Se preferir, nosso atendimento humano no WhatsApp também está disponível.'
+        'Os manuais oficiais ilustrados são exclusivos para assinantes e usuários autenticados dentro da plataforma — não exibimos nem enviamos os arquivos pelo site.\n\nMas posso tirar qualquer dúvida sobre recursos e planos por aqui!'
       ),
-      actions: [
-        { label: 'Ver Planos para Instrutores', type: 'OPEN_PLANS' },
-        { label: 'Entrar na Plataforma', type: 'OPEN_LOGIN' },
-        { label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' },
-      ],
-      suggestions: [
-        'Quais os planos e preços?',
-        'O que o sistema oferece para instrutores?',
-        'Aluno paga alguma coisa?',
-      ],
+      actions: [{ label: 'Ver Planos', type: 'OPEN_PLANS' }],
+      suggestions: ['Quais os planos e preços?', 'Falar no WhatsApp'],
     };
   }
 
@@ -412,18 +340,14 @@ export function getSiteChatbotReply(rawQuery: string): ChatbotResponse {
     };
   }
 
-  // 3. Fallback amigável
+  // 3. Fallback curto e amigável
   return {
     intentId: 'fallback',
     blockedManualDisclosure: false,
     text: sanitizePublicReply(
-      `Boa pergunta! Posso ajudar você com informações sobre planos para instrutores (Básico R$ 19,90, Avançado R$ 39,90 e Master R$ 59,90 — todos com alunos ilimitados), acesso 100% gratuito para alunos, agenda com Check-in GPS, PIX, recibos e busca no mapa.\n\nSe quiser um atendimento personalizado, fale direto com a nossa equipe no WhatsApp ${CHATBOT_WHATSAPP_DISPLAY}!`
+      `Posso responder sobre planos para instrutores, uso gratuito para alunos, mapa, agenda ou PIX. Se preferir, fale direto no WhatsApp ${CHATBOT_WHATSAPP_DISPLAY}!`
     ),
-    actions: [
-      { label: 'Ver Planos', type: 'OPEN_PLANS' },
-      { label: 'Abrir Mapa (Grátis)', type: 'OPEN_MAP' },
-      { label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' },
-    ],
+    actions: [{ label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' }],
     suggestions: CHATBOT_QUICK_SUGGESTIONS,
   };
 }

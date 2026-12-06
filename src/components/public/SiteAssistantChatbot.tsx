@@ -1,12 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MessageCircle,
   Send,
   X,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   ArrowUpRight,
+  GripHorizontal,
 } from 'lucide-react';
 import {
   CHATBOT_WELCOME_MESSAGE,
@@ -33,7 +33,44 @@ export interface SiteAssistantChatbotProps {
   externalOpenSignal?: number;
 }
 
-const MASCOT_AVATAR_SRC = '/showcase/mascote-atendimento.jpg';
+type MascotMode = 'IDLE' | 'PROMPT' | 'CHAT';
+
+export const MASCOT_ANIMATED_STYLES = [
+  '/showcase/mascote-idle.gif',
+  '/showcase/mascote-aceno.gif',
+  '/showcase/mascote-piscadinha.gif',
+  '/showcase/mascote-turbo.gif',
+  '/showcase/mascote-pensando.gif',
+] as const;
+
+const MASCOT_THINKING_GIF = '/showcase/mascote-pensando.gif';
+const MASCOT_WELCOME_GIF = '/showcase/mascote-aceno.gif';
+const MASCOT_REPLY_GIF = '/showcase/mascote-piscadinha.gif';
+
+const TOP_REST_OFFSET_Y = 88;
+const MASCOT_WIDGET_SIZE = 128;
+
+function getTopRestPosition(width: number): { x: number; y: number } {
+  if (typeof window === 'undefined') {
+    return { x: 24, y: TOP_REST_OFFSET_Y };
+  }
+  const margin = window.innerWidth < 640 ? 12 : 24;
+  return {
+    x: Math.max(margin, window.innerWidth - width - margin),
+    y: TOP_REST_OFFSET_Y,
+  };
+}
+
+function clampToViewport(x: number, y: number, elWidth: number, elHeight: number): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x, y };
+  const pad = 8;
+  const maxX = Math.max(pad, window.innerWidth - elWidth - pad);
+  const maxY = Math.max(pad, window.innerHeight - elHeight - pad);
+  return {
+    x: Math.max(pad, Math.min(x, maxX)),
+    y: Math.max(pad, Math.min(y, maxY)),
+  };
+}
 
 export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   onOpenFindInstructorMap,
@@ -42,8 +79,11 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   onScrollToPlans,
   externalOpenSignal = 0,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [mode, setMode] = useState<MascotMode>('IDLE');
+  const [styleIndex, setStyleIndex] = useState(0);
+  const [isThinking, setIsThinking] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const [liveStatus, setLiveStatus] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome-1',
@@ -53,33 +93,262 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     },
   ]);
 
+  // Posição arrastável do mascote solto (descansa no topo direito)
+  const [mascotPos, setMascotPos] = useState<{ x: number; y: number }>(() =>
+    getTopRestPosition(MASCOT_WIDGET_SIZE)
+  );
+  const [isDraggingMascot, setIsDraggingMascot] = useState(false);
+
+  // Posição arrastável da caixa de chat
+  const [chatPos, setChatPos] = useState<{ x: number; y: number }>(() =>
+    getTopRestPosition(390)
+  );
+  const [isDraggingChat, setIsDraggingChat] = useState(false);
+
+  const mascotRef = useRef<HTMLDivElement | null>(null);
+  const chatRef = useRef<HTMLDialogElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const thinkTimerRef = useRef<number | null>(null);
 
-  useEscapeKey(() => setIsOpen(false), isOpen);
+  // Dados temporários de arraste via Pointer Events (threshold 4px para diferenciar clique de drag)
+  const mascotDragState = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, offsetX: 0, offsetY: 0 });
 
+  const chatDragState = useRef<{
+    active: boolean;
+    offsetX: number;
+    offsetY: number;
+  }>({ active: false, offsetX: 0, offsetY: 0 });
+
+  const closeToTopCar = useCallback(() => {
+    if (thinkTimerRef.current) {
+      window.clearTimeout(thinkTimerRef.current);
+      thinkTimerRef.current = null;
+    }
+    setIsThinking(false);
+    setMode('IDLE');
+    // Ao fechar, o mascote volta para o topo como um carro animado piscando e mudando movimentos
+    setMascotPos(getTopRestPosition(MASCOT_WIDGET_SIZE));
+  }, []);
+
+  useEscapeKey(closeToTopCar, mode !== 'IDLE');
+
+  // Limpa timer pendente ao desmontar
+  useEffect(() => {
+    return () => {
+      if (thinkTimerRef.current) window.clearTimeout(thinkTimerRef.current);
+    };
+  }, []);
+
+  // Alterna automaticamente entre os 5 estilos animados (.gif) enquanto o carro descansa no topo
+  useEffect(() => {
+    if (mode !== 'IDLE') return;
+    const interval = window.setInterval(() => {
+      setStyleIndex((prev) => (prev + 1) % MASCOT_ANIMATED_STYLES.length);
+    }, 5200);
+    return () => window.clearInterval(interval);
+  }, [mode]);
+
+  // Re-clampa posições quando a janela é redimensionada (Modern Web Guidance: drag)
+  useEffect(() => {
+    const handleResize = () => {
+      setMascotPos((prev) => {
+        const w = mascotRef.current?.offsetWidth || MASCOT_WIDGET_SIZE;
+        const h = mascotRef.current?.offsetHeight || MASCOT_WIDGET_SIZE;
+        return clampToViewport(prev.x, prev.y, w, h);
+      });
+      setChatPos((prev) => {
+        const w = chatRef.current?.offsetWidth || 380;
+        const h = chatRef.current?.offsetHeight || 520;
+        return clampToViewport(prev.x, prev.y, w, h);
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Abertura via botão externo da página (ex: FAQ "Perguntar ao Turbo AD")
   useEffect(() => {
     if (externalOpenSignal > 0) {
-      setIsOpen(true);
+      const targetW = Math.min(window.innerWidth - 24, 392);
+      setChatPos(clampToViewport(window.innerWidth - targetW - 20, TOP_REST_OFFSET_Y, targetW, 540));
+      setMode('CHAT');
     }
   }, [externalOpenSignal]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (mode !== 'CHAT') return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, isOpen]);
+  }, [messages, isThinking, mode]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (mode !== 'CHAT') return;
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
-    }, 60);
+    }, 80);
     return () => window.clearTimeout(timer);
-  }, [isOpen]);
+  }, [mode]);
+
+  const announcePosition = (label: string) => {
+    setLiveStatus(label);
+    window.setTimeout(() => setLiveStatus(''), 900);
+  };
+
+  // --- Pointer Events do Mascote Solto (arrastar ou clicar para abrir balão) ---
+  const handleMascotPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    const rect = mascotRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    mascotDragState.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleMascotPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!mascotDragState.current.active) return;
+    const dx = Math.abs(e.clientX - mascotDragState.current.startX);
+    const dy = Math.abs(e.clientY - mascotDragState.current.startY);
+    if (!mascotDragState.current.moved && dx < 4 && dy < 4) return;
+
+    mascotDragState.current.moved = true;
+    setIsDraggingMascot(true);
+    const w = mascotRef.current?.offsetWidth || MASCOT_WIDGET_SIZE;
+    const h = mascotRef.current?.offsetHeight || MASCOT_WIDGET_SIZE;
+    const next = clampToViewport(
+      e.clientX - mascotDragState.current.offsetX,
+      e.clientY - mascotDragState.current.offsetY,
+      w,
+      h
+    );
+    setMascotPos(next);
+  };
+
+  const handleMascotPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!mascotDragState.current.active) return;
+    const wasDrag = mascotDragState.current.moved;
+    mascotDragState.current.active = false;
+    mascotDragState.current.moved = false;
+    setIsDraggingMascot(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    if (!wasDrag) {
+      // Clique limpo no mascote → abre (ou fecha) o balão "Deseja saber de algo ou tirar alguma dúvida?"
+      setMode((prev) => (prev === 'PROMPT' ? 'IDLE' : 'PROMPT'));
+    }
+  };
+
+  const handleMascotKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const step = 20;
+    const w = mascotRef.current?.offsetWidth || MASCOT_WIDGET_SIZE;
+    const h = mascotRef.current?.offsetHeight || MASCOT_WIDGET_SIZE;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setMascotPos((p) => clampToViewport(p.x - step, p.y, w, h));
+      announcePosition('Mascote movido para a esquerda');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setMascotPos((p) => clampToViewport(p.x + step, p.y, w, h));
+      announcePosition('Mascote movido para a direita');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMascotPos((p) => clampToViewport(p.x, p.y - step, w, h));
+      announcePosition('Mascote movido para cima');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setMascotPos((p) => clampToViewport(p.x, p.y + step, w, h));
+      announcePosition('Mascote movido para baixo');
+    }
+  };
+
+  // --- Pointer Events da Caixa de Chat Arrastável (handle dedicado + header) ---
+  const handleChatDragStart = (e: React.PointerEvent<HTMLElement>) => {
+    const control = (e.target as HTMLElement).closest('button, input, a');
+    const isDedicatedHandle = (e.target as HTMLElement).closest('[data-drag-handle="true"]');
+    if (e.button !== 0 || (control && !isDedicatedHandle)) return;
+
+    const rect = chatRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    chatDragState.current = {
+      active: true,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+    };
+    setIsDraggingChat(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleChatDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!chatDragState.current.active) return;
+    const w = chatRef.current?.offsetWidth || 380;
+    const h = chatRef.current?.offsetHeight || 520;
+    const next = clampToViewport(
+      e.clientX - chatDragState.current.offsetX,
+      e.clientY - chatDragState.current.offsetY,
+      w,
+      h
+    );
+    setChatPos(next);
+  };
+
+  const handleChatDragEnd = (e: React.PointerEvent<HTMLElement>) => {
+    if (!chatDragState.current.active) return;
+    chatDragState.current.active = false;
+    setIsDraggingChat(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+
+  const handleChatHandleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const step = 24;
+    const w = chatRef.current?.offsetWidth || 380;
+    const h = chatRef.current?.offsetHeight || 520;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setChatPos((p) => clampToViewport(p.x - step, p.y, w, h));
+      announcePosition('Caixa do assistente movida para a esquerda');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setChatPos((p) => clampToViewport(p.x + step, p.y, w, h));
+      announcePosition('Caixa do assistente movida para a direita');
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setChatPos((p) => clampToViewport(p.x, p.y - step, w, h));
+      announcePosition('Caixa do assistente movida para cima');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setChatPos((p) => clampToViewport(p.x, p.y + step, w, h));
+      announcePosition('Caixa do assistente movida para baixo');
+    }
+  };
+
+  const openChatFromPrompt = () => {
+    const targetW = Math.min(window.innerWidth - 24, 392);
+    const targetH = Math.min(window.innerHeight * 0.78, 560);
+    const startX = Math.min(mascotPos.x, window.innerWidth - targetW - 16);
+    const startY = Math.min(mascotPos.y, window.innerHeight - targetH - 16);
+    setChatPos(clampToViewport(startX, startY, targetW, targetH));
+    setMode('CHAT');
+  };
 
   const handleSendQuestion = (rawQuestion: string) => {
     const trimmed = rawQuestion.trim();
-    if (!trimmed) return;
+    if (!trimmed || isThinking) return;
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -87,18 +356,26 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       text: trimmed,
     };
 
-    const reply = getSiteChatbotReply(trimmed);
-    const botMsg: ChatMessage = {
-      id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      sender: 'bot',
-      text: reply.text,
-      actions: reply.actions,
-      suggestions: reply.suggestions,
-      blockedManualDisclosure: reply.blockedManualDisclosure,
-    };
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputValue('');
+    setIsThinking(true);
+
+    // Exibe o balão "pensando..." saindo do mascote antes de entregar a resposta objetiva
+    if (thinkTimerRef.current) window.clearTimeout(thinkTimerRef.current);
+    thinkTimerRef.current = window.setTimeout(() => {
+      const reply = getSiteChatbotReply(trimmed);
+      const botMsg: ChatMessage = {
+        id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sender: 'bot',
+        text: reply.text,
+        actions: reply.actions,
+        suggestions: reply.suggestions,
+        blockedManualDisclosure: reply.blockedManualDisclosure,
+      };
+      setMessages((prev) => [...prev, botMsg]);
+      setIsThinking(false);
+      thinkTimerRef.current = null;
+    }, 700);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -107,6 +384,11 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   };
 
   const handleResetChat = () => {
+    if (thinkTimerRef.current) {
+      window.clearTimeout(thinkTimerRef.current);
+      thinkTimerRef.current = null;
+    }
+    setIsThinking(false);
     setMessages([
       {
         id: `welcome-${Date.now()}`,
@@ -121,19 +403,19 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   const handleActionClick = (action: ChatbotAction) => {
     switch (action.type) {
       case 'OPEN_PLANS':
-        setIsOpen(false);
+        closeToTopCar();
         onScrollToPlans();
         break;
       case 'OPEN_MAP':
-        setIsOpen(false);
+        closeToTopCar();
         onOpenFindInstructorMap();
         break;
       case 'OPEN_INSTRUCTOR_REGISTER':
-        setIsOpen(false);
+        closeToTopCar();
         onOpenInstructorRegister();
         break;
       case 'OPEN_LOGIN':
-        setIsOpen(false);
+        closeToTopCar();
         onOpenLogin();
         break;
       case 'OPEN_WHATSAPP':
@@ -142,39 +424,152 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     }
   };
 
+  const activeIdleGif = MASCOT_ANIMATED_STYLES[styleIndex];
+  const currentMascotGif =
+    mode === 'PROMPT'
+      ? MASCOT_WELCOME_GIF
+      : mode === 'CHAT'
+        ? isThinking
+          ? MASCOT_THINKING_GIF
+          : MASCOT_REPLY_GIF
+        : activeIdleGif;
+
+  // Decide lado do balão de convite para não sair da tela
+  const promptOpensLeft =
+    typeof window !== 'undefined' ? mascotPos.x > window.innerWidth * 0.45 : true;
+
   return (
     <>
-      {/* Painel não-modal do Chatbot com Mascote 3D Turbo AD (Modern Web Guidance: native <dialog>) */}
-      <dialog
-        open={isOpen}
-        aria-labelledby="turbo-ad-chat-title"
-        className="mwg-chat-dialog fixed bottom-24 right-3 sm:right-5 z-50 w-[min(calc(100vw-1.5rem),24.5rem)] max-h-[min(80dvh,590px)] rounded-3xl overflow-hidden shadow-2xl shadow-slate-950/35 border border-slate-200 bg-white text-slate-900"
-      >
-        {/* Header fixo */}
-        <div className="shrink-0 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white px-4 py-3.5 flex items-center justify-between gap-3 border-b border-white/10">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="relative shrink-0">
-              <img
-                src={MASCOT_AVATAR_SRC}
-                alt="Mascote 3D Turbo AD do Gestão AD"
-                width={512}
-                height={512}
-                className="w-12 h-12 rounded-2xl object-cover bg-white ring-2 ring-sky-400 shadow-md"
-              />
+      {/* Live region acessível para movimentos por teclado (Modern Web Guidance: drag) */}
+      <div className="sr-only" aria-live="polite">
+        {liveStatus}
+      </div>
+
+      {/* MODO LIVRE ('IDLE') e BALÃO DE CONVITE ('PROMPT'): somente o mascote 3D transparente no topo (arrastável) */}
+      {mode !== 'CHAT' && (
+        <div
+          ref={mascotRef}
+          style={{ left: `${mascotPos.x}px`, top: `${mascotPos.y}px` }}
+          className="fixed z-40 select-none"
+        >
+          {/* Balão de fala saindo do mascote ao clicar nele */}
+          {mode === 'PROMPT' && (
+            <div
+              role="dialog"
+              aria-label="Convite do assistente Turbo AD"
+              className={`absolute top-2 ${
+                promptOpensLeft ? 'right-[calc(100%+10px)]' : 'left-[calc(100%+10px)]'
+              } w-64 sm:w-72 rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-2xl shadow-slate-950/25 p-3.5 z-50`}
+            >
+              {/* Pontinha do balão apontando para o carro */}
               <span
-                className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 ring-2 ring-slate-950"
                 aria-hidden="true"
+                className={`absolute top-8 w-3.5 h-3.5 bg-white border-slate-200 rotate-45 ${
+                  promptOpensLeft
+                    ? '-right-2 border-t border-r'
+                    : '-left-2 border-b border-l'
+                }`}
               />
+              <div className="relative flex items-start justify-between gap-2">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                  Olá! Deseja saber de algo ou tirar alguma dúvida?
+                </p>
+                <button
+                  type="button"
+                  onClick={closeToTopCar}
+                  aria-label="Fechar balão do mascote"
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openChatFromPrompt}
+                  className="flex-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition-colors cursor-pointer"
+                >
+                  Tirar dúvida
+                </button>
+                <button
+                  type="button"
+                  onClick={closeToTopCar}
+                  className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Agora não
+                </button>
+              </div>
             </div>
+          )}
+
+          {/* Somente a imagem transparente animada do mascote 3D (.gif), sem caixa nem texto */}
+          <button
+            type="button"
+            onPointerDown={handleMascotPointerDown}
+            onPointerMove={handleMascotPointerMove}
+            onPointerUp={handleMascotPointerUp}
+            onPointerCancel={handleMascotPointerUp}
+            onKeyDown={handleMascotKeyDown}
+            aria-expanded={mode === 'PROMPT'}
+            aria-label="Assistente Turbo AD. Clique para conversar ou arraste (ou use as setas) para mover pela tela."
+            title="Clique para conversar ou arraste pela tela"
+            className={`mwg-drag-handle ${isDraggingMascot ? 'is-dragging scale-105' : 'hover:scale-105'} relative block bg-transparent border-0 p-0 focus-visible:outline-2 focus-visible:outline-sky-400 rounded-full transition-transform`}
+          >
+            <img
+              src={currentMascotGif}
+              alt="Mascote 3D animado Turbo AD do Gestão AD"
+              width={280}
+              height={280}
+              draggable={false}
+              className="w-28 h-28 sm:w-32 sm:h-32 object-contain pointer-events-none drop-shadow-[0_10px_18px_rgba(15,23,42,0.45)]"
+            />
+          </button>
+        </div>
+      )}
+
+      {/* MODO CHAT ('CHAT'): caixa de conversa arrastável pela tela com mascote maior e balão "pensando..." */}
+      <dialog
+        ref={chatRef}
+        open={mode === 'CHAT'}
+        aria-labelledby="turbo-ad-chat-title"
+        style={mode === 'CHAT' ? { left: `${chatPos.x}px`, top: `${chatPos.y}px` } : undefined}
+        className="mwg-chat-dialog fixed z-50 w-[min(calc(100vw-1.5rem),24.5rem)] max-h-[min(82dvh,580px)] rounded-3xl overflow-hidden shadow-2xl shadow-slate-950/35 border border-slate-200 bg-white text-slate-900"
+      >
+        {/* Cabeçalho arrastável + mascote 3D animado maior */}
+        <div
+          onPointerDown={handleChatDragStart}
+          onPointerMove={handleChatDragMove}
+          onPointerUp={handleChatDragEnd}
+          onPointerCancel={handleChatDragEnd}
+          className={`mwg-drag-handle ${isDraggingChat ? 'is-dragging' : ''} shrink-0 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white px-4 py-3 flex items-center justify-between gap-2.5 border-b border-white/10`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={currentMascotGif}
+              alt="Mascote 3D animado Turbo AD"
+              width={280}
+              height={280}
+              draggable={false}
+              className="w-16 h-16 sm:w-20 sm:h-20 -my-2 object-contain shrink-0 pointer-events-none drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h2 id="turbo-ad-chat-title" className="text-sm font-extrabold truncate">
-                  Turbo AD · Assistente
+                  Turbo AD
                 </h2>
-                <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  data-drag-handle="true"
+                  onKeyDown={handleChatHandleKeyDown}
+                  aria-label="Mover caixa do assistente. Arraste ou use as setas do teclado."
+                  title="Arraste para mover a caixa pela tela"
+                  className="p-1 rounded-lg text-sky-300/80 hover:text-white hover:bg-white/10"
+                >
+                  <GripHorizontal className="w-4 h-4" aria-hidden="true" />
+                </button>
               </div>
               <p className="text-[11px] text-sky-200/90 truncate">
-                Tire dúvidas sobre planos e recursos
+                {isThinking ? 'Pensando na melhor resposta...' : 'Arraste pela barra para mover'}
               </p>
             </div>
           </div>
@@ -191,8 +586,8 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setIsOpen(false)}
-              title="Fechar assistente (Esc)"
+              onClick={closeToTopCar}
+              title="Fechar e voltar mascote para o topo (Esc)"
               aria-label="Fechar assistente Turbo AD"
               className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
@@ -201,25 +596,26 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
           </div>
         </div>
 
-        {/* Faixa discreta de transparência e segurança */}
+        {/* Faixa discreta de segurança */}
         <div className="shrink-0 px-4 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 text-[11px] text-slate-600">
           <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
           <span className="truncate">
-            Dúvidas comerciais do site · Manuais completos exclusivos para assinantes
+            Tira-dúvidas do site · Manuais completos exclusivos para assinantes
           </span>
         </div>
 
-        {/* Histórico de mensagens (rolagem interna com overscroll-behavior: contain) */}
+        {/* Histórico enxuto de mensagens */}
         <div
           className="mwg-chat-scroll flex-1 min-h-0 overflow-y-auto px-3.5 py-3.5 space-y-3 bg-slate-50/70"
           aria-live="polite"
         >
-          {messages.map((msg) => {
+          {messages.map((msg, idx) => {
             const isBot = msg.sender === 'bot';
+            const isLatestBot = isBot && idx === messages.length - 1 && !isThinking;
             return (
               <div key={msg.id} className={`flex flex-col ${isBot ? 'items-start' : 'items-end'}`}>
                 <div
-                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line shadow-xs ${
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line shadow-xs ${
                     isBot
                       ? msg.blockedManualDisclosure
                         ? 'bg-amber-50 text-amber-950 border border-amber-300 rounded-tl-sm'
@@ -230,10 +626,10 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                   {msg.text}
                 </div>
 
-                {/* Botões de ação sugeridos pelo Turbo AD */}
+                {/* Ação objetiva (apenas na resposta correspondente) */}
                 {isBot && msg.actions && msg.actions.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5 max-w-[95%]">
-                    {msg.actions.map((action) => {
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {msg.actions.slice(0, 1).map((action) => {
                       const isWa = action.type === 'OPEN_WHATSAPP';
                       return (
                         <button
@@ -254,15 +650,15 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                   </div>
                 )}
 
-                {/* Chips de perguntas rápidas */}
-                {isBot && msg.suggestions && msg.suggestions.length > 0 && (
+                {/* Sugestões rápidas apenas na última mensagem do bot para não poluir */}
+                {isLatestBot && msg.suggestions && msg.suggestions.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5 max-w-[95%]">
-                    {msg.suggestions.map((suggestion) => (
+                    {msg.suggestions.slice(0, 3).map((suggestion) => (
                       <button
                         key={`${msg.id}-sug-${suggestion}`}
                         type="button"
                         onClick={() => handleSendQuestion(suggestion)}
-                        className="px-2.5 py-1.5 rounded-full bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold transition-colors cursor-pointer text-left"
+                        className="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold transition-colors cursor-pointer text-left"
                       >
                         {suggestion}
                       </button>
@@ -272,6 +668,37 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               </div>
             );
           })}
+
+          {/* Balão estilo "pensando..." saindo do mascote enquanto processa a dúvida */}
+          {isThinking && (
+            <div className="flex items-end gap-2">
+              <img
+                src={MASCOT_THINKING_GIF}
+                alt="Turbo AD pensando"
+                width={280}
+                height={280}
+                className="w-11 h-11 object-contain shrink-0"
+              />
+              <div className="relative flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 shadow-xs">
+                {/* Bolinhas de pensamento saindo do mascote */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-2 bottom-2.5 w-2 h-2 rounded-full bg-sky-200"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-3.5 bottom-1.5 w-1.5 h-1.5 rounded-full bg-sky-200"
+                />
+                <span className="text-xs font-bold">Pensando</span>
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="mwg-think-dot w-1.5 h-1.5 rounded-full bg-sky-600" />
+                  <span className="mwg-think-dot w-1.5 h-1.5 rounded-full bg-sky-600" />
+                  <span className="mwg-think-dot w-1.5 h-1.5 rounded-full bg-sky-600" />
+                </span>
+              </div>
+            </div>
+          )}
+
           <div ref={messagesEndRef} />
         </div>
 
@@ -285,14 +712,14 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Digite sua dúvida sobre o Gestão AD..."
+            placeholder="Escreva sua dúvida..."
             aria-label="Digite sua dúvida para o assistente Turbo AD"
             maxLength={240}
             className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
           />
           <button
             type="submit"
-            disabled={!inputValue.trim()}
+            disabled={!inputValue.trim() || isThinking}
             aria-label="Enviar pergunta"
             className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white transition-colors shrink-0 cursor-pointer disabled:cursor-not-allowed"
           >
@@ -301,51 +728,17 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
         </form>
       </dialog>
 
-      {/* Dock flutuante unificado no canto inferior direito: Mascote 3D Turbo AD + WhatsApp */}
-      <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2.5">
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          aria-label={isOpen ? 'Fechar assistente Turbo AD' : 'Tirar dúvidas com o mascote Turbo AD'}
-          className="group inline-flex items-center gap-2.5 pl-1.5 pr-3.5 sm:pr-4 py-1.5 rounded-full bg-slate-950 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm shadow-2xl shadow-slate-950/40 border-2 border-sky-400/70 min-h-14 cursor-pointer"
-        >
-          <span className="relative shrink-0">
-            <img
-              src={MASCOT_AVATAR_SRC}
-              alt="Avatar 3D Turbo AD"
-              width={512}
-              height={512}
-              loading="lazy"
-              className="w-11 h-11 rounded-full object-cover bg-white ring-2 ring-red-500/80 group-hover:scale-105 transition-transform"
-            />
-            <span
-              className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-sky-400 ring-2 ring-slate-950"
-              aria-hidden="true"
-            />
-          </span>
-          <span className="flex flex-col items-start leading-tight text-left">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-300">
-              Assistente 3D
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-white">
-              {isOpen ? 'Fechar Turbo AD' : 'Tire suas Dúvidas'}
-            </span>
-          </span>
-        </button>
-
-        <a
-          href={CHATBOT_WHATSAPP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Falar com o atendimento do Gestão AD no WhatsApp"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-950/35 border border-emerald-300/60 min-h-11"
-        >
-          <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">Atendimento WhatsApp</span>
-          <span className="sm:hidden">WhatsApp</span>
-        </a>
-      </div>
+      {/* Botão flutuante do Atendimento WhatsApp (+55 31 99396-3275) separado no canto inferior direito */}
+      <a
+        href={CHATBOT_WHATSAPP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Falar com o atendimento do Gestão AD no WhatsApp"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-950/35 border border-emerald-300/60 min-h-12"
+      >
+        <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+        <span className="hidden sm:inline">Atendimento WhatsApp</span>
+      </a>
     </>
   );
 };

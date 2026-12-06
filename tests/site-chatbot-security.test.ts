@@ -89,18 +89,34 @@ runTest('5. WhatsApp oficial +55 31 99396-3275 configurado corretamente', () => 
   assert.match(reply.text, /\+55 31 99396-3275/);
 });
 
-runTest('6. Avatar 3D do mascote existe otimizado (< 120 KB) e componente não contém links /manuais/', () => {
-  const mascotPath = path.join(projectRoot, 'public', 'showcase', 'mascote-atendimento.jpg');
-  assert.ok(fs.existsSync(mascotPath), 'public/showcase/mascote-atendimento.jpg deve existir');
-  const size = fs.statSync(mascotPath).size;
-  assert.ok(size > 5_000 && size < 120_000, `Avatar do mascote fora do tamanho esperado: ${size} bytes`);
+runTest('6. 5 GIFs animados transparentes existem (GIF89a < 250 KB) e componente tem drag, balão pensando e zero links /manuais/', () => {
+  const gifNames = [
+    'mascote-idle.gif',
+    'mascote-aceno.gif',
+    'mascote-pensando.gif',
+    'mascote-piscadinha.gif',
+    'mascote-turbo.gif',
+  ];
+
+  for (const name of gifNames) {
+    const gifPath = path.join(projectRoot, 'public', 'showcase', name);
+    assert.ok(fs.existsSync(gifPath), `public/showcase/${name} deve existir`);
+    const buf = fs.readFileSync(gifPath);
+    assert.ok(buf.length > 10_000 && buf.length < 250_000, `${name} fora do tamanho esperado: ${buf.length} bytes`);
+    assert.equal(buf.subarray(0, 6).toString('ascii'), 'GIF89a', `${name} deve ter cabeçalho GIF89a válido`);
+  }
 
   const compSrc = fs.readFileSync(
     path.join(projectRoot, 'src', 'components', 'public', 'SiteAssistantChatbot.tsx'),
     'utf8'
   );
-  assert.ok(compSrc.includes('/showcase/mascote-atendimento.jpg'), 'Componente deve renderizar o avatar 3D aprovado');
+  for (const name of gifNames) {
+    assert.ok(compSrc.includes(`/showcase/${name}`), `Componente deve referenciar /showcase/${name}`);
+  }
   assert.ok(compSrc.includes('<dialog'), 'Componente deve usar elemento <dialog> nativo (Modern Web Guidance)');
+  assert.ok(compSrc.includes('setPointerCapture'), 'Componente deve permitir mover/arrastar pela tela via Pointer Events');
+  assert.ok(compSrc.includes('Deseja saber de algo ou tirar alguma dúvida?'), 'Deve exibir o balão de convite ao clicar no mascote');
+  assert.ok(compSrc.includes('Pensando'), 'Deve exibir o balão pensando ao processar perguntas');
   assert.ok(!/\/manuais\//i.test(compSrc), 'Componente do chatbot público nunca pode referenciar /manuais/');
   assert.ok(!/Manual_do_/i.test(compSrc), 'Componente do chatbot público nunca pode referenciar arquivos de manual');
 });
