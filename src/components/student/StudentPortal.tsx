@@ -34,6 +34,7 @@ import {
 import { db, syncFromSupabase } from '../../lib/storage';
 import { canAccessModule } from '../../lib/saasPlans';
 import { LessonCheckinView } from '../common/LessonCheckinView';
+import { StudentInstructorReviewCard } from './StudentInstructorReviewCard';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { generatePixCopiaECola, getPixQrCodeImageUrl, buildWhatsAppLink } from '../../lib/whatsapp';
 import {
@@ -705,6 +706,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             ))}
           </div>
         </div>
+      )}
+
+      {/* AVALIAÇÃO DO INSTRUTOR (1 A 5 ESTRELAS + COMENTÁRIO ATÉ 100 CARACTERES) */}
+      {student && instructor && (!isSimplified || studentMobileTab === 'PROGRESS') && (
+        <StudentInstructorReviewCard
+          instructorId={instructor.id}
+          instructorName={instructor.nome}
+          instructorCityUf={
+            instructor.cidade && instructor.estado
+              ? `${instructor.cidade}/${instructor.estado}`
+              : currentOrg.cidade && currentOrg.estado
+                ? `${currentOrg.cidade}/${currentOrg.estado}`
+                : undefined
+          }
+          studentId={student.id}
+          studentName={student.nome || currentUser.nome}
+        />
       )}
 
       {/* RECIBOS / COMPROVANTES DE AULA DISPONIBILIZADOS PELO INSTRUTOR */}

@@ -1,4 +1,5 @@
 import { supabaseAdapter } from './supabaseAdapter';
+import { db } from './storage';
 
 export type ReportRelationType =
   | 'ALUNO_CONTRA_INSTRUTOR'
@@ -27,15 +28,18 @@ export interface PlatformReport {
   protocolo: string;
   tipoRelacao: ReportRelationType;
   categoria: ReportCategory;
-  // Dados do denunciante
+  // Dados do denunciante (preservados em sigilo para eventual intervenção jurídica)
   denuncianteNome: string;
   denuncianteTelefone: string;
-  denuncianteEmail?: string;
+  denuncianteEmail: string;
   denuncianteCidadeUf?: string;
   // Dados do envolvido / denunciado (instrutor ou aluno)
   denunciadoNome: string;
   denunciadoTelefone?: string;
+  denunciadoEmail?: string;
   denunciadoCidadeUf?: string;
+  denunciadoUsuarioId?: string;
+  denunciadoEncontradoNaPlataforma?: boolean;
   dataOcorrido?: string;
   // Relato e amparo legal
   descricao: string;
@@ -54,10 +58,11 @@ export interface CreatePlatformReportInput {
   categoria: ReportCategory;
   denuncianteNome: string;
   denuncianteTelefone: string;
-  denuncianteEmail?: string;
+  denuncianteEmail: string;
   denuncianteCidadeUf?: string;
   denunciadoNome: string;
   denunciadoTelefone?: string;
+  denunciadoEmail?: string;
   denunciadoCidadeUf?: string;
   dataOcorrido?: string;
   descricao: string;
@@ -123,6 +128,54 @@ function persistLocalReports(list: PlatformReport[]): void {
   notifyPlatformReportsUpdated();
 }
 
+function normalizeSearchToken(value: string): string {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function isValidEmailBasic(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+/**
+ * Localiza discretamente um usuário ou aluno cadastrado na plataforma para
+ * auxiliar o Departamento Jurídico a identificar a pessoa denunciada.
+ * Não expõe dados sensíveis ao visitante público.
+ */
+export function locateReportedPersonOnPlatform(
+  nameOrHint: string,
+  phone?: string,
+  email?: string
+): { found: boolean; userId?: string; matchedName?: string } {
+  try {
+    const qName = normalizeSearchToken(nameOrHint);
+    const qPhone = String(phone || nameOrHint || '').replace(/\D/g, '');
+    const qEmail = normalizeSearchToken(email || '');
+
+    const users = db.getUsers();
+    for (const u of users) {
+      const uEmail = normalizeSearchToken(u.email || '');
+      const uPhone = String(u.telefone || '').replace(/\D/g, '');
+      const uName = normalizeSearchToken(u.nome || '');
+      if (qEmail && uEmail && uEmail === qEmail) {
+        return { found: true, userId: u.id, matchedName: u.nome };
+      }
+      if (qPhone.length >= 8 && uPhone.length >= 8 && uPhone.endsWith(qPhone.slice(-8))) {
+        return { found: true, userId: u.id, matchedName: u.nome };
+      }
+      if (qName.length >= 4 && uName && (uName.includes(qName) || qName.includes(uName))) {
+        return { found: true, userId: u.id, matchedName: u.nome };
+      }
+    }
+  } catch {
+    // Em ambiente sem localStorage (testes), segue sem falha
+  }
+  return { found: false };
+}
+
 export async function submitPlatformReport(
   input: CreatePlatformReportInput
 ): Promise<{ report: PlatformReport; syncedRemote: boolean }> {
@@ -131,6 +184,7 @@ export async function submitPlatformReport(
   }
   const denuncianteNome = (input.denuncianteNome || '').trim();
   const denuncianteTelefone = (input.denuncianteTelefone || '').trim();
+  const denuncianteEmail = (input.denuncianteEmail || '').trim();
   const denunciadoNome = (input.denunciadoNome || '').trim();
   const descricao = (input.descricao || '').trim();
 
@@ -140,12 +194,21 @@ export async function submitPlatformReport(
   if (denuncianteTelefone.replace(/\D/g, '').length < 8) {
     throw new Error('Informe um telefone/WhatsApp válido para contato do Departamento Jurídico.');
   }
+  if (!isValidEmailBasic(denuncianteEmail)) {
+    throw new Error('Informe um e-mail válido do denunciante para eventual contato do Departamento Jurídico.');
+  }
   if (denunciadoNome.length < 2) {
     throw new Error('Informe o nome do profissional ou aluno envolvido.');
   }
   if (descricao.length < 15) {
     throw new Error('Descreva o ocorrido com pelo menos 15 caracteres para avaliação jurídica.');
   }
+
+  const located = locateReportedPersonOnPlatform(
+    denunciadoNome,
+    input.denunciadoTelefone,
+    input.denunciadoEmail
+  );
 
   const nowIso = new Date().toISOString();
   const protocolo = generateReportProtocol();
@@ -156,11 +219,14 @@ export async function submitPlatformReport(
     categoria: input.categoria,
     denuncianteNome,
     denuncianteTelefone,
-    denuncianteEmail: (input.denuncianteEmail || '').trim() || undefined,
+    denuncianteEmail,
     denuncianteCidadeUf: (input.denuncianteCidadeUf || '').trim() || undefined,
     denunciadoNome,
     denunciadoTelefone: (input.denunciadoTelefone || '').trim() || undefined,
+    denunciadoEmail: (input.denunciadoEmail || '').trim() || undefined,
     denunciadoCidadeUf: (input.denunciadoCidadeUf || '').trim() || undefined,
+    denunciadoUsuarioId: located.userId,
+    denunciadoEncontradoNaPlataforma: located.found,
     dataOcorrido: (input.dataOcorrido || '').trim() || undefined,
     descricao,
     aceitouIsencaoLegal: true,

@@ -176,9 +176,10 @@ export const PublicReportModal: React.FC<PublicReportModalProps> = ({
               <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
                 <Scale className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="leading-relaxed">
-                  <strong>Isenção de Responsabilidade:</strong> A Gestão AD é apenas uma ferramenta de gestão e não é
-                  corresponsável por condutas ou acordos entre Aluno × Instrutor. Todas as denúncias são avaliadas pelo{' '}
-                  <strong>Departamento Jurídico</strong> para eventuais medidas administrativas na plataforma.
+                  <strong>Isenção de Responsabilidade &amp; Sigilo (LGPD):</strong> A Gestão AD é apenas uma ferramenta
+                  de gestão e não é corresponsável por condutas ou acordos entre Aluno × Instrutor. Seus dados
+                  encaminhados serão <strong>preservados em sigilo e não serão divulgados</strong>, sendo utilizados
+                  exclusivamente pelo <strong>Departamento Jurídico</strong> caso seja necessária intervenção.
                 </p>
               </div>
 
@@ -255,9 +256,12 @@ export const PublicReportModal: React.FC<PublicReportModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">E-mail (opcional)</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      E-mail para contato jurídico *
+                    </label>
                     <input
                       type="email"
+                      required
                       value={denuncianteEmail}
                       onChange={(e) => setDenuncianteEmail(e.target.value)}
                       placeholder="seu@email.com"

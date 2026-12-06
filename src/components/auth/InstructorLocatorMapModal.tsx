@@ -13,7 +13,9 @@ import {
   Compass,
   Loader2,
   MessageCircle,
-  ShieldCheck
+  ShieldCheck,
+  Star,
+  Trophy,
 } from 'lucide-react';
 import {
   CNH_CATEGORIES,
@@ -41,6 +43,17 @@ import {
   lookupAddressByCEP
 } from '../../lib/cepService';
 import { InteractiveGeoMap, GeoMapPin } from '../common/InteractiveGeoMap';
+import { InstructorReviewsModal } from '../common/InstructorReviewsModal';
+import { InstructorRankingBoard } from '../common/InstructorRankingBoard';
+import {
+  getAnnualInstructorRanking,
+  getInstructorRatingSummary,
+  getInstructorReviews,
+  getMonthlyInstructorRanking,
+  INSTRUCTOR_REVIEWS_UPDATED_EVENT,
+  InstructorReview,
+  syncInstructorReviewsFromCloud,
+} from '../../lib/instructorReviews';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
 import { cleanPhoneDigits, formatPhone, isValidPhone, maskPhoneInput } from '../../lib/validation';
 
@@ -53,6 +66,23 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
   onClose
 }) => {
   const [syncing, setSyncing] = useState<boolean>(true);
+  const [reviews, setReviews] = useState<InstructorReview[]>(() => getInstructorReviews());
+  const [showRankingPanel, setShowRankingPanel] = useState<boolean>(false);
+  const [reviewModalTarget, setReviewModalTarget] = useState<{
+    id: string;
+    name: string;
+    cityUf: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setReviews(getInstructorReviews());
+    syncInstructorReviewsFromCloud().then(setReviews).catch(() => {});
+    window.addEventListener(INSTRUCTOR_REVIEWS_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(INSTRUCTOR_REVIEWS_UPDATED_EVENT, refresh);
+  }, []);
+
+  const monthlyRanking = useMemo(() => getMonthlyInstructorRanking(undefined, reviews, 10), [reviews]);
+  const annualRanking = useMemo(() => getAnnualInstructorRanking(undefined, reviews, 10), [reviews]);
   const [dataVersion, setDataVersion] = useState<number>(0);
 
   // Estado e Cidade detectados da localização da pessoa (GPS ou CEP digitado)
@@ -793,6 +823,12 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                     const isSelected = selectedPinId === item.instructor.id;
                     const whatsMsg = `Olá instrutor(a) ${item.instructor.nome}! Localizei seu perfil no mapa do Gestão AD (${item.coverage.cidadeBase}/${item.coverage.estadoBase}) e gostaria de informações sobre os planos e aulas práticas.`;
                     const whatsUrl = buildWhatsAppLink(item.instructor.telefone, whatsMsg);
+                    const ratingSummary = getInstructorRatingSummary(item.instructor.id, reviews);
+                    const monthlyPos = monthlyRanking.find((r) => r.instrutorId === item.instructor.id)?.posicao || null;
+                    const cityUfLabel =
+                      item.coverage.cidadesAtendidas.length > 0
+                        ? `${item.coverage.cidadesAtendidas.join(', ')}/${item.coverage.estadoBase}`
+                        : `${item.coverage.cidadeBase}/${item.coverage.estadoBase}`;
 
                     return (
                       <div
@@ -806,20 +842,64 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-extrabold text-slate-900 text-xs block">
-                              {item.instructor.nome}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-extrabold text-slate-900 text-xs">
+                                {item.instructor.nome}
+                              </span>
+                              {monthlyPos && monthlyPos <= 3 && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                                  <Trophy className="w-2.5 h-2.5 text-amber-600" aria-hidden="true" />
+                                  Top #{monthlyPos} Mês
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[11px] text-slate-600 block">
-                              📍{' '}
-                              {item.coverage.cidadesAtendidas.length > 0
-                                ? `${item.coverage.cidadesAtendidas.join(', ')}/${item.coverage.estadoBase}`
-                                : `${item.coverage.cidadeBase}/${item.coverage.estadoBase}`}
+                              📍 {cityUfLabel}
                             </span>
                           </div>
                           <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono font-bold text-[11px] shrink-0">
                             {item.distanceKm} km
                           </span>
                         </div>
+
+                        {/* Estrelas clicáveis + média avaliada (abre avaliações individuais e comentários) */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReviewModalTarget({
+                              id: item.instructor.id,
+                              name: item.instructor.nome,
+                              cityUf: cityUfLabel,
+                            });
+                          }}
+                          aria-label={`Ver avaliações individuais de ${item.instructor.nome}`}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/80 hover:bg-amber-100/90 border border-amber-200/80 transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Star
+                                key={n}
+                                className={`w-3.5 h-3.5 ${
+                                  ratingSummary.total > 0 && n <= Math.round(ratingSummary.media)
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-slate-300'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            ))}
+                            <span className="ml-1.5 text-xs font-extrabold text-slate-900">
+                              {ratingSummary.total > 0
+                                ? ratingSummary.media.toFixed(1).replace('.', ',')
+                                : 'Novo'}
+                            </span>
+                          </span>
+                          <span className="text-[11px] font-bold text-amber-900 underline">
+                            {ratingSummary.total > 0
+                              ? `${ratingSummary.total} aval. · Ver comentários`
+                              : 'Ver avaliações'}
+                          </span>
+                        </button>
 
                         {/* Badges de Categoria, Veículo, Câmbio e Raio */}
                         <div className="flex flex-wrap gap-1">
@@ -887,8 +967,20 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                 </div>
               )}
 
-              {/* Atalho Permanente para Demanda Reversa */}
-              <div className="pt-2 border-t border-slate-200">
+              {/* Atalho Permanente para Demanda Reversa + Ranking dos Melhores Instrutores */}
+              <div className="pt-2 border-t border-slate-200 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRankingPanel((v) => !v)}
+                  className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trophy className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                  <span>
+                    {showRankingPanel
+                      ? 'Ocultar Ranking do Mês e Anual'
+                      : '🏆 Ver Ranking Melhor Instrutor (Mês & Ano)'}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowLeadForm(!showLeadForm)}
@@ -1099,7 +1191,31 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
               )}
             </div>
           )}
+          {/* Ranking Mensal & Anual expansível dentro da busca */}
+          {showRankingPanel && (
+            <div className="rounded-2xl bg-slate-50 border border-amber-200 p-4">
+              <InstructorRankingBoard compact />
+            </div>
+          )}
         </div>
+
+        {/* Modal de Avaliações Individuais ao clicar nas estrelas de um instrutor */}
+        {reviewModalTarget && (
+          <InstructorReviewsModal
+            isOpen={true}
+            onClose={() => setReviewModalTarget(null)}
+            instructorId={reviewModalTarget.id}
+            instructorName={reviewModalTarget.name}
+            instructorCityUf={reviewModalTarget.cityUf}
+            reviews={reviews}
+            monthlyRankPosition={
+              monthlyRanking.find((r) => r.instrutorId === reviewModalTarget.id)?.posicao || null
+            }
+            annualRankPosition={
+              annualRanking.find((r) => r.instrutorId === reviewModalTarget.id)?.posicao || null
+            }
+          />
+        )}
 
         {/* Rodapé */}
         <div className="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">

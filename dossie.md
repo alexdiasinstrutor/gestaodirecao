@@ -1697,3 +1697,12 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
   - Nova seção `#denuncias` no site e modal completo para registrar ocorrências (`Aluno × Instrutor` ou `Instrutor × Aluno`) com dados do denunciante, dados da outra parte, relato detalhado e **checkbox obrigatório de ciência da isenção legal** e encaminhamento ao **Departamento Jurídico**.
   - O mascote 3D **Turbo AD** também coleta todas as informações passo a passo no chat e protocola a denúncia (`DEN-YYYYMMDD-XXXX`).
   - Notificação e gestão centralizada na nova aba **Denúncias Jurídicas** do Console Master (`AdminMasterPanel.tsx`), com migração RLS de escrita pública protegida (`supabase/migrations/202612060004_public_platform_reports_rls.sql`, sem leitura pública para preservar LGPD).
+
+### 21.12 Denúncia com E-mail/Sigilo/Localização + Avaliações de Instrutores (1–5 ★, 100 chars) e Ranking Mensal/Anual
+- **Denúncia Aprimorada (`platformReports.ts`, `SiteAssistantChatbot.tsx`, `PublicReportModal.tsx`, `AdminPlatformReportsView.tsx`):**
+  - Coleta obrigatória de **e-mail e telefone do denunciante** (tanto no mascote Turbo AD em 6 passos quanto na Guia de Denúncia), informando expressamente que os dados serão **preservados em sigilo (LGPD) e não serão divulgados**, sendo usados exclusivamente caso o Departamento Jurídico precise intervir.
+  - Localização automática do denunciado na plataforma (`locateReportedPersonOnPlatform`), sinalizando ao Console Master quando o cadastro é encontrado.
+- **Avaliação de Instrutores & Ranking Oficial (`instructorReviews.ts`, `StudentInstructorReviewCard.tsx`, `InstructorReviewsModal.tsx`, `InstructorRankingBoard.tsx`, `InstructorLocatorMapModal.tsx`, `PublicLandingPage.tsx`):**
+  - Nova seção no **Portal do Aluno** para avaliar seu instrutor com notas de **1 a 5 estrelas** e comentário limitado estritamente a **100 caracteres** (`MAX_REVIEW_COMMENT_LENGTH = 100`).
+  - Na **Busca de Localização do Instrutor** (`InstructorLocatorMapModal`), cada instrutor exibe suas estrelas, a nota média e o selo de pódio; **ao clicar nas estrelas**, abre o modal de **Avaliações Individuais** com distribuição 5★→1★ e todos os comentários recebidos.
+  - **Ranking do Melhor Instrutor do Mês e Anual** com pódio Ouro/Prata/Bronze exibido no site público (`#ranking`) e dentro da busca do mapa, com migração RLS pública (`supabase/migrations/202612060005_public_instructor_reviews_rls.sql`).

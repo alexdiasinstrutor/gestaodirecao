@@ -180,7 +180,14 @@ export const AdminPlatformReportsView: React.FC<AdminPlatformReportsViewProps> =
                 </div>
 
                 <div className="rounded-xl bg-amber-50/60 border border-amber-200 p-3 space-y-1">
-                  <p className="font-extrabold text-amber-950">Envolvido / Denunciado</p>
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <p className="font-extrabold text-amber-950">Envolvido / Denunciado</p>
+                    {rep.denunciadoEncontradoNaPlataforma && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        Localizado na plataforma
+                      </span>
+                    )}
+                  </div>
                   <p className="text-slate-900 font-semibold">{rep.denunciadoNome}</p>
                   <p className="text-slate-700">
                     Categoria: <strong>{REPORT_CATEGORY_LABELS[rep.categoria]}</strong>

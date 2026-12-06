@@ -12,6 +12,13 @@ import {
   generateReportProtocol,
   submitPlatformReport,
 } from '../src/lib/platformReports.ts';
+import {
+  getAnnualInstructorRanking,
+  getInstructorRatingSummary,
+  getMonthlyInstructorRanking,
+  MAX_REVIEW_COMMENT_LENGTH,
+  saveInstructorReview,
+} from '../src/lib/instructorReviews.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -144,7 +151,7 @@ runTest('7. Site público removeu LegalDocumentsAccess interno e exibe Política
   assert.match(policySrc, /Departamento Jurídico/i);
 });
 
-await runTest('8. Mascote responde sobre denúncias/isenção e serviço protocola denúncia exigindo ciência legal', async () => {
+await runTest('8. Mascote exige e-mail + telefone com sigilo LGPD e recusa denúncia sem ciência legal ou sem e-mail', async () => {
   const reply = getSiteChatbotReply('Quero fazer uma denúncia contra um instrutor');
   assert.equal(reply.intentId, 'report_denuncia');
   assert.match(reply.text, /Departamento Jurídico/i);
@@ -160,6 +167,7 @@ await runTest('8. Mascote responde sobre denúncias/isenção e serviço protoco
       categoria: 'CONDUTA_INADEQUADA',
       denuncianteNome: 'Aluno Teste',
       denuncianteTelefone: '31999998888',
+      denuncianteEmail: 'aluno@teste.com',
       denunciadoNome: 'Instrutor Exemplo',
       descricao: 'Relato detalhado de teste para validação do aceite obrigatório.',
       aceitouIsencaoLegal: false,
@@ -169,6 +177,114 @@ await runTest('8. Mascote responde sobre denúncias/isenção e serviço protoco
     rejectedWithoutAccept = true;
   }
   assert.equal(rejectedWithoutAccept, true, 'Denúncia sem ciência da isenção legal deve ser recusada');
+
+  let rejectedWithoutEmail = false;
+  try {
+    await submitPlatformReport({
+      tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
+      categoria: 'CONDUTA_INADEQUADA',
+      denuncianteNome: 'Aluno Teste',
+      denuncianteTelefone: '31999998888',
+      denuncianteEmail: 'email-invalido',
+      denunciadoNome: 'Instrutor Exemplo',
+      descricao: 'Relato detalhado de teste para validação do e-mail obrigatório.',
+      aceitouIsencaoLegal: true,
+      origem: 'MASCOTE_TURBO_AD',
+    });
+  } catch {
+    rejectedWithoutEmail = true;
+  }
+  assert.equal(rejectedWithoutEmail, true, 'Denúncia sem e-mail válido deve ser recusada');
+
+  const compSrc = fs.readFileSync(
+    path.join(projectRoot, 'src', 'components', 'public', 'SiteAssistantChatbot.tsx'),
+    'utf8'
+  );
+  assert.match(compSrc, /preservados em sigilo/i, 'Mascote deve informar que os dados serão preservados e não divulgados');
+  assert.match(compSrc, /REPORTER_EMAIL/, 'Mascote deve coletar e-mail do denunciante');
 });
 
-console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/8)`);
+await runTest('9. Avaliações 1–5 estrelas respeitam limite de 100 caracteres, geram média e Ranking Mensal/Anual', async () => {
+  assert.equal(MAX_REVIEW_COMMENT_LENGTH, 100);
+
+  // Mock leve de localStorage em memória para validar persistência e ranking
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => mem.set(k, v),
+    removeItem: (k: string) => mem.delete(k),
+  };
+
+  let rejectedOver100 = false;
+  try {
+    await saveInstructorReview({
+      instrutorId: 'inst_1',
+      instrutorNome: 'Alex Dias',
+      alunoId: 'alu_1',
+      alunoNome: 'Carlos Silva',
+      nota: 5,
+      comentario: 'a'.repeat(101),
+    });
+  } catch {
+    rejectedOver100 = true;
+  }
+  assert.equal(rejectedOver100, true, 'Comentário acima de 100 caracteres deve ser rejeitado');
+
+  const dec2026 = new Date('2026-12-06T12:00:00Z');
+  await saveInstructorReview({
+    instrutorId: 'inst_1',
+    instrutorNome: 'Alex Dias',
+    instrutorCidadeUf: 'Belo Horizonte/MG',
+    alunoId: 'alu_1',
+    alunoNome: 'Carlos Silva',
+    nota: 5,
+    comentario: 'Excelente instrutor, super paciente na baliza!',
+    dataRef: dec2026,
+  });
+  await saveInstructorReview({
+    instrutorId: 'inst_1',
+    instrutorNome: 'Alex Dias',
+    instrutorCidadeUf: 'Belo Horizonte/MG',
+    alunoId: 'alu_2',
+    alunoNome: 'Mariana Costa',
+    nota: 4,
+    comentario: 'Muito pontual e carro ótimo.',
+    dataRef: dec2026,
+  });
+  await saveInstructorReview({
+    instrutorId: 'inst_2',
+    instrutorNome: 'Bruno Lima',
+    instrutorCidadeUf: 'Contagem/MG',
+    alunoId: 'alu_3',
+    alunoNome: 'João Pedro',
+    nota: 5,
+    comentario: 'Nota 10!',
+    dataRef: dec2026,
+  });
+
+  const summary = getInstructorRatingSummary('inst_1');
+  assert.equal(summary.total, 2);
+  assert.equal(summary.media, 4.5);
+  assert.equal(summary.avaliacoes[0].alunoNomeExibicao, 'Mariana C.');
+
+  const monthly = getMonthlyInstructorRanking('2026-12');
+  const annual = getAnnualInstructorRanking(2026);
+  assert.equal(monthly.length, 2);
+  assert.equal(annual.length, 2);
+  assert.equal(monthly[0].posicao, 1);
+
+  const locatorSrc = fs.readFileSync(
+    path.join(projectRoot, 'src', 'components', 'auth', 'InstructorLocatorMapModal.tsx'),
+    'utf8'
+  );
+  assert.ok(locatorSrc.includes('InstructorReviewsModal'), 'Busca do mapa deve abrir avaliações individuais ao clicar na estrela');
+  assert.ok(locatorSrc.includes('InstructorRankingBoard'), 'Busca do mapa deve disponibilizar o Ranking Mensal e Anual');
+
+  const studentSrc = fs.readFileSync(
+    path.join(projectRoot, 'src', 'components', 'student', 'StudentPortal.tsx'),
+    'utf8'
+  );
+  assert.ok(studentSrc.includes('StudentInstructorReviewCard'), 'Portal do Aluno deve permitir avaliar o instrutor');
+});
+
+console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/9)`);

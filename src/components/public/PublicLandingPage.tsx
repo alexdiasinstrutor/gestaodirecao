@@ -29,6 +29,7 @@ import { Logo } from '../common/Logo';
 import { SiteAssistantChatbot } from './SiteAssistantChatbot';
 import { PublicSitePolicyModal } from './PublicSitePolicyModal';
 import { PublicReportModal } from './PublicReportModal';
+import { InstructorRankingBoard } from '../common/InstructorRankingBoard';
 import {
   getSaaSPlans,
   syncSaaSPlans,
@@ -800,6 +801,16 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* SECTION 2.5: RANKING DOS MELHORES INSTRUTORES (MÊS & ANO) */}
+        <section
+          id="ranking"
+          className="scroll-mt-20 py-14 sm:py-16 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <InstructorRankingBoard onOpenFindInstructorMap={onOpenFindInstructorMap} />
           </div>
         </section>
 

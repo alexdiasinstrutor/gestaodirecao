@@ -15,6 +15,7 @@ import {
   getSiteChatbotReply,
 } from '../../lib/siteChatbotKnowledge';
 import {
+  isValidEmailBasic,
   ReportRelationType,
   submitPlatformReport,
 } from '../../lib/platformReports';
@@ -44,7 +45,8 @@ type ReportWizardStep =
   | 'NONE'
   | 'RELATION'
   | 'REPORTER_NAME'
-  | 'REPORTER_CONTACT'
+  | 'REPORTER_PHONE'
+  | 'REPORTER_EMAIL'
   | 'REPORTED_INFO'
   | 'DESCRIPTION'
   | 'LEGAL_ACCEPT';
@@ -53,6 +55,7 @@ interface ReportWizardDraft {
   tipoRelacao: ReportRelationType;
   denuncianteNome: string;
   denuncianteTelefone: string;
+  denuncianteEmail: string;
   denunciadoNome: string;
   descricao: string;
 }
@@ -116,6 +119,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
     denuncianteNome: '',
     denuncianteTelefone: '',
+    denuncianteEmail: '',
     denunciadoNome: '',
     descricao: '',
   });
@@ -215,6 +219,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       tipoRelacao: 'ALUNO_CONTRA_INSTRUTOR',
       denuncianteNome: '',
       denuncianteTelefone: '',
+      denuncianteEmail: '',
       denunciadoNome: '',
       descricao: '',
     });
@@ -223,7 +228,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
       {
         id: `bot-rep-start-${Date.now()}`,
         sender: 'bot',
-        text: 'Vou coletar as informações da sua denúncia para encaminhar ao Departamento Jurídico.\n\n1/5 · Quem está registrando a denúncia?',
+        text: 'Vou registrar sua denúncia para o Departamento Jurídico. Fique tranquilo(a): seus dados serão preservados em sigilo (LGPD) e não serão divulgados.\n\n1/6 · Quem está fazendo a denúncia?',
         suggestions: ['Sou Aluno denunciando Instrutor', 'Sou Instrutor denunciando Aluno', 'Cancelar denúncia'],
       },
     ]);
@@ -458,7 +463,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
             {
               id: `bot-${Date.now()}`,
               sender: 'bot',
-              text: '2/5 · Informe o seu nome completo:',
+              text: '2/6 · Informe o seu nome completo:',
             },
           ]);
         } else if (reportStep === 'REPORTER_NAME') {
@@ -469,17 +474,17 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
             ]);
           } else {
             setReportDraft((d) => ({ ...d, denuncianteNome: trimmed }));
-            setReportStep('REPORTER_CONTACT');
+            setReportStep('REPORTER_PHONE');
             setMessages((prev) => [
               ...prev,
               {
                 id: `bot-${Date.now()}`,
                 sender: 'bot',
-                text: '3/5 · Qual o seu WhatsApp/telefone (com DDD) para retorno do Departamento Jurídico?',
+                text: '3/6 · Informe o seu telefone/WhatsApp com DDD (uso sigiloso para eventual intervenção jurídica):',
               },
             ]);
           }
-        } else if (reportStep === 'REPORTER_CONTACT') {
+        } else if (reportStep === 'REPORTER_PHONE') {
           if (trimmed.replace(/\D/g, '').length < 8) {
             setMessages((prev) => [
               ...prev,
@@ -487,6 +492,24 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
             ]);
           } else {
             setReportDraft((d) => ({ ...d, denuncianteTelefone: trimmed }));
+            setReportStep('REPORTER_EMAIL');
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `bot-${Date.now()}`,
+                sender: 'bot',
+                text: '4/6 · Informe o seu e-mail (preservado em sigilo e não será divulgado, usado apenas pelo Departamento Jurídico se precisar intervir):',
+              },
+            ]);
+          }
+        } else if (reportStep === 'REPORTER_EMAIL') {
+          if (!isValidEmailBasic(trimmed)) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Informe um e-mail válido (ex: nome@email.com):' },
+            ]);
+          } else {
+            setReportDraft((d) => ({ ...d, denuncianteEmail: trimmed }));
             setReportStep('REPORTED_INFO');
             const alvo = reportDraft.tipoRelacao === 'ALUNO_CONTRA_INSTRUTOR' ? 'instrutor' : 'aluno';
             setMessages((prev) => [
@@ -494,7 +517,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               {
                 id: `bot-${Date.now()}`,
                 sender: 'bot',
-                text: `4/5 · Informe o nome do ${alvo} denunciado (e telefone/cidade, se souber):`,
+                text: `5/6 · Para a plataforma localizar a pessoa denunciada, informe o nome completo do ${alvo} (e telefone, e-mail ou cidade, se souber):`,
               },
             ]);
           }
@@ -502,7 +525,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
           if (trimmed.length < 2) {
             setMessages((prev) => [
               ...prev,
-              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Por favor, informe o nome da pessoa envolvida:' },
+              { id: `bot-${Date.now()}`, sender: 'bot', text: 'Por favor, informe o nome completo (e telefone/cidade, se souber) da pessoa denunciada:' },
             ]);
           } else {
             setReportDraft((d) => ({ ...d, denunciadoNome: trimmed }));
@@ -512,7 +535,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               {
                 id: `bot-${Date.now()}`,
                 sender: 'bot',
-                text: '5/5 · Descreva o que aconteceu (com detalhes e data aproximada):',
+                text: '6/6 · Descreva o que aconteceu (com detalhes e data aproximada):',
               },
             ]);
           }
@@ -530,7 +553,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               {
                 id: `bot-${Date.now()}`,
                 sender: 'bot',
-                text: 'Para concluir e protocolar: você declara que os dados são verdadeiros, está ciente de que a Gestão AD é apenas uma ferramenta de gestão isenta de responsabilidade sobre a relação Aluno × Instrutor, e concorda com a análise pelo Departamento Jurídico?',
+                text: 'Confirmação final: seus dados serão preservados em sigilo e não serão divulgados. Você declara ciência de que a Gestão AD é apenas uma ferramenta de gestão isenta de responsabilidade na relação Aluno × Instrutor, e que a denúncia será avaliada pelo Departamento Jurídico?',
                 suggestions: ['Sim, confirmo e protocolar', 'Cancelar denúncia'],
               },
             ]);
@@ -543,6 +566,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                 categoria: 'CONDUTA_INADEQUADA',
                 denuncianteNome: reportDraft.denuncianteNome,
                 denuncianteTelefone: reportDraft.denuncianteTelefone,
+                denuncianteEmail: reportDraft.denuncianteEmail,
                 denunciadoNome: reportDraft.denunciadoNome,
                 descricao: reportDraft.descricao,
                 aceitouIsencaoLegal: true,
@@ -554,7 +578,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
                 {
                   id: `bot-${Date.now()}`,
                   sender: 'bot',
-                  text: `Denúncia protocolada com sucesso!\nProtocolo: ${report.protocolo}\n\nA plataforma foi notificada e o registro foi encaminhado para avaliação do Departamento Jurídico.`,
+                  text: `Denúncia protocolada com sucesso!\nProtocolo: ${report.protocolo}\n\nSeus dados estão preservados em sigilo (LGPD) e o registro já foi encaminhado ao Departamento Jurídico da plataforma.`,
                   actions: [{ label: 'Ler Política & LGPD', type: 'OPEN_POLICY' }],
                 },
               ]);
