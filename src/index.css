@@ -293,3 +293,18 @@
     linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
   background-size: 42px 42px;
 }
+
+/* Modern Web Guidance: non-modal <dialog> scoped strictly to [open] + scroll containment */
+dialog.mwg-chat-dialog {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+dialog.mwg-chat-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.mwg-chat-scroll {
+  overscroll-behavior: contain;
+}

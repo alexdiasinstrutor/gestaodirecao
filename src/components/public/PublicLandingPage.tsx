@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { LegalDocumentsAccess } from '../legal/LegalDocumentsAccess';
+import { SiteAssistantChatbot } from './SiteAssistantChatbot';
 import {
   getSaaSPlans,
   syncSaaSPlans,
@@ -204,13 +205,19 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
   const currentAudience = AUDIENCE_CONTENT[audienceTab];
 
+  const [chatbotOpenSignal, setChatbotOpenSignal] = useState(0);
+
+  const handleScrollToPlans = () => {
+    const el = document.getElementById('planos');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    else onOpenInstructorRegister();
+  };
+
   const handleAudienceCta = () => {
     if (currentAudience.ctaType === 'FIND_INSTRUCTOR') {
       onOpenFindInstructorMap();
     } else {
-      const el = document.getElementById('planos');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-      else onOpenInstructorRegister();
+      handleScrollToPlans();
     }
   };
 
@@ -980,18 +987,29 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               <div className="space-y-1">
                 <p className="text-sm font-extrabold text-emerald-950">Ainda tem alguma dúvida?</p>
                 <p className="text-xs sm:text-sm text-emerald-900">
-                  Fale diretamente com o atendimento do Gestão AD pelo WhatsApp e tire suas dúvidas agora mesmo.
+                  Pergunte ao nosso assistente 3D <strong>Turbo AD</strong> ou fale diretamente com o atendimento no
+                  WhatsApp.
                 </p>
               </div>
-              <a
-                href={SUPPORT_WHATSAPP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm shrink-0"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Falar no WhatsApp</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setChatbotOpenSignal((n) => n + 1)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                  <span>Perguntar ao Turbo AD</span>
+                </button>
+                <a
+                  href={SUPPORT_WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Falar no WhatsApp</span>
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -1058,17 +1076,14 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </div>
       </footer>
 
-      {/* Botão flutuante de Atendimento WhatsApp (+55 31 99396-3275) */}
-      <a
-        href={SUPPORT_WHATSAPP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Falar com o atendimento do Gestão AD no WhatsApp"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-950/35 border border-emerald-300/60 min-h-12"
-      >
-        <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline">Atendimento WhatsApp</span>
-      </a>
+      {/* Dock flutuante com Mascote 3D Turbo AD (Chatbot Seguro) + Atendimento WhatsApp (+55 31 99396-3275) */}
+      <SiteAssistantChatbot
+        onOpenFindInstructorMap={onOpenFindInstructorMap}
+        onOpenInstructorRegister={() => onOpenInstructorRegister()}
+        onOpenLogin={onOpenLogin}
+        onScrollToPlans={handleScrollToPlans}
+        externalOpenSignal={chatbotOpenSignal}
+      />
     </div>
   );
 };

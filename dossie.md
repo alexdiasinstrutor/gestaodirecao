@@ -1673,3 +1673,15 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
   - **Localize um Aluno (Área do Instrutor):** direciona ao `LoginScreen` com aviso contextual e redirecionamento automático pós-login para `GEO_DEMAND` (*Mapa & Notificações*), exibindo alunos procurando aulas na região e categorias do instrutor.
   - **Planos & Cadastro de Instrutor:** exibe em tempo real os planos cadastrados pelo Master (`getSaaSPlans` + `syncSaaSPlans` + `SAAS_PLANS_UPDATED_EVENT`) e abre o `InstructorRegisterModal` já pré-selecionado no plano escolhido (`initialPlanId`).
 - **QA Automatizado (`tests/public-landing-qa.test.ts`):** **5/5 PASS**, integrado ao `npm run test:all` (**37/37 testes aprovados**, `tsc --noEmit` 0 erros, `vite build` 0 erros).
+
+### 21.10 Evolução do Site Público: Planos Ilimitados (19,90 / 39,90 / 59,90), WhatsApp Oficial e Chatbot Seguro com Mascote 3D Turbo AD
+- **Posicionamento Comercial & Rota Separada (`src/App.tsx`, `src/lib/saasPlans.ts`, `PublicLandingPage.tsx`):**
+  - Acesso direto ao sistema preservado em `/` (tela de Login) e site institucional/comercial separado em `/site` (e suporte a domínio dedicado via `VITE_DEFAULT_PUBLIC_VIEW=LANDING`).
+  - Removidas todas as menções a CFC/Autoescola no site público; foco exclusivo em **Instrutores Autônomos** e **Alunos (100% Gratuito — não pagam nada)**.
+  - Planos atualizados para **Básico R$ 19,90/mês**, **Avançado R$ 39,90/mês** e **Master R$ 59,90/mês**, todos com **Alunos ILIMITADOS** (`limiteAlunos: 0`) e zero comissão sobre aulas.
+  - Reforço de visibilidade da marca (`Logo` ampliada em container vítreo no cabeçalho, destaque no Hero e no rodapé) e conexão direta com o WhatsApp oficial de atendimento (`+55 31 99396-3275` / `https://wa.me/5531993963275`).
+- **Chatbot de Atendimento com Mascote 3D Turbo AD (`src/lib/siteChatbotKnowledge.ts`, `src/components/public/SiteAssistantChatbot.tsx`, `public/showcase/mascote-atendimento.jpg`):**
+  - Avatar 3D original aprovado pelo cliente (carro esportivo cartoon vermelho com emblema AD, faixas azul-ciano e headset de apresentador, otimizado em `512x512`, `29,2 KB`).
+  - Construído com **Modern Web Guidance** (`<dialog>` nativo não-modal com `dialog[open]` escopado, `overscroll-behavior: contain`, fechamento por `Esc`, sem abertura automática no carregamento da página) em dock unificado no canto inferior direito junto ao botão do WhatsApp.
+  - **Segurança Primordial (Bloqueio Absoluto de Manuais):** base de conhecimento comercial derivada dos recursos do sistema com barreira estrita (`isManualOrRestrictedDisclosureQuery` + sanitização `defense-in-depth`) que **nunca** exibe, vincula ou permite download dos manuais em PDF (`/manuais/*.pdf`), informando que os manuais ilustrados são exclusivos para assinantes/usuários autenticados dentro da plataforma.
+- **Validação Automatizada Final (`npm run test:all`):** **44/44 testes aprovados** (incluindo `tests/site-chatbot-security.test.ts` **6/6 PASS**), `tsc --noEmit` (0 erros) e `vite build` (0 erros).
