@@ -23,7 +23,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Aluno',
     description:
       'Cobre 100% do Portal do Aluno: acesso, recuperação de senha, 2FA, aceite de contrato, agendamento/remarcação (regra 24h), check-in GPS, recibos de aula em PDF, notas DETRAN, pagamentos PIX/cupom, LGPD e instalação PWA.',
-    pages: 20,
+    pages: 25,
     fileName: 'Manual_do_Aluno_GestaoAD.pdf',
     url: '/manuais/Manual_do_Aluno_GestaoAD.pdf',
     accent: 'emerald',
@@ -40,7 +40,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
       'Cobre todos os 10 módulos da barra lateral: Painel Geral expansível, Agenda (6 modais), Alunos & Ficha Completa, Check-in GPS, Frota de Veículos, Mapa & Notificações, Cobrança & PIX, Finanças/DRE/IRPF (8 abas), Saúde Financeira, Relatórios e Recibos em PDF.',
-    pages: 30,
+    pages: 36,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',
@@ -57,7 +57,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Administrador Master',
     description:
       'Cobre todas as 8 abas do Console Master (Organizações, Planos, Vencimentos, Chaves, Aprovações, Equipe Master, Validador n8n e Backups/Reset), todos os modais operacionais, Dossiê Técnico, Agentes de Segurança, LGPD e todos os relatórios exportáveis.',
-    pages: 17,
+    pages: 24,
     fileName: 'Manual_do_Administrador_GestaoAD.pdf',
     url: '/manuais/Manual_do_Administrador_GestaoAD.pdf',
     accent: 'purple',

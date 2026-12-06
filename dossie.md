@@ -1638,9 +1638,9 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 
 ### 21.7 Manuais Oficiais Ilustrados em PDF (300+ DPI, Índice Remissivo Clicável) & Acesso por Perfil (RBAC)
 - **3 Manuais Completos e Validados (`manuais/` e `public/manuais/`):**
-  - `Manual_do_Aluno_GestaoAD.pdf` (20 páginas, 90 links clicáveis) — 100% do Portal do Aluno, autenticação, 2FA, recuperação de senha, contrato, agendamento/remarcação (24h), check-in GPS, recibos de aula em PDF, notas DETRAN, PIX/cupom, LGPD e instalação PWA.
-  - `Manual_do_Instrutor_GestaoAD.pdf` (30 páginas, 121 links clicáveis) — todos os 10 módulos da barra lateral, Painel Geral expansível, Agenda (6 modais), Alunos & Ficha Completa, Check-in GPS, Frota, Mapa & Notificações, Cobrança & PIX, Finanças/DRE/IRPF (8 abas), Saúde Financeira, Relatórios e modelos de PDFs gerados.
-  - `Manual_do_Administrador_GestaoAD.pdf` (17 páginas, 80 links clicáveis) — todas as 8 abas do Console Master, 5 modais operacionais de Organizações/Planos, Dossiê Técnico & 5 Agentes de Segurança, Validador n8n, Backups/Reset, LGPD e relatórios exportáveis.
+  - `Manual_do_Aluno_GestaoAD.pdf` (25 páginas, 1.320 links clicáveis) — guia em linguagem simples com recortes ampliados 300+ DPI, legendas por bolinhas vermelhas, passo a passo ilustrado, contratos em página legível, FAQ, glossário e Índice Remissivo A–Z.
+  - `Manual_do_Instrutor_GestaoAD.pdf` (36 páginas, 2.658 links clicáveis) — todos os 10 módulos da barra lateral explicados em linguagem prática com recortes ampliados, legendas visuais, passo a passo, modelos de recibos, FAQ, glossário e Índice Remissivo A–Z.
+  - `Manual_do_Administrador_GestaoAD.pdf` (24 páginas, 1.202 links clicáveis) — todas as 8 abas do Console Master, Dossiê Técnico, Agentes de Segurança, Backups, LGPD, FAQ, glossário e Índice Remissivo A–Z.
   - **Qualidade Editorial:** Capturas nativas em **300+ DPI sem cortes**, Sumário clicável, **Índice Remissivo (A–Z) clicável** com navegação direta às seções e **rodapé clicável em todas as páginas** (`↑ Voltar ao Sumário · Índice Remissivo (A–Z)`).
 - **Acesso Integrado por Perfil (`src/lib/systemManuals.ts`, `src/components/common/SystemManualsModal.tsx`, `src/components/common/Header.tsx`):**
   - Botão **Manual / Manuais** disponível na barra superior e no menu de perfil de todos os usuários autenticados, respeitando estritamente o controle de acesso por papel:
