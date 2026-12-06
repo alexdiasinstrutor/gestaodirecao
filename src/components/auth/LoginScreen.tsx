@@ -32,12 +32,16 @@ interface LoginScreenProps {
   onLoginAttempt: (user: User) => void;
   onOpenInstructorRegister: () => void;
   onOpenStudentRegister: (instructorId?: string) => void;
+  onBackToSite?: () => void;
+  postLoginHint?: string;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginAttempt,
   onOpenInstructorRegister,
-  onOpenStudentRegister
+  onOpenStudentRegister,
+  onBackToSite,
+  postLoginHint
 }) => {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -294,6 +298,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <div className="absolute top-40 right-10 w-[300px] h-[300px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-4 relative z-10">
+        {onBackToSite && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onBackToSite}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
+            >
+              <span>← Voltar ao site institucional</span>
+            </button>
+          </div>
+        )}
         {/* Gestão AD Official Vector Logo */}
         <div className="flex justify-center py-2">
           <Logo theme="dark" size="xl" className="justify-center scale-105" />
@@ -312,6 +327,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="bg-white/95 backdrop-blur-md py-7 px-6 sm:px-9 shadow-2xl rounded-3xl border border-white/20 space-y-5">
+          {postLoginHint && (
+            <div className="p-3 bg-sky-50 border border-sky-200 text-sky-900 rounded-xl text-xs flex items-start gap-2">
+              <MapPin className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+              <span>{postLoginHint}</span>
+            </div>
+          )}
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-start gap-2 animate-shake">
               <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />

@@ -248,3 +248,21 @@
 .legal-export-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; min-width: 0; }
 .legal-export-actions button { min-width: 0; min-height: 44px; font-size: 12px; line-height: 1.4; padding: 8px; }
 @media(min-width:640px) { .legal-reader-footer { grid-template-columns: minmax(0,1fr) auto; align-items: center; } .legal-export-actions { grid-template-columns: repeat(2,minmax(145px,auto)); } }
+
+/* Modern Web Guidance: progressive accordion disclosure animation */
+.mwg-accordion details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.mwg-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mwg-accordion details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}

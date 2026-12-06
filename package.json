@@ -13,7 +13,8 @@
     "test:browser": "node tests/browser-review.mjs",
     "test:regression": "node run_automated_tests.mjs",
     "test:plans": "tsx tests/plans-packages-schedule-persistence.test.ts",
-    "test:all": "tsx tests/plans-packages-schedule-persistence.test.ts && tsx tests/system-manuals-rbac.test.ts && tsx tests/lesson-attendance-receipt.test.ts && tsx tests/checkin-expenses-sorting.test.ts"
+    "test:landing": "tsx tests/public-landing-qa.test.ts",
+    "test:all": "tsx tests/plans-packages-schedule-persistence.test.ts && tsx tests/public-landing-qa.test.ts && tsx tests/system-manuals-rbac.test.ts && tsx tests/lesson-attendance-receipt.test.ts && tsx tests/checkin-expenses-sorting.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

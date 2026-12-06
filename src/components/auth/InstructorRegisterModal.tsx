@@ -33,9 +33,14 @@ import { signInWithGoogleOAuth } from '../../lib/supabaseClient';
 interface InstructorRegisterModalProps {
   onClose: () => void;
   onRegistered: (user: User) => void;
+  initialPlanId?: SaaSPlanType;
 }
 
-export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = ({ onClose, onRegistered }) => {
+export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = ({
+  onClose,
+  onRegistered,
+  initialPlanId
+}) => {
   // Passos: 1 = Escolha do Plano & Cupom SaaS, 2 = Dados Pessoais & Endereço, 3 = Criação da Senha & Conclusão
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -61,8 +66,8 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
     .map((id) => plansMap[id])
     .filter(Boolean);
 
-  // Plano Selecionado (Default Básico ou Avançado)
-  const [selectedPlanId, setSelectedPlanId] = useState<SaaSPlanType>('AVANCADO');
+  // Plano Selecionado (Default Básico ou Avançado, ou pré-selecionado pela Landing Page)
+  const [selectedPlanId, setSelectedPlanId] = useState<SaaSPlanType>(initialPlanId || 'AVANCADO');
 
   // Cupom de Desconto / Período Grátis
   const [couponCodeInput, setCouponCodeInput] = useState<string>('');

@@ -22,11 +22,13 @@ import {
   Navigation
 } from 'lucide-react';
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
-import { User, Organization } from './types';
+import { User, Organization, SaaSPlanType } from './types';
 import { Header } from './components/common/Header';
 import { TwoFactorModal } from './components/common/TwoFactorModal';
 import { AuditLogViewer } from './components/common/AuditLogViewer';
 import { LoginScreen } from './components/auth/LoginScreen';
+import { PublicLandingPage } from './components/public/PublicLandingPage';
+import { InstructorLocatorMapModal } from './components/auth/InstructorLocatorMapModal';
 import { InstructorRegisterModal } from './components/auth/InstructorRegisterModal';
 import { StudentInviteModal } from './components/auth/StudentInviteModal';
 import { StudentSelfRegisterModal } from './components/auth/StudentSelfRegisterModal';
@@ -90,7 +92,11 @@ export default function App() {
   // 2FA pending state
   const [pending2FAUser, setPending2FAUser] = useState<User | null>(null);
 
-  // Modals
+  // Modals & Public Site Navigation
+  const [publicView, setPublicView] = useState<'LANDING' | 'LOGIN'>('LANDING');
+  const [postLoginTargetTab, setPostLoginTargetTab] = useState<string | null>(null);
+  const [selectedRegisterPlanId, setSelectedRegisterPlanId] = useState<SaaSPlanType | undefined>(undefined);
+  const [showPublicLocatorMap, setShowPublicLocatorMap] = useState<boolean>(false);
   const [showInstructorRegisterModal, setShowInstructorRegisterModal] = useState<boolean>(false);
   const [showStudentSelfRegisterModal, setShowStudentSelfRegisterModal] = useState<boolean>(false);
   const [showStudentInviteModal, setShowStudentInviteModal] = useState<boolean>(false);
@@ -114,10 +120,14 @@ export default function App() {
     if (org) setCurrentOrg(org);
     setPending2FAUser(null);
     if (user.papel === 'SUPER_ADMIN') {
-      setActiveTab('ADMIN');
+      setActiveTab(postLoginTargetTab || 'ADMIN');
+    } else if (postLoginTargetTab && user.papel !== 'ALUNO') {
+      setActiveTab(postLoginTargetTab);
     } else {
       setActiveTab('DASHBOARD');
     }
+    setPostLoginTargetTab(null);
+    setPublicView('LANDING');
   }, []);
 
   // Encerra a sessão e limpa credenciais ativas
@@ -273,20 +283,63 @@ export default function App() {
     }
   };
 
-  // If no user is logged in, show Login Screen
+  // If no user is logged in, show Public Landing Page or Login Screen
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-900">
-        <LoginScreen
-          onLoginAttempt={handleLoginAttempt}
-          onOpenInstructorRegister={() => setShowInstructorRegisterModal(true)}
-          onOpenStudentRegister={(instructorId) => {
-            if (instructorId) {
-              setInviteParams((prev) => ({ ...prev, instrutorId: instructorId }));
+      <div className="min-h-screen bg-slate-950">
+        {publicView === 'LANDING' ? (
+          <PublicLandingPage
+            onOpenLogin={() => {
+              setPostLoginTargetTab(null);
+              setPublicView('LOGIN');
+            }}
+            onOpenFindStudentLogin={() => {
+              setPostLoginTargetTab('GEO_DEMAND');
+              setPublicView('LOGIN');
+            }}
+            onOpenFindInstructorMap={() => setShowPublicLocatorMap(true)}
+            onOpenStudentRegister={() => setShowStudentSelfRegisterModal(true)}
+            onOpenInstructorRegister={(planId) => {
+              setSelectedRegisterPlanId(planId);
+              setShowInstructorRegisterModal(true);
+            }}
+          />
+        ) : (
+          <LoginScreen
+            onLoginAttempt={handleLoginAttempt}
+            onBackToSite={() => {
+              setPostLoginTargetTab(null);
+              setPublicView('LANDING');
+            }}
+            postLoginHint={
+              postLoginTargetTab === 'GEO_DEMAND'
+                ? 'Faça login com sua conta de Instrutor para abrir diretamente o Mapa & Notificações com os alunos procurando aulas na sua região e categorias.'
+                : undefined
             }
-            setShowStudentSelfRegisterModal(true);
-          }}
-        />
+            onOpenInstructorRegister={() => {
+              setSelectedRegisterPlanId(undefined);
+              setShowInstructorRegisterModal(true);
+            }}
+            onOpenStudentRegister={(instructorId) => {
+              if (instructorId) {
+                setInviteParams((prev) => ({ ...prev, instrutorId: instructorId }));
+              }
+              setShowStudentSelfRegisterModal(true);
+            }}
+          />
+        )}
+
+        {/* Mapa Público: Ache um Instrutor + Demanda Reversa (reutilizado diretamente do app) */}
+        {showPublicLocatorMap && (
+          <InstructorLocatorMapModal
+            onClose={() => setShowPublicLocatorMap(false)}
+            onSelectInstructor={(instructor) => {
+              setShowPublicLocatorMap(false);
+              setInviteParams((prev) => ({ ...prev, instrutorId: instructor.id }));
+              setShowStudentSelfRegisterModal(true);
+            }}
+          />
+        )}
 
         {/* 2FA Verification Modal */}
         {pending2FAUser && (
@@ -300,9 +353,14 @@ export default function App() {
         {/* Self-registration Modals */}
         {showInstructorRegisterModal && (
           <InstructorRegisterModal
-            onClose={() => setShowInstructorRegisterModal(false)}
+            initialPlanId={selectedRegisterPlanId}
+            onClose={() => {
+              setShowInstructorRegisterModal(false);
+              setSelectedRegisterPlanId(undefined);
+            }}
             onRegistered={(user) => {
               setShowInstructorRegisterModal(false);
+              setSelectedRegisterPlanId(undefined);
               finalizeLogin(user);
             }}
           />
