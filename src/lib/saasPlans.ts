@@ -296,6 +296,35 @@ function ensureCheckinModuleInPlan(plan: SaaSPlanDefinition): SaaSPlanDefinition
   };
 }
 
+export const PLAN_PROMO_ANCHOR_CENTAVOS: Record<string, number> = {
+  BASICO: 3990,   // De R$ 39,90 por R$ 19,90 (50% OFF)
+  AVANCADO: 5990, // De R$ 59,90 por R$ 39,90 (33% OFF)
+  MASTER: 8990,   // De R$ 89,90 por R$ 59,90 (33% OFF)
+};
+
+export function getPlanPromoPricing(plan: SaaSPlanDefinition): {
+  originalCentavos: number;
+  currentCentavos: number;
+  savingsCentavos: number;
+  discountPercent: number;
+  hasDiscount: boolean;
+} {
+  const currentCentavos = plan.precoSugeridoMensalCentavos;
+  const originalCentavos = PLAN_PROMO_ANCHOR_CENTAVOS[plan.id] || currentCentavos;
+  const hasDiscount = originalCentavos > currentCentavos && currentCentavos > 0;
+  const savingsCentavos = hasDiscount ? originalCentavos - currentCentavos : 0;
+  const discountPercent = hasDiscount
+    ? Math.round((savingsCentavos / originalCentavos) * 100)
+    : 0;
+  return {
+    originalCentavos,
+    currentCentavos,
+    savingsCentavos,
+    discountPercent,
+    hasDiscount,
+  };
+}
+
 export function getSaaSPlans(): Record<string, SaaSPlanDefinition> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PLANS);

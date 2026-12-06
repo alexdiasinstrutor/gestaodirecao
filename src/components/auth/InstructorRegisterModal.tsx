@@ -23,6 +23,7 @@ import { User, Organization, AddressFields, SaaSPlanType } from '../../types';
 import { AddressCepFields } from '../common/AddressCepFields';
 import {
   getSaaSPlans,
+  getPlanPromoPricing,
   syncSaaSPlans,
   SAAS_PLANS_UPDATED_EVENT,
   SaaSPlanDefinition
@@ -411,10 +412,11 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
                 </p>
               </div>
 
-              {/* Cards de Planos */}
+              {/* Cards de Planos com Ancoragem Promocional De -> Por */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {availablePlans.map((plan) => {
                   const isSelected = selectedPlanId === plan.id;
+                  const promo = getPlanPromoPricing(plan);
                   return (
                     <div
                       key={plan.id}
@@ -443,21 +445,42 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
                       }`}
                     >
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1.5">
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${plan.corBadge}`}>
                             {plan.nome.split(' ')[1] || plan.id}
                           </span>
-                          {isSelected && <Check className="w-4 h-4 text-blue-600" />}
+                          <div className="flex items-center gap-1">
+                            {promo.hasDiscount && (
+                              <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black uppercase">
+                                {promo.discountPercent}% OFF
+                              </span>
+                            )}
+                            {isSelected && <Check className="w-4 h-4 text-blue-600" />}
+                          </div>
                         </div>
                         <div>
                           <h4 className="font-bold text-slate-900 text-sm">{plan.nome}</h4>
                           <p className="text-xs text-slate-500 mt-0.5 leading-snug">{plan.tagline}</p>
                         </div>
-                        <div className="pt-2 border-t border-slate-100">
-                          <div className="font-mono font-black text-lg text-slate-900">
+                        <div className="pt-2 border-t border-slate-100 space-y-0.5">
+                          {promo.hasDiscount && (
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                              <span>De</span>
+                              <del className="font-mono font-bold text-rose-600">
+                                {formatCurrencyBRL(promo.originalCentavos)}
+                              </del>
+                              <span>por</span>
+                            </div>
+                          )}
+                          <div className="font-mono font-black text-xl text-slate-950">
                             {formatCurrencyBRL(plan.precoSugeridoMensalCentavos)}
                             <span className="text-xs font-normal text-slate-500">/mês</span>
                           </div>
+                          {promo.hasDiscount && (
+                            <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">
+                              Economize {formatCurrencyBRL(promo.savingsCentavos)}/mês
+                            </span>
+                          )}
                         </div>
                         <ul className="space-y-1 text-xs text-slate-600 pt-1">
                           {plan.destaques.slice(0, 3).map((d, i) => (

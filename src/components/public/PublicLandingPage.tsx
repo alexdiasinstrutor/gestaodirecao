@@ -32,6 +32,7 @@ import { PublicReportModal } from './PublicReportModal';
 import { InstructorRankingBoard } from '../common/InstructorRankingBoard';
 import {
   getSaaSPlans,
+  getPlanPromoPricing,
   syncSaaSPlans,
   SAAS_PLANS_UPDATED_EVENT,
   SaaSPlanDefinition,
@@ -860,22 +861,27 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
         </section>
 
-        {/* SECTION 4: PLANOS & CADASTRO DE INSTRUTOR (19,90 / 39,90 / 59,90 + DESTAQUE ALUNO GRÁTIS) */}
-        <section id="planos" className="scroll-mt-20 py-16 sm:py-20 bg-slate-50">
+        {/* SECTION 4: PLANOS & CADASTRO DE INSTRUTOR (OFERTA DE -> POR + MARKETING DIGITAL + ALUNO GRÁTIS) */}
+        <section id="planos" className="scroll-mt-20 py-16 sm:py-20 bg-gradient-to-b from-slate-50 via-white to-slate-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold uppercase tracking-wider">
-                Planos Exclusivos para Instrutores Autônomos
-              </span>
+              <div className="inline-flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-xs font-black uppercase tracking-wider shadow-md shadow-orange-500/25">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Oferta Especial · Até 50% OFF nos Planos de Instrutor
+                </span>
+              </div>
               <h2
-                className="mt-3 font-extrabold text-slate-900 tracking-tight"
-                style={{ fontSize: 'clamp(1.6rem, 1.2rem + 1.6vw, 2.5rem)' }}
+                className="mt-4 font-black text-slate-900 tracking-tight"
+                style={{ fontSize: 'clamp(1.7rem, 1.25rem + 1.8vw, 2.75rem)' }}
               >
-                Planos acessíveis para profissionalizar suas aulas
+                Comece hoje com desconto exclusivo e{' '}
+                <span className="bg-gradient-to-r from-blue-600 to-emerald-600 bg-clip-text text-transparent">
+                  alunos ilimitados
+                </span>
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                Escolha o plano ideal para o seu momento e finalize seu cadastro diretamente na plataforma, sem taxa
-                sobre suas aulas.
+                Garanta a condição promocional de lançamento sem taxa nem comissão sobre suas aulas.
               </p>
             </div>
 
@@ -890,8 +896,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                     Para Alunos é 100% Gratuito — você não paga nada!
                   </h3>
                   <p className="text-xs sm:text-sm text-emerald-900/90 mt-0.5">
-                    Os planos abaixo são <strong>exclusivos para Instrutores Autônomos</strong>. Alunos usam o mapa,
-                    agendamento, notas e recibos em PDF gratuitamente.
+                    Os planos promocionais abaixo são <strong>exclusivos para Instrutores Autônomos</strong>. Alunos
+                    usam o mapa, agendamento, notas e recibos em PDF gratuitamente.
                   </p>
                 </div>
               </div>
@@ -904,43 +910,115 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </button>
             </div>
 
-            <div className="mt-9 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch">
               {publicPlans.map((plan) => {
                 const isFeatured = plan.id === 'AVANCADO';
+                const isMaster = plan.id === 'MASTER';
                 const display = formatPublicPlanDisplay(plan);
+                const promo = getPlanPromoPricing(plan);
                 return (
                   <article
                     key={plan.id}
-                    className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all ${
+                    className={`relative rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all ${
                       isFeatured
-                        ? 'bg-slate-900 text-white border-2 border-blue-500 shadow-2xl shadow-blue-900/15'
-                        : 'bg-white text-slate-900 border border-slate-200 shadow-sm hover:shadow-md'
+                        ? 'bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 text-white border-2 border-sky-400 shadow-2xl shadow-blue-900/30 md:-translate-y-2'
+                        : isMaster
+                          ? 'bg-white text-slate-900 border-2 border-amber-400/80 shadow-lg hover:shadow-xl'
+                          : 'bg-white text-slate-900 border-2 border-emerald-300/80 shadow-md hover:shadow-xl'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-extrabold">{display.title}</h3>
-                        {isFeatured && (
-                          <span className="px-2.5 py-1 rounded-full bg-blue-500 text-white text-[11px] font-extrabold uppercase">
-                            Mais Popular
+                    {/* Faixa superior chamativa de desconto */}
+                    {promo.hasDiscount && (
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wide shadow-xs ${
+                            isFeatured
+                              ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                              : isMaster
+                                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white'
+                                : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white'
+                          }`}
+                        >
+                          <span>🔥 {promo.discountPercent}% OFF</span>
+                        </span>
+                        {isFeatured ? (
+                          <span className="px-2.5 py-1 rounded-full bg-sky-400/20 border border-sky-300/40 text-sky-200 text-[10px] font-extrabold uppercase">
+                            Mais Escolhido
+                          </span>
+                        ) : isMaster ? (
+                          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase">
+                            Completo + Fiscal
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold uppercase">
+                            Melhor Entrada
                           </span>
                         )}
                       </div>
-                      <p className={`text-xs mt-1.5 leading-relaxed ${isFeatured ? 'text-slate-300' : 'text-slate-500'}`}>
+                    )}
+
+                    <div>
+                      <h3 className="text-xl font-black tracking-tight">{display.title}</h3>
+                      <p className={`text-xs mt-1.5 leading-relaxed ${isFeatured ? 'text-slate-300' : 'text-slate-600'}`}>
                         {display.subtitle}
                       </p>
 
-                      <div className="mt-5 pb-5 border-b border-slate-200/20">
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-3xl font-black tracking-tight">
+                      {/* Bloco de preço De -> Por estilo marketing digital */}
+                      <div
+                        className={`mt-5 p-4 rounded-2xl border ${
+                          isFeatured
+                            ? 'bg-white/[0.06] border-sky-400/30'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        {promo.hasDiscount && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className={isFeatured ? 'text-slate-400 font-semibold' : 'text-slate-500 font-semibold'}>
+                              De
+                            </span>
+                            <del
+                              className={`font-mono font-bold text-sm ${
+                                isFeatured ? 'text-rose-300/90' : 'text-rose-600'
+                              }`}
+                            >
+                              {formatCurrencyBRL(promo.originalCentavos)}
+                            </del>
+                            <span className={isFeatured ? 'text-slate-300 font-semibold' : 'text-slate-600 font-semibold'}>
+                              por apenas
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="mt-1 flex items-baseline gap-1.5">
+                          <span
+                            className={`text-4xl font-black tracking-tight ${
+                              isFeatured ? 'text-white' : 'text-slate-950'
+                            }`}
+                          >
                             {formatCurrencyBRL(display.priceCentavos)}
                           </span>
-                          <span className={`text-xs font-medium ${isFeatured ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <span className={`text-xs font-bold ${isFeatured ? 'text-sky-200' : 'text-slate-500'}`}>
                             / mês
                           </span>
                         </div>
-                        <p className={`text-xs mt-1.5 ${isFeatured ? 'text-sky-300' : 'text-blue-700'} font-semibold`}>
-                          Alunos ilimitados · Sem comissão por aula
+
+                        {promo.hasDiscount && (
+                          <div
+                            className={`mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
+                              isFeatured
+                                ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                                : 'bg-emerald-100 text-emerald-900'
+                            }`}
+                          >
+                            <span>
+                              Economize {formatCurrencyBRL(promo.savingsCentavos)}/mês (
+                              {formatCurrencyBRL(promo.savingsCentavos * 12)}/ano)
+                            </span>
+                          </div>
+                        )}
+
+                        <p className={`text-xs mt-2.5 ${isFeatured ? 'text-sky-300' : 'text-blue-700'} font-bold`}>
+                          ✓ Alunos ilimitados · Zero comissão por aula
                         </p>
                       </div>
 
@@ -966,13 +1044,19 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenInstructorRegister(plan.id as SaaSPlanType)}
-                        className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-sm font-extrabold transition-colors cursor-pointer min-h-12 ${
+                        className={`w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-sm font-black transition-all cursor-pointer min-h-12 shadow-lg ${
                           isFeatured
-                            ? 'bg-blue-500 hover:bg-blue-400 text-white'
-                            : 'bg-slate-900 hover:bg-slate-800 text-white'
+                            ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-amber-300 hover:from-amber-300 hover:to-orange-300 text-slate-950 shadow-amber-500/25'
+                            : isMaster
+                              ? 'bg-gradient-to-r from-slate-900 to-indigo-950 hover:from-slate-800 hover:to-indigo-900 text-white'
+                              : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white'
                         }`}
                       >
-                        <span>Escolher {display.title}</span>
+                        <span>
+                          {promo.hasDiscount
+                            ? `Garantir ${display.title} (${promo.discountPercent}% OFF)`
+                            : `Escolher ${display.title}`}
+                        </span>
                         <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
                     </div>
