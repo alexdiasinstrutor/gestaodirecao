@@ -210,19 +210,23 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
+    <div className="mwg-landing min-h-dvh bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
       <LegalDocumentsAccess />
 
       {/* Semantic Header + Single Navigation Landmark */}
-      <header className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/90 text-white">
+      <header className="sticky top-0 z-40 bg-slate-950/92 backdrop-blur-lg border-b border-sky-500/20 text-white shadow-lg shadow-slate-950/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-3">
+          <div className="flex items-center justify-between min-h-20 py-2.5 gap-3">
             <a
               href="#inicio"
-              className="flex items-center gap-2 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400"
-              aria-label="Gestão AD — Início"
+              className="group relative flex items-center gap-2.5 shrink-0 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-sky-500/15 via-blue-600/10 to-transparent border border-sky-400/25 hover:border-sky-300/50 shadow-md shadow-sky-950/40"
+              aria-label="Gestão AD (Auto Direção) — Início"
             >
-              <Logo theme="dark" size="sm" showSubtitle={false} />
+              <span
+                className="absolute -inset-0.5 rounded-2xl bg-sky-400/10 blur-md opacity-70 group-hover:opacity-100 pointer-events-none"
+                aria-hidden="true"
+              />
+              <Logo theme="dark" size="md" showSubtitle={true} className="relative z-10" />
             </a>
 
             <nav aria-label="Navegação principal" className="flex items-center gap-1 sm:gap-2">
@@ -348,26 +352,32 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
       <main id="inicio" className="flex-1">
         {/* HERO SECTION */}
         <section className="relative bg-slate-950 text-white overflow-hidden">
+          <div className="absolute inset-0 mwg-hero-grid pointer-events-none opacity-60" aria-hidden="true" />
           <div
-            className="absolute inset-0 pointer-events-none opacity-40"
+            className="absolute inset-0 pointer-events-none opacity-55"
             style={{
               background:
-                'radial-gradient(circle at 20% 15%, rgba(37,99,235,0.45), transparent 48%), radial-gradient(circle at 82% 25%, rgba(16,185,129,0.28), transparent 45%)',
+                'radial-gradient(circle at 18% 18%, rgba(37,99,235,0.52), transparent 46%), radial-gradient(circle at 84% 24%, rgba(16,185,129,0.32), transparent 44%), radial-gradient(circle at 50% 95%, rgba(14,165,233,0.22), transparent 50%)',
             }}
             aria-hidden="true"
           />
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-22">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-6 space-y-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-sky-300 text-xs font-bold">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" aria-hidden="true" />
-                    <span>Para Instrutores Autônomos e Alunos</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">
-                    <Gift className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>100% Gratuito para Alunos</span>
-                  </span>
+                {/* Destaque Visual da Marca no Hero */}
+                <div className="inline-flex flex-col sm:flex-row sm:items-center gap-3 p-3.5 sm:px-4 sm:py-3 rounded-2xl bg-white/[0.05] backdrop-blur-md border border-sky-400/25 shadow-xl shadow-blue-950/50">
+                  <Logo theme="dark" size="lg" showSubtitle={true} />
+                  <span className="hidden sm:block w-px h-10 bg-slate-700/80" aria-hidden="true" />
+                  <div className="flex flex-wrap sm:flex-col gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-extrabold w-fit">
+                      <Gift className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>100% Gratuito para Alunos</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-200 text-[11px] font-bold w-fit">
+                      <Sparkles className="w-3 h-3 text-cyan-300 shrink-0" aria-hidden="true" />
+                      <span>Instrutores Autônomos</span>
+                    </span>
+                  </div>
                 </div>
 
                 <h1
@@ -437,23 +447,35 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
               {/* Hero LCP Showcase Image */}
               <div className="lg:col-span-6">
-                <div className="relative rounded-2xl border border-slate-700/80 bg-slate-900/90 p-2 shadow-2xl shadow-blue-950/60">
-                  <div className="flex items-center gap-1.5 px-2 pb-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-                    <span className="ml-2 text-[11px] font-mono text-slate-400 truncate">
-                      gestaoad.vercel.app · Painel Executivo do Instrutor
-                    </span>
-                  </div>
-                  <img
-                    src="/showcase/hero-painel.jpg"
-                    alt="Painel Geral do Gestão AD exibindo indicadores financeiros, agenda de aulas do dia, alunos e despesas operacionais"
-                    width={1280}
-                    height={800}
-                    fetchPriority="high"
-                    className="w-full h-auto rounded-xl border border-slate-800 aspect-[16/10] object-cover object-top"
+                <div className="relative">
+                  <div
+                    className="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-blue-600/35 via-sky-400/20 to-emerald-400/30 blur-xl opacity-80 pointer-events-none"
+                    aria-hidden="true"
                   />
+                  <div className="relative rounded-2xl border border-sky-400/30 bg-slate-900/95 p-2.5 shadow-2xl shadow-blue-950/70">
+                    <div className="flex items-center justify-between gap-2 px-2 pb-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500/85" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-400/85" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/85" />
+                        <span className="ml-2 text-[11px] font-mono text-slate-300 truncate">
+                          Gestão AD · Painel do Instrutor
+                        </span>
+                      </div>
+                      <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        Ao vivo · PWA
+                      </span>
+                    </div>
+                    <img
+                      src="/showcase/hero-painel.jpg"
+                      alt="Painel Geral do Gestão AD exibindo indicadores financeiros, agenda de aulas do dia, alunos e despesas operacionais"
+                      width={1280}
+                      height={800}
+                      fetchPriority="high"
+                      className="w-full h-auto rounded-xl border border-slate-800 aspect-[16/10] object-cover object-top"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -958,8 +980,8 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
       <footer className="bg-slate-950 text-slate-300 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <Logo theme="dark" size="sm" showSubtitle={false} />
+            <div className="space-y-3">
+              <Logo theme="dark" size="lg" showSubtitle={true} />
               <p className="text-xs text-slate-400 max-w-md">
                 Plataforma completa de gestão pedagógica, financeira, agenda prática e conexão regional para Instrutores
                 Autônomos e Alunos (100% gratuito para alunos).
