@@ -18,11 +18,13 @@ import {
   Tablet,
   Monitor,
   LayoutGrid,
-  Minimize2
+  Minimize2,
+  BookOpen
 } from 'lucide-react';
 import { User, Organization } from '../../types';
 import { db } from '../../lib/storage';
 import { Logo } from './Logo';
+import { SystemManualsModal } from './SystemManualsModal';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useInterfaceMode } from '../../hooks/useInterfaceMode';
@@ -61,6 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
   } = useInterfaceMode();
   const [showIOSModal, setShowIOSModal] = useState<boolean>(false);
   const [showSwitchMenu, setShowSwitchMenu] = useState<boolean>(false);
+  const [showManualsModal, setShowManualsModal] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const DeviceIcon =
@@ -244,6 +247,28 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
+            {/* System Manuals Button (Profile-scoped: Aluno=1, Instrutor=1, Master=3) */}
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => setShowManualsModal(true)}
+                className="flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-sky-950/75 hover:bg-sky-900 border border-sky-500/40 text-sky-200 hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                title={
+                  currentUser.papel === 'SUPER_ADMIN'
+                    ? 'Manuais Oficiais do Sistema (Aluno, Instrutor e Administrador)'
+                    : currentUser.papel === 'ALUNO'
+                    ? 'Manual Oficial do Aluno (PDF 300 DPI)'
+                    : 'Manual Oficial do Instrutor / CFC (PDF 300 DPI)'
+                }
+                aria-label="Manuais do Sistema"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span className="hidden md:inline">
+                  {currentUser.papel === 'SUPER_ADMIN' ? 'Manuais' : 'Manual'}
+                </span>
+              </button>
+            )}
+
             {/* LGPD & Compliance Button */}
             <button
               onClick={onOpenLGPD}
@@ -339,6 +364,27 @@ export const Header: React.FC<HeaderProps> = ({
                           <span>Modo Normal</span>
                         </button>
                       </div>
+                    </div>
+
+                    {/* Manuais Oficiais do Sistema (acesso por perfil) */}
+                    <div className="px-2 py-1.5 border-b border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowSwitchMenu(false);
+                          setShowManualsModal(true);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-sky-50 text-sky-700 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-sky-600" />
+                        <span>
+                          {currentUser.papel === 'SUPER_ADMIN'
+                            ? 'Manuais do Sistema (3 Perfis)'
+                            : currentUser.papel === 'ALUNO'
+                            ? 'Manual do Aluno (PDF)'
+                            : 'Manual do Instrutor (PDF)'}
+                        </span>
+                      </button>
                     </div>
 
                     {/* Atalho Master: Equipe Master & Troca de Senha */}
@@ -441,6 +487,13 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* System Manuals Modal (RBAC por perfil) */}
+      <SystemManualsModal
+        isOpen={showManualsModal}
+        onClose={() => setShowManualsModal(false)}
+        role={currentUser?.papel}
+      />
 
       {/* iOS Install Guide Modal */}
       {showIOSModal && (

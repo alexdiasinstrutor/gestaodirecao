@@ -1635,3 +1635,16 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 - **`tests/lesson-attendance-receipt.test.ts`:** **6/6 testes aprovados** (código de validação, data por extenso PT-BR, PDF A4 válido `%PDF-` com múltiplas aulas, isolamento/persistência por aluno, listagem completa de múltiplos veículos do instrutor e conformidade UX/UI do modal).
 - **`tests/checkin-expenses-sorting.test.ts`:** **11/11 testes aprovados** (regressão completa de ordenação A–Z, 25 manutenções, Check-in GPS, Snap-to-Road e integridade Master).
 - **Produção:** Publicado na branch `main` (`https://github.com/alexdiasinstrutor/gestaodirecao.git`) com deploy automático na Vercel (`https://gestaoad.vercel.app`).
+
+### 21.7 Manuais Oficiais Ilustrados em PDF (300+ DPI, Índice Remissivo Clicável) & Acesso por Perfil (RBAC)
+- **3 Manuais Completos e Validados (`manuais/` e `public/manuais/`):**
+  - `Manual_do_Aluno_GestaoAD.pdf` (20 páginas, 90 links clicáveis) — 100% do Portal do Aluno, autenticação, 2FA, recuperação de senha, contrato, agendamento/remarcação (24h), check-in GPS, recibos de aula em PDF, notas DETRAN, PIX/cupom, LGPD e instalação PWA.
+  - `Manual_do_Instrutor_GestaoAD.pdf` (30 páginas, 121 links clicáveis) — todos os 10 módulos da barra lateral, Painel Geral expansível, Agenda (6 modais), Alunos & Ficha Completa, Check-in GPS, Frota, Mapa & Notificações, Cobrança & PIX, Finanças/DRE/IRPF (8 abas), Saúde Financeira, Relatórios e modelos de PDFs gerados.
+  - `Manual_do_Administrador_GestaoAD.pdf` (17 páginas, 80 links clicáveis) — todas as 8 abas do Console Master, 5 modais operacionais de Organizações/Planos, Dossiê Técnico & 5 Agentes de Segurança, Validador n8n, Backups/Reset, LGPD e relatórios exportáveis.
+  - **Qualidade Editorial:** Capturas nativas em **300+ DPI sem cortes**, Sumário clicável, **Índice Remissivo (A–Z) clicável** com navegação direta às seções e **rodapé clicável em todas as páginas** (`↑ Voltar ao Sumário · Índice Remissivo (A–Z)`).
+- **Acesso Integrado por Perfil (`src/lib/systemManuals.ts`, `src/components/common/SystemManualsModal.tsx`, `src/components/common/Header.tsx`):**
+  - Botão **Manual / Manuais** disponível na barra superior e no menu de perfil de todos os usuários autenticados, respeitando estritamente o controle de acesso por papel:
+    - `ALUNO` → acessa exclusivamente o **Manual do Aluno**.
+    - `INSTRUTOR` / `ADMIN_ORG` → acessa exclusivamente o **Manual do Instrutor / CFC**.
+    - `SUPER_ADMIN` (Administrador Master) → acessa **todos os 3 manuais** (Administrador, Instrutor e Aluno), com abertura em nova aba e download direto em `.pdf`.
+  - Validado pela suíte automatizada `tests/system-manuals-rbac.test.ts` (6/6 testes aprovados).
