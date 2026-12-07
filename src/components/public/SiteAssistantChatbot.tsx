@@ -74,17 +74,17 @@ const MASCOT_THINKING_GIF = '/showcase/mascote-pensando.gif';
 const MASCOT_WELCOME_GIF = '/showcase/mascote-aceno.gif';
 const MASCOT_REPLY_GIF = '/showcase/mascote-piscadinha.gif';
 
-const TOP_REST_OFFSET_Y = 88;
+const WHATSAPP_DOCK_CLEARANCE_Y = 78; // 20px bottom + 48px botão WhatsApp + 10px respiro
 const MASCOT_WIDGET_SIZE = 128;
 
-function getTopRestPosition(width: number): { x: number; y: number } {
+function getRestPositionAboveWhatsApp(width: number, height: number = width): { x: number; y: number } {
   if (typeof window === 'undefined') {
-    return { x: 24, y: TOP_REST_OFFSET_Y };
+    return { x: 24, y: 360 };
   }
-  const margin = window.innerWidth < 640 ? 12 : 24;
+  const margin = window.innerWidth < 640 ? 14 : 20;
   return {
     x: Math.max(margin, window.innerWidth - width - margin),
-    y: TOP_REST_OFFSET_Y,
+    y: Math.max(88, window.innerHeight - height - WHATSAPP_DOCK_CLEARANCE_Y),
   };
 }
 
@@ -132,15 +132,15 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     },
   ]);
 
-  // Posição arrastável do mascote solto (descansa no topo direito)
+  // Posição arrastável do mascote solto (inicia posicionado acima do ícone do WhatsApp)
   const [mascotPos, setMascotPos] = useState<{ x: number; y: number }>(() =>
-    getTopRestPosition(MASCOT_WIDGET_SIZE)
+    getRestPositionAboveWhatsApp(MASCOT_WIDGET_SIZE)
   );
   const [isDraggingMascot, setIsDraggingMascot] = useState(false);
 
   // Posição arrastável da caixa de chat
   const [chatPos, setChatPos] = useState<{ x: number; y: number }>(() =>
-    getTopRestPosition(390)
+    getRestPositionAboveWhatsApp(390, 540)
   );
   const [isDraggingChat, setIsDraggingChat] = useState(false);
 
@@ -173,8 +173,8 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
     }
     setIsThinking(false);
     setMode('IDLE');
-    // Ao fechar, o mascote volta para o topo como um carro animado piscando e mudando movimentos
-    setMascotPos(getTopRestPosition(MASCOT_WIDGET_SIZE));
+    // Ao fechar, o mascote volta para sua posição acima do WhatsApp como um carro animado piscando e mudando movimentos
+    setMascotPos(getRestPositionAboveWhatsApp(MASCOT_WIDGET_SIZE));
   }, []);
 
   useEscapeKey(closeToTopCar, mode !== 'IDLE');
@@ -238,7 +238,15 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   useEffect(() => {
     if (externalOpenSignal > 0) {
       const targetW = Math.min(window.innerWidth - 24, 392);
-      setChatPos(clampToViewport(window.innerWidth - targetW - 20, TOP_REST_OFFSET_Y, targetW, 540));
+      const targetH = Math.min(window.innerHeight * 0.78, 540);
+      setChatPos(
+        clampToViewport(
+          window.innerWidth - targetW - 20,
+          window.innerHeight - targetH - WHATSAPP_DOCK_CLEARANCE_Y,
+          targetW,
+          targetH
+        )
+      );
       setMode('CHAT');
     }
   }, [externalOpenSignal]);
@@ -247,7 +255,15 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
   useEffect(() => {
     if (externalReportSignal > 0) {
       const targetW = Math.min(window.innerWidth - 24, 392);
-      setChatPos(clampToViewport(window.innerWidth - targetW - 20, TOP_REST_OFFSET_Y, targetW, 540));
+      const targetH = Math.min(window.innerHeight * 0.78, 540);
+      setChatPos(
+        clampToViewport(
+          window.innerWidth - targetW - 20,
+          window.innerHeight - targetH - WHATSAPP_DOCK_CLEARANCE_Y,
+          targetW,
+          targetH
+        )
+      );
       setMode('CHAT');
       startBotReportWizard();
     }
