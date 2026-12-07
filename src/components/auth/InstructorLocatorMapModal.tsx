@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   MapPin,
@@ -73,6 +73,18 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
     name: string;
     cityUf: string;
   } | null>(null);
+  const leadFormRef = useRef<HTMLDivElement | null>(null);
+  const leadCepInputRef = useRef<HTMLInputElement | null>(null);
+  const rankingPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const focusLeadForm = () => {
+    window.requestAnimationFrame(() => {
+      leadFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(() => {
+        leadCepInputRef.current?.focus();
+      }, 180);
+    });
+  };
 
   useEffect(() => {
     const refresh = () => setReviews(getInstructorReviews());
@@ -959,10 +971,13 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowLeadForm(true)}
+                    onClick={() => {
+                      setShowLeadForm(true);
+                      focusLeadForm();
+                    }}
                     className="w-full py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs"
                   >
-                    📢 Preencher meu CEP na Lista de Alunos em Busca de Instrutores
+                    Preencher meu CEP na Lista de Alunos em Busca de Instrutores
                   </button>
                 </div>
               )}
@@ -971,19 +986,36 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
               <div className="pt-2 border-t border-slate-200 space-y-2">
                 <button
                   type="button"
-                  onClick={() => setShowRankingPanel((v) => !v)}
+                  onClick={() => {
+                    setShowRankingPanel((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        window.requestAnimationFrame(() => {
+                          rankingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        });
+                      }
+                      return next;
+                    });
+                  }}
                   className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Trophy className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
                   <span>
                     {showRankingPanel
                       ? 'Ocultar Ranking do Mês e Anual'
-                      : '🏆 Ver Ranking Melhor Instrutor (Mês & Ano)'}
+                      : 'Ver Ranking Melhor Instrutor (Mês & Ano)'}
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowLeadForm(!showLeadForm)}
+                  onClick={() => {
+                    if (showLeadForm) {
+                      setShowLeadForm(false);
+                    } else {
+                      setShowLeadForm(true);
+                      focusLeadForm();
+                    }
+                  }}
                   className="w-full py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
@@ -999,7 +1031,10 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
 
           {/* Seção de Cadastro de Demanda Reversa (Lista de Alunos em Busca de Instrutores com CEP) */}
           {(showLeadForm || locatedInstructors.length === 0) && (
-            <div className="p-4 sm:p-5 bg-gradient-to-br from-indigo-50 via-white to-blue-50 border border-indigo-200 rounded-2xl space-y-3.5 animate-in fade-in">
+            <div
+              ref={leadFormRef}
+              className="scroll-mt-4 p-4 sm:p-5 bg-gradient-to-br from-indigo-50 via-white to-blue-50 border border-indigo-200 rounded-2xl space-y-3.5 animate-in fade-in"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <h3 className="font-extrabold text-indigo-950 text-xs sm:text-sm flex items-center gap-1.5">
@@ -1047,13 +1082,15 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Seu CEP (Auto-Preenchimento) *</label>
                       <div className="relative">
-                        <input aria-label="Seu CEP (Auto-Preenchimento) *"
+                        <input
+                          ref={leadCepInputRef}
+                          aria-label="Seu CEP (Auto-Preenchimento) *"
                           type="text"
                           value={leadCep}
                           onChange={(e) => handleLeadCepChange(e.target.value)}
                           placeholder="00000-000"
                           maxLength={9}
-                          className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono text-xs focus:border-indigo-600 focus:outline-none"
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono text-xs focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none"
                         />
                         {leadCepLoading && (
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 absolute right-3 top-2.5" />
@@ -1193,7 +1230,7 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
           )}
           {/* Ranking Mensal & Anual expansível dentro da busca */}
           {showRankingPanel && (
-            <div className="rounded-2xl bg-slate-50 border border-amber-200 p-4">
+            <div ref={rankingPanelRef} className="scroll-mt-4 rounded-2xl bg-slate-50 border border-amber-200 p-4">
               <InstructorRankingBoard compact />
             </div>
           )}
