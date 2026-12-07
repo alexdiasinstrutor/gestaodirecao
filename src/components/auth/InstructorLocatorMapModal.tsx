@@ -32,6 +32,7 @@ import {
   clampRadiusKm,
   filterInstructorsForStudentMap,
   findNearestCityFromCoords,
+  isTestOrDemoInstructor,
   LocatedInstructorResult,
   normalizeTextKey,
   resolveCoordinatesForLocation
@@ -146,7 +147,7 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
     Promise.all([db.syncRemoteInstructors(), syncFromSupabase()])
       .then(() => {
         if (!mounted) return;
-        const instructors = db.getAllInstructors();
+        const instructors = db.getAllInstructors().filter((u) => !isTestOrDemoInstructor(u));
         const firstInst = instructors[0];
         if (firstInst) {
           const org = db.getOrganization(firstInst.organizacaoId);
@@ -170,9 +171,9 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
     };
   }, []);
 
-  // Lista todos os instrutores credenciados com suas respectivas coberturas e pacotes
+  // Lista todos os instrutores credenciados reais (excluindo contas de teste/demo)
   const allCandidates = useMemo(() => {
-    const instructors = db.getAllInstructors();
+    const instructors = db.getAllInstructors().filter((u) => !isTestOrDemoInstructor(u));
     return instructors.map((inst) => {
       const org = db.getOrganization(inst.organizacaoId);
       const savedCov = db.getInstructorCoverage(inst.id);
@@ -835,7 +836,7 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                     const isSelected = selectedPinId === item.instructor.id;
                     const whatsMsg = `Olá instrutor(a) ${item.instructor.nome}! Localizei seu perfil no mapa do Gestão AD (${item.coverage.cidadeBase}/${item.coverage.estadoBase}) e gostaria de informações sobre os planos e aulas práticas.`;
                     const whatsUrl = buildWhatsAppLink(item.instructor.telefone, whatsMsg);
-                    const ratingSummary = getInstructorRatingSummary(item.instructor.id, reviews);
+                    const ratingSummary = getInstructorRatingSummary(item.instructor.id, reviews, item.instructor.nome);
                     const monthlyPos = monthlyRanking.find((r) => r.instrutorId === item.instructor.id)?.posicao || null;
                     const cityUfLabel =
                       item.coverage.cidadesAtendidas.length > 0

@@ -32,7 +32,7 @@ export const InstructorReviewsModal: React.FC<InstructorReviewsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const summary = getInstructorRatingSummary(instructorId, reviews);
+  const summary = getInstructorRatingSummary(instructorId, reviews, instructorName);
 
   return (
     <div

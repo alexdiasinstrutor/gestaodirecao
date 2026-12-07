@@ -27,6 +27,7 @@ import { Logo } from '../common/Logo';
 import { SiteAssistantChatbot } from './SiteAssistantChatbot';
 import { PublicSitePolicyModal } from './PublicSitePolicyModal';
 import { PublicReportModal } from './PublicReportModal';
+import { SiteTestimonialsSection } from './SiteTestimonialsSection';
 import { InstructorRankingBoard } from '../common/InstructorRankingBoard';
 import {
   getSaaSPlans,
@@ -816,6 +817,9 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             <InstructorRankingBoard onOpenFindInstructorMap={onOpenFindInstructorMap} />
           </div>
         </section>
+
+        {/* SECTION 2.6: DEPOIMENTOS SOBRE A PLATAFORMA (GERENCIADOS PELO MASTER) */}
+        <SiteTestimonialsSection />
 
         {/* SECTION 3: LOCALIZE UM ALUNO (ÁREA DO INSTRUTOR) */}
         <section id="localize-aluno" className="scroll-mt-20 py-16 bg-white border-b border-slate-200">

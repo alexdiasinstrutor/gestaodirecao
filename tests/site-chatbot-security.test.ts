@@ -15,10 +15,14 @@ import {
 import {
   getAnnualInstructorRanking,
   getInstructorRatingSummary,
+  getInstructorReviews,
   getMonthlyInstructorRanking,
+  getSiteTestimonials,
   MAX_REVIEW_COMMENT_LENGTH,
   saveInstructorReview,
+  saveSiteTestimonial,
 } from '../src/lib/instructorReviews.ts';
+import { isTestOrDemoInstructor } from '../src/lib/geoService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -269,8 +273,8 @@ await runTest('9. Avaliações 1–5 estrelas respeitam limite de 100 caracteres
 
   const monthly = getMonthlyInstructorRanking('2026-12');
   const annual = getAnnualInstructorRanking(2026);
-  assert.equal(monthly.length, 2);
-  assert.equal(annual.length, 2);
+  assert.ok(monthly.length >= 3, 'Ranking mensal deve incluir AlexSandro + instrutores avaliados');
+  assert.ok(annual.length >= 3, 'Ranking anual deve incluir AlexSandro + instrutores avaliados');
   assert.equal(monthly[0].posicao, 1);
 
   const locatorSrc = fs.readFileSync(
@@ -287,4 +291,41 @@ await runTest('9. Avaliações 1–5 estrelas respeitam limite de 100 caracteres
   assert.ok(studentSrc.includes('StudentInstructorReviewCard'), 'Portal do Aluno deve permitir avaliar o instrutor');
 });
 
-console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/9)`);
+await runTest('10. Oculta Instrutor Teste Real, inclui 10 avaliações 5★ para AlexSandro e gerencia depoimentos do site', async () => {
+  assert.equal(
+    isTestOrDemoInstructor({ id: 'u1', nome: 'Instrutor Teste Real', email: 'teste@gestaoad.com' }),
+    true
+  );
+  assert.equal(
+    isTestOrDemoInstructor({ id: 'u2', nome: 'AlexSandro Dias', email: 'alex@gestaoad.com' }),
+    false
+  );
+
+  // Storage limpo para testar seed das 10 avaliações 5★ do AlexSandro e depoimentos do site
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => mem.set(k, v),
+    removeItem: (k: string) => mem.delete(k),
+  };
+
+  const seeded = getInstructorReviews();
+  const alexSummary = getInstructorRatingSummary('alexsandro_oficial', seeded, 'AlexSandro');
+  assert.equal(alexSummary.total, 10, 'AlexSandro deve possuir 10 avaliações iniciais');
+  assert.equal(alexSummary.media, 5, 'Média inicial do AlexSandro deve ser 5.0 estrelas');
+  assert.ok(alexSummary.avaliacoes.every((r) => r.nota === 5 && r.comentario.length <= 100));
+
+  const siteDepsBefore = getSiteTestimonials();
+  assert.ok(siteDepsBefore.length >= 3, 'Site deve exibir depoimentos iniciais da plataforma');
+
+  await saveSiteTestimonial({
+    autorNome: 'Instrutor Carlos',
+    perfilAutor: 'Instrutor Autônomo',
+    cidadeUf: 'Belo Horizonte/MG',
+    nota: 5,
+    comentario: 'Plataforma excelente para organizar aulas e financeiro!',
+  });
+  assert.equal(getSiteTestimonials().length, siteDepsBefore.length + 1);
+});
+
+console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/10)`);

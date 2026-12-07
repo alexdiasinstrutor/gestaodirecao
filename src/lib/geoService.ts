@@ -510,6 +510,32 @@ export interface InstructorLocatorFilterParams {
 }
 
 /**
+ * Identifica contas de teste/demonstração que NÃO podem aparecer na busca pública de instrutores.
+ */
+export function isTestOrDemoInstructor(user: Pick<User, 'id' | 'nome' | 'email'>): boolean {
+  const nome = normalizeTextKey(user.nome || '');
+  const email = String(user.email || '').toLowerCase().trim();
+  const id = String(user.id || '').toLowerCase().trim();
+
+  if (
+    /\b(teste|test|demo|ficticio|homologacao|exemplo|sandbox)\b/.test(nome) ||
+    nome.includes('instrutor teste')
+  ) {
+    return true;
+  }
+  if (
+    /^(teste|test|demo|ficticio|fake)[\w.-]*@/.test(email) ||
+    /@(teste|test|example|demo)\./.test(email)
+  ) {
+    return true;
+  }
+  if (id.startsWith('demo_') || id.startsWith('test_') || id.includes('instrutor_teste')) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Filtra e ordena os instrutores disponíveis para o mapa do aluno
  */
 export function filterInstructorsForStudentMap(
@@ -531,6 +557,7 @@ export function filterInstructorsForStudentMap(
 
   for (const item of candidates) {
     const { instructor, organization, coverage, packages } = item;
+    if (isTestOrDemoInstructor(instructor)) continue;
     const lat = coverage.latitude ?? -23.5505;
     const lon = coverage.longitude ?? -46.6333;
 

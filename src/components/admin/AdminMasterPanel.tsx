@@ -62,6 +62,7 @@ import { InstructorEditModal } from '../common/InstructorEditModal';
 import { CouponsManager } from '../common/CouponsManager';
 import { AdminStudentLeadsView } from './AdminStudentLeadsView';
 import { AdminPlatformReportsView } from './AdminPlatformReportsView';
+import { AdminReviewsManagerView } from './AdminReviewsManagerView';
 import { getPlatformReports, PLATFORM_REPORTS_UPDATED_EVENT } from '../../lib/platformReports';
 
 interface AdminMasterPanelProps {
@@ -100,7 +101,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
     return () => window.removeEventListener(PLATFORM_REPORTS_UPDATED_EVENT, syncCount);
   }, []);
 
-  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'DENUNCIAS' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
+  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'DENUNCIAS' | 'AVALIACOES' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
     () => (isSimplified ? 'ORGS' : 'VERIFICADOR')
   );
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -520,6 +521,18 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
               {platformReportsCount} nova(s)
             </span>
           )}
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('AVALIACOES')}
+          className={`flex items-center justify-center lg:flex-1 gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-xs xl:text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            activeSubTab === 'AVALIACOES'
+              ? 'bg-amber-500 text-slate-950 shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+          <span>Avaliações &amp; Site</span>
         </button>
 
         {(!isSimplified || activeSubTab === 'PLANS') && (
@@ -1397,6 +1410,11 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
       {/* TAB: DENÚNCIAS JURÍDICAS (SITE PÚBLICO & MASCOTE TURBO AD) */}
       {activeSubTab === 'DENUNCIAS' && (
         <AdminPlatformReportsView currentUserName={currentUser.nome} />
+      )}
+
+      {/* TAB: AVALIAÇÕES DE INSTRUTORES & DEPOIMENTOS DO SITE (MASTER) */}
+      {activeSubTab === 'AVALIACOES' && (
+        <AdminReviewsManagerView />
       )}
 
       {/* TAB 3: PLANOS SAAS & MÓDULOS */}
