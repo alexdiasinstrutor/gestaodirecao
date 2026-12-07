@@ -25,6 +25,7 @@ import { User, Organization } from '../../types';
 import { db } from '../../lib/storage';
 import { Logo } from './Logo';
 import { SystemManualsModal } from './SystemManualsModal';
+import { AuditProfileSwitchModal } from '../admin/AuditProfileSwitchModal';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useInterfaceMode } from '../../hooks/useInterfaceMode';
@@ -64,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showIOSModal, setShowIOSModal] = useState<boolean>(false);
   const [showSwitchMenu, setShowSwitchMenu] = useState<boolean>(false);
   const [showManualsModal, setShowManualsModal] = useState<boolean>(false);
+  const [showAuditProfileModal, setShowAuditProfileModal] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const DeviceIcon =
@@ -435,38 +437,30 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                     )}
 
-                    {/* Alternar entre Usuários Cadastrados (Exclusivo para Super Admin já autenticado auditar perfis) */}
-                    {currentUser.papel === 'SUPER_ADMIN' && (() => {
-                      const otherUsers = db.getUsers().filter((u) => u.id !== currentUser.id);
-                      if (otherUsers.length === 0) return null;
-                      return (
-                        <div className="px-2 py-1.5 border-b border-slate-100">
-                          <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Auditar Perfil (Master)
-                          </p>
-                          <div className="max-h-36 overflow-y-auto space-y-1">
-                            {otherUsers.map((u) => (
-                              <button
-                                key={u.id}
-                                onClick={() => {
-                                  onSwitchUser(u.email);
-                                  setShowSwitchMenu(false);
-                                }}
-                                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-slate-100 flex items-center justify-between gap-2 text-slate-700 cursor-pointer"
-                              >
-                                <div className="truncate">
-                                  <p className="font-semibold text-slate-900 truncate">{u.nome}</p>
-                                  <p className="text-xs text-slate-500 font-mono truncate">{u.email}</p>
-                                </div>
-                                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                                  {u.papel === 'SUPER_ADMIN' ? 'Master' : u.papel === 'ALUNO' ? 'Aluno' : 'Instrutor'}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                    {/* Auditar Perfil (Master) — Botão dedicado que abre a modal de busca por tipo e nome */}
+                    {currentUser.papel === 'SUPER_ADMIN' && (
+                      <div className="px-2 py-1.5 border-b border-slate-100">
+                        <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                          Auditar Perfil (Master)
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSwitchMenu(false);
+                            setShowAuditProfileModal(true);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-lg text-xs bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                            <span>Acessar Perfil</span>
+                          </span>
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-600 text-white">
+                            Buscar
+                          </span>
+                        </button>
+                      </div>
+                    )}
 
                     <div className="px-2 pt-1">
                       <button
@@ -494,6 +488,16 @@ export const Header: React.FC<HeaderProps> = ({
         onClose={() => setShowManualsModal(false)}
         role={currentUser?.papel}
       />
+
+      {/* Audit Profile Modal (Exclusivo Master: escolher tipo, digitar nome e acessar perfil) */}
+      {currentUser?.papel === 'SUPER_ADMIN' && (
+        <AuditProfileSwitchModal
+          isOpen={showAuditProfileModal}
+          onClose={() => setShowAuditProfileModal(false)}
+          currentUserId={currentUser.id}
+          onSelectProfile={(email) => onSwitchUser(email)}
+        />
+      )}
 
       {/* iOS Install Guide Modal */}
       {showIOSModal && (
