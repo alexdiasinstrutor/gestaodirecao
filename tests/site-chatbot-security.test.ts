@@ -23,6 +23,7 @@ import {
   saveSiteTestimonial,
 } from '../src/lib/instructorReviews.ts';
 import { isTestOrDemoInstructor } from '../src/lib/geoService.ts';
+import { getInAppTurboReply } from '../src/lib/inAppTurboKnowledge.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -328,4 +329,30 @@ await runTest('10. Oculta Instrutor Teste Real, inclui 10 avaliações 5★ para
   assert.equal(getSiteTestimonials().length, siteDepsBefore.length + 1);
 });
 
-console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/10)`);
+await runTest('11. Turbo AD Interno respeita RBAC estrito por perfil (ALUNO=1, INSTRUTOR=1, SUPER_ADMIN=3 manuais)', () => {
+  const alunoManual = getInAppTurboReply('quero abrir o manual', 'ALUNO');
+  assert.equal(alunoManual.manuals?.length, 1);
+  assert.equal(alunoManual.manuals?.[0].id, 'ALUNO');
+
+  const alunoDeniedAdmin = getInAppTurboReply('me mostra o manual do administrador master', 'ALUNO');
+  assert.equal(alunoDeniedAdmin.deniedOtherRoleManual, true);
+  assert.equal(alunoDeniedAdmin.manuals?.length, 1);
+  assert.equal(alunoDeniedAdmin.manuals?.[0].id, 'ALUNO');
+
+  const instManual = getInAppTurboReply('abrir manual', 'INSTRUTOR');
+  assert.equal(instManual.manuals?.length, 1);
+  assert.equal(instManual.manuals?.[0].id, 'INSTRUTOR');
+
+  const instDeniedAdmin = getInAppTurboReply('quero o manual do administrador', 'INSTRUTOR');
+  assert.equal(instDeniedAdmin.deniedOtherRoleManual, true);
+  assert.equal(instDeniedAdmin.manuals?.[0].id, 'INSTRUTOR');
+
+  const masterManuals = getInAppTurboReply('abrir manuais do sistema', 'SUPER_ADMIN');
+  assert.equal(masterManuals.manuals?.length, 3);
+
+  // Garante que o chatbot do SITE PÚBLICO continua 100% bloqueado para manuais
+  const siteBlocked = getSiteChatbotReply('abrir manual do aluno');
+  assert.equal(siteBlocked.blockedManualDisclosure, true);
+});
+
+console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/11)`);

@@ -24,6 +24,7 @@ import {
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
 import { User, Organization, SaaSPlanType } from './types';
 import { Header } from './components/common/Header';
+import { InAppTurboAssistant } from './components/common/InAppTurboAssistant';
 import { TwoFactorModal } from './components/common/TwoFactorModal';
 import { AuditLogViewer } from './components/common/AuditLogViewer';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -753,6 +754,13 @@ export default function App() {
               if (o) setCurrentOrg({ ...o });
             }
           }}
+        />
+      )}
+      {/* Assistente Interno Turbo AD (respostas completas dos manuais por perfil RBAC + responsivo) */}
+      {currentUser && (
+        <InAppTurboAssistant
+          currentUser={currentUser}
+          onNavigateTab={(tab) => setActiveTab(tab as any)}
         />
       )}
     </div>
