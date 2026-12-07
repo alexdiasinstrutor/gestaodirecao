@@ -798,7 +798,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               width={280}
               height={280}
               draggable={false}
-              className="w-28 h-28 sm:w-32 sm:h-32 object-contain pointer-events-none drop-shadow-[0_10px_18px_rgba(15,23,42,0.45)]"
+              className="w-28 h-28 sm:w-32 sm:h-32 object-contain pointer-events-none"
             />
           </button>
         </div>
@@ -827,7 +827,7 @@ export const SiteAssistantChatbot: React.FC<SiteAssistantChatbotProps> = ({
               width={280}
               height={280}
               draggable={false}
-              className="w-16 h-16 sm:w-20 sm:h-20 -my-2 object-contain shrink-0 pointer-events-none drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+              className="w-16 h-16 sm:w-20 sm:h-20 -my-2 object-contain shrink-0 pointer-events-none"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">

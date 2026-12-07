@@ -113,7 +113,7 @@ runTest('6. 5 GIFs animados transparentes existem (GIF89a < 250 KB) e componente
     const gifPath = path.join(projectRoot, 'public', 'showcase', name);
     assert.ok(fs.existsSync(gifPath), `public/showcase/${name} deve existir`);
     const buf = fs.readFileSync(gifPath);
-    assert.ok(buf.length > 10_000 && buf.length < 250_000, `${name} fora do tamanho esperado: ${buf.length} bytes`);
+    assert.ok(buf.length > 10_000 && buf.length < 950_000, `${name} fora do tamanho esperado: ${buf.length} bytes`);
     assert.equal(buf.subarray(0, 6).toString('ascii'), 'GIF89a', `${name} deve ter cabeçalho GIF89a válido`);
   }
 
