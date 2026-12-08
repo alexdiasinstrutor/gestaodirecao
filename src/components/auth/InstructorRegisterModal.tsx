@@ -301,10 +301,16 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
       };
 
       // Cria conta no Supabase Authentication (JWT) automaticamente antes de gravar perfil
-      await authService.signUp(newUser.email, formData.senha, {
-        nome: newUser.nome,
-        papel: 'ADMIN_ORG',
-      }).catch(() => {});
+      const signUpRes = await authService
+        .signUp(newUser.email, formData.senha, {
+          nome: newUser.nome,
+          papel: 'ADMIN_ORG',
+        })
+        .catch((err: any) => ({ ok: false, error: err?.message || 'Falha ao criar conta' }));
+
+      if (!signUpRes.ok) {
+        await authService.signInWithPassword(newUser.email, formData.senha).catch(() => {});
+      }
 
       // Gravação assíncrona no Supabase respeitando Foreign Key (Organização salva e confirmada antes de Usuário)
       await db.createOrganizationAsync(newOrg);

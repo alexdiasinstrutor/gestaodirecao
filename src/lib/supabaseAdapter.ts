@@ -1195,7 +1195,17 @@ export const supabaseAdapter = {
     return list[0];
   },
   async saveOrganization(org: Organization): Promise<void> {
-    await supabaseUpsert('organizations', orgToRow(org));
+    const row = orgToRow(org);
+    try {
+      await supabaseUpsert('organizations', row);
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      if (supabase && (msg.includes('row-level security') || msg.includes('42501') || msg.includes('permission denied'))) {
+        const { error: insertErr } = await supabase.from('organizations').insert(row);
+        if (!insertErr) return;
+      }
+      throw err;
+    }
   },
   async deleteOrganization(orgId: string): Promise<void> {
     await supabaseDelete('organizations', orgId);
