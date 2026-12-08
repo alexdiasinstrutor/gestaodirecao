@@ -19,11 +19,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ALUNO: {
     id: 'ALUNO',
     title: 'Manual do Aluno',
-    subtitle: 'Guia Completo do Portal do Aluno — v9.0',
+    subtitle: 'Guia Completo do Portal do Aluno — v9.2',
     audience: 'Perfil Aluno',
     description:
-      'Cobre 100% do Portal do Aluno: acesso, recuperação de senha, 2FA, aceite de contrato, agendamento/remarcação (regra 24h), check-in GPS, recibos de aula em PDF, notas DETRAN, pagamentos PIX/cupom, LGPD e instalação PWA.',
-    pages: 25,
+      'Cobre 100% do Portal do Aluno v9.2: nova Dashboard com Próxima Aula e 4 KPIs, abas segmentadas, agendamento/remarcação (regra 24h), check-in GPS, recibos de aula em PDF, notas DETRAN, avaliação do instrutor (1–5★), pagamentos PIX/cupom, paginação padronizada e PWA.',
+    pages: 26,
     fileName: 'Manual_do_Aluno_GestaoAD.pdf',
     url: '/manuais/Manual_do_Aluno_GestaoAD.pdf',
     accent: 'emerald',
@@ -36,11 +36,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   INSTRUTOR: {
     id: 'INSTRUTOR',
     title: 'Manual do Instrutor / CFC',
-    subtitle: 'Guia Operacional, Pedagógico, Financeiro e Fiscal — v9.0',
+    subtitle: 'Guia Operacional, Pedagógico, Financeiro e Fiscal — v9.2',
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
-      'Cobre todos os 10 módulos da barra lateral: Painel Geral expansível, Agenda (6 modais), Alunos & Ficha Completa, Check-in GPS, Frota de Veículos, Mapa & Notificações, Cobrança & PIX, Finanças/DRE/IRPF (8 abas), Saúde Financeira, Relatórios e Recibos em PDF.',
-    pages: 36,
+      'Cobre todos os módulos da barra lateral retrátil: Painel Geral, Agenda, Alunos, Check-in GPS, Veículos, Mapa, Cobrança PIX, Finanças/DRE/Despesas (edição preservando data + tipos por categoria), IRPF/Carnê-Leão com filtros, Programa de Parceiros & Comissões (10% e 50.000 pts), paginação global e Recibos em PDF.',
+    pages: 39,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',
@@ -53,11 +53,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ADMIN: {
     id: 'ADMIN',
     title: 'Manual do Administrador Master',
-    subtitle: 'Governança SaaS Multi-Tenant, Auditoria e Segurança — v9.0',
+    subtitle: 'Governança SaaS Multi-Tenant, Parceiros e Segurança — v9.2',
     audience: 'Perfil Administrador Master',
     description:
-      'Cobre todas as 8 abas do Console Master (Organizações, Planos, Vencimentos, Chaves, Aprovações, Equipe Master, Validador n8n e Backups/Reset), todos os modais operacionais, Dossiê Técnico, Agentes de Segurança, LGPD e todos os relatórios exportáveis.',
-    pages: 24,
+      'Cobre todas as abas do Console Master (Organizações, Parceiros/Comissões/Recibo PDF, Denúncias Jurídicas, Avaliações & Depoimentos, Planos, Cupons, Equipe Master, Supabase Live, Validador n8n e Backups), Auditar Perfil por busca, menu lateral retrátil, paginação global, Dossiê Técnico e LGPD.',
+    pages: 25,
     fileName: 'Manual_do_Administrador_GestaoAD.pdf',
     url: '/manuais/Manual_do_Administrador_GestaoAD.pdf',
     accent: 'purple',

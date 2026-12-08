@@ -80,10 +80,10 @@ const IN_APP_TOPICS: RoleTopic[] = [
   {
     id: 'aluno_agenda_remarcar',
     roles: ['ALUNO'],
-    phrases: ['agendar aula', 'remarcar aula', 'cancelar aula', 'regra 24h', 'horarios livres'],
-    keywords: ['agendar', 'agenda', 'remarcar', 'cancelar', 'horario', 'horarios', '24h'],
+    phrases: ['agendar aula', 'remarcar aula', 'cancelar aula', 'regra 24h', 'horarios livres', 'proxima aula', 'nova dashboard'],
+    keywords: ['agendar', 'agenda', 'remarcar', 'cancelar', 'horario', 'horarios', '24h', 'proxima', 'dashboard', 'paginacao'],
     text:
-      'Para agendar: escolha a data e um horário livre na sua aba de Agendamento e confirme.\nPara remarcar ou cancelar: clique na aula agendada respeitando a antecedência da regra de 24h; se o instrutor desmarcar algum horário, você recebe aviso na tela para remarcar.',
+      'Na nova Dashboard do Aluno, o topo já destaca sua Próxima Aula e 4 cartões de resumo.\nNa aba "Agenda & Aulas": escolha uma data liberada, selecione o horário, use os atalhos de foco do treino (Baliza, Rampa, Trânsito, Simulado) e confirme. Você também pode filtrar aulas (Agendadas/Realizadas/Desmarcadas), escolher quantos registros ver por página (10/20/50/100/Todos) e remarcar respeitando a regra de 24h.',
     suggestions: ['Como fazer Check-in GPS?', 'Como pagar via PIX?'],
   },
   {
@@ -176,12 +176,41 @@ const IN_APP_TOPICS: RoleTopic[] = [
   {
     id: 'instrutor_financeiro_pix_recibo',
     roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
-    phrases: ['configurar pix', 'emitir recibo', 'assinatura digital', 'despesas', 'dre', 'irpf', 'carne leao', 'pacotes', 'cupons'],
-    keywords: ['pix', 'recibo', 'assinatura', 'financeiro', 'dre', 'despesa', 'despesas', 'irpf', 'carne', 'pacote', 'pacotes', 'cupom'],
+    phrases: ['configurar pix', 'emitir recibo', 'assinatura digital', 'dre', 'pacotes', 'cupons'],
+    keywords: ['pix', 'recibo', 'assinatura', 'financeiro', 'dre', 'pacote', 'pacotes', 'cupom'],
     text:
-      'Configure sua chave PIX no menu do seu perfil (topo direito) para receber direto na sua conta sem comissão. Em "Finanças & DRE", controle contas a receber, 25 tipos de despesas, pacotes/cupons, IRPF/Carnê-Leão e anexe sua assinatura digital posicionável nos recibos em PDF.',
+      'Configure sua chave PIX no menu do seu perfil (topo direito) para receber direto na sua conta sem comissão. Em "Finanças & DRE", controle Cobranças, Pagamentos, Despesas, Pacotes/Cupons, IRPF/Carnê-Leão e anexe sua assinatura digital nos recibos em PDF — todas as tabelas contam com filtros e seletor de quantidade por página (10/20/50/100/Todos).',
     navTab: { label: 'Ir para Finanças & DRE', tab: 'FINANCE' },
-    suggestions: ['Como usar Mapa & Notificações?', 'Abrir Manual do Instrutor'],
+    suggestions: ['Como editar despesas e categorias?', 'Como usar o IRPF / Carnê-Leão?'],
+  },
+  {
+    id: 'instrutor_despesas_irpf',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['editar despesa', 'lancar despesa', 'categorias de despesa', 'alimentacao', 'irpf', 'carne leao', 'livro caixa'],
+    keywords: ['despesa', 'despesas', 'editar', 'categoria', 'alimentacao', 'combustivel', 'irpf', 'carne', 'leao', 'livro-caixa'],
+    text:
+      '• Despesas: ao lançar ou clicar em "Editar", escolha 1º a Categoria (Alimentação, Combustível, Manutenção, Seguro, Taxas, Marketing, Sistemas ou Outros) e 2º o Tipo correspondente (em Alimentação: Alimentação Geral, Almoço, Lanche, Água, Café, Jantar). Ao editar, a data original de lançamento é sempre mantida.\n• IRPF / Carnê-Leão: dividido em Apuração Mensal, Fontes Pagadoras (CPF) e Livro-Caixa & Investimentos, com busca, filtros, paginação e exportação CSV/PDF.',
+    navTab: { label: 'Ir para Finanças & DRE', tab: 'FINANCE' },
+    suggestions: ['Como funciona o Programa de Parceiros?', 'Como recolher o menu lateral?'],
+  },
+  {
+    id: 'instrutor_parceiros_comissoes',
+    roles: ['INSTRUTOR', 'ADMIN_ORG'],
+    phrases: ['parceiro', 'comissao', 'indicacao', 'codigo de indicacao', '50000 pontos', '50.000 pontos', 'cupom anual', '1 ano gratis'],
+    keywords: ['parceiro', 'parceiros', 'comissao', 'comissoes', 'indicacao', 'indicar', 'pontos', 'bonus', 'voucher'],
+    text:
+      'No Programa de Parceiros (aba "Parceiro & Comissões", habilitada pelo Master): seu código exclusivo serve para indicar novos instrutores.\n• Comissão: 10% sobre a 1ª mensalidade após confirmação de pagamento.\n• Pontos (ciclo de 24 meses): 1.000 pts por indicado confirmado; 20 no mesmo mês = +50% de bônus (30.000 pts).\n• Com 50.000 pts você gera cupom de 100% OFF por 1 ano (mantendo pontos excedentes) e baixa seus recibos PDF.',
+    navTab: { label: 'Abrir Parceiro & Comissões', tab: 'PARTNER_NETWORK' },
+    suggestions: ['Abrir Manual do Instrutor', 'Como recolher o menu lateral?'],
+  },
+  {
+    id: 'menu_retratil_paginacao',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['recolher menu', 'menu lateral', 'ocultar menu', 'quantidade de registros', 'paginacao'],
+    keywords: ['recolher', 'expandir', 'sidebar', 'lateral', 'itens', 'paginacao', 'quantidade', 'pagina'],
+    text:
+      '• Menu Lateral Retrátil: clique na seta dupla « no topo do menu lateral para ocultar o menu e ampliar a tela em 100%; clique em » para reabrir. Se houver mais itens do que a altura da tela, use "+ itens" no final do menu (sem barra de rolagem interna).\n• Paginação Global: todas as listagens do sistema possuem seletor de quantidade por página (10 / 20 / 50 / 100 / Todos).',
+    suggestions: ['Abrir Manuais do Sistema'],
   },
   {
     id: 'instrutor_mapa_leads',
@@ -203,6 +232,16 @@ const IN_APP_TOPICS: RoleTopic[] = [
     text:
       'Clique no seu perfil no topo direito → seção "Auditar Perfil (Master)" → botão "Acessar Perfil". Na modal, escolha o tipo (Aluno, Instrutor, Admin ou Todos), digite o nome para filtrar instantaneamente e clique em "Acessar Perfil".',
     suggestions: ['Onde ver Denúncias e Avaliações?', 'Abrir Manuais do Sistema'],
+  },
+  {
+    id: 'master_parceiros',
+    roles: ['SUPER_ADMIN'],
+    phrases: ['modulo parceiros', 'pagamento de parceiros', 'comissao de parceiro', 'relatorio de recebimentos', 'recibo de comissao'],
+    keywords: ['parceiro', 'parceiros', 'comissao', 'comissoes', 'indicacao', 'pontos', 'recebimentos', 'listbox'],
+    text:
+      'Na aba "Parceiros" do Console Master você tem 3 sub-abas com busca, listbox e filtros:\n1) Consultar Parceiro: filtre e selecione o parceiro na listbox para ver pontos (ciclo 24m), cupons e confirmar a 1ª mensalidade dos indicados.\n2) Pagamento de Parceiros: pague comissões de 10% por mês com trava anti-duplicidade e Recibo Oficial em PDF.\n3) Relatório de Recebimentos: audite por mês quem veio por Código de Indicação e qual parceiro está vinculado.',
+    navTab: { label: 'Abrir Console Master', tab: 'ADMIN' },
+    suggestions: ['Como auditar um perfil?', 'Abrir Manuais do Sistema'],
   },
   {
     id: 'master_denuncias_avaliacoes',
