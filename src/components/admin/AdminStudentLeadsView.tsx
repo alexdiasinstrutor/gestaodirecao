@@ -20,6 +20,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { StudentLeadRequest, CnhCategory, User as UserType } from '../../types';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db } from '../../lib/storage';
 import { formatDateBR } from '../../lib/validation';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
@@ -42,6 +43,8 @@ export const AdminStudentLeadsView: React.FC<AdminStudentLeadsViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('TODOS');
   const [categoryFilter, setCategoryFilter] = useState<string>('TODOS');
   const [stateFilter, setStateFilter] = useState<string>('TODOS');
+  const [leadsPage, setLeadsPage] = useState<number>(1);
+  const [leadsPageSize, setLeadsPageSize] = useState<number>(10);
 
   // Modais
   const [selectedLeadToEdit, setSelectedLeadToEdit] = useState<StudentLeadRequest | null>(null);
@@ -329,9 +332,15 @@ export const AdminStudentLeadsView: React.FC<AdminStudentLeadsViewProps> = ({
             </button>
           )}
         </div>
-      ) : (
+      ) : (() => {
+        const { pageItems: pagedLeads, safePage: safeLeadsPage } = paginateList(
+          filteredLeads,
+          leadsPage,
+          leadsPageSize
+        );
+        return (
         <div className="space-y-3.5">
-          {filteredLeads.map((lead) => {
+          {pagedLeads.map((lead) => {
             const isAttended =
               lead.status === 'ATENDIDO' ||
               lead.status === 'DIRECIONADO' ||
@@ -492,8 +501,17 @@ export const AdminStudentLeadsView: React.FC<AdminStudentLeadsViewProps> = ({
               </div>
             );
           })}
+          <ListPaginationBar
+            totalItems={filteredLeads.length}
+            currentPage={safeLeadsPage}
+            pageSize={leadsPageSize}
+            onPageChange={setLeadsPage}
+            onPageSizeChange={setLeadsPageSize}
+            itemLabel="solicitação(ões)"
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* MODAL: EDITAR ALUNO */}
       {selectedLeadToEdit && (

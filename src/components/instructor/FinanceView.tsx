@@ -32,6 +32,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { db } from '../../lib/storage';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { generatePixCopiaECola } from '../../lib/whatsapp';
@@ -48,9 +49,11 @@ import { PixConfigModal } from '../common/PixConfigModal';
 import { PixQrCodeModal } from '../common/PixQrCodeModal';
 import { ApplyDiscountModal } from '../common/ApplyDiscountModal';
 import {
+  ALL_EXPENSE_CATALOG_ITEMS,
   EXPENSE_MAINTENANCE_ITEMS,
   EXPENSE_OTHER_OPTION,
-  findMaintenanceItemById
+  findMaintenanceItemById,
+  getExpenseItemsByCategory
 } from '../../lib/expenseMaintenanceCatalog';
 import type { PaymentReceiptData } from '../../lib/receiptPdfGenerator';
 import type {
@@ -85,15 +88,31 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [receivablesStatus, setReceivablesStatus] = useState<'ALL' | 'PENDENTE' | 'VENCIDO' | 'PAGO'>('ALL');
   const [hideCancelledReceivables, setHideCancelledReceivables] = useState<boolean>(true);
   const [receivablesPage, setReceivablesPage] = useState<number>(1);
+  const [receivablesPageSize, setReceivablesPageSize] = useState<number>(10);
   const [paymentsSearch, setPaymentsSearch] = useState<string>('');
   const [paymentsPage, setPaymentsPage] = useState<number>(1);
+  const [paymentsPageSize, setPaymentsPageSize] = useState<number>(10);
   const [expensesSearch, setExpensesSearch] = useState<string>('');
   const [expensesStatus, setExpensesStatus] = useState<'ALL' | 'PAGA' | 'PENDENTE'>('ALL');
   const [expensesPage, setExpensesPage] = useState<number>(1);
-  const FINANCE_PAGE_SIZE = 10;
+  const [expensesPageSize, setExpensesPageSize] = useState<number>(10);
 
   // IRPF & Receipt states
   const [irpfYear, setIrpfYear] = useState<number>(new Date().getFullYear());
+  const [irpfSection, setIrpfSection] = useState<'MENSAL' | 'ALUNOS' | 'LIVRO_CAIXA'>('MENSAL');
+  const [irpfMonthFilter, setIrpfMonthFilter] = useState<string>('ALL');
+  const [irpfMonthsPage, setIrpfMonthsPage] = useState<number>(1);
+  const [irpfMonthsPageSize, setIrpfMonthsPageSize] = useState<number>(12);
+  const [irpfStudentsSearch, setIrpfStudentsSearch] = useState<string>('');
+  const [irpfStudentsMethod, setIrpfStudentsMethod] = useState<string>('ALL');
+  const [irpfStudentsSort, setIrpfStudentsSort] = useState<'VALOR_DESC' | 'NOME_ASC' | 'RECIBOS_DESC'>('VALOR_DESC');
+  const [irpfStudentsPage, setIrpfStudentsPage] = useState<number>(1);
+  const [irpfStudentsPageSize, setIrpfStudentsPageSize] = useState<number>(10);
+  const [irpfDeductionsSearch, setIrpfDeductionsSearch] = useState<string>('');
+  const [irpfDeductionsPage, setIrpfDeductionsPage] = useState<number>(1);
+  const [irpfDeductionsPageSize, setIrpfDeductionsPageSize] = useState<number>(10);
+  const [irpfInvestmentsPage, setIrpfInvestmentsPage] = useState<number>(1);
+  const [irpfInvestmentsPageSize, setIrpfInvestmentsPageSize] = useState<number>(10);
   const [irpfFeedbackMsg, setIrpfFeedbackMsg] = useState<string>('');
   const [receiptModalData, setReceiptModalData] = useState<PaymentReceiptData | null>(null);
   const [showReceiptModal, setShowReceiptModal] = useState<boolean>(false);
@@ -103,6 +122,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [selectedAccountForPayment, setSelectedAccountForPayment] = useState<AccountReceivable | null>(null);
 
   const [showNewExpenseModal, setShowNewExpenseModal] = useState<boolean>(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showNewInvestmentModal, setShowNewInvestmentModal] = useState<boolean>(false);
   const [showEditInvestmentModal, setShowEditInvestmentModal] = useState<boolean>(false);
   const [editingInvestment, setEditingInvestment] = useState<Investment | null>(null);
@@ -114,6 +134,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   useEscapeKey(() => {
     setShowPaymentModal(false);
     setShowNewExpenseModal(false);
+    setEditingExpense(null);
     setShowNewInvestmentModal(false);
     setShowEditInvestmentModal(false);
     setShowNewAccountModal(false);
@@ -148,11 +169,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
     return true;
   });
-  const totalReceivablesPages = Math.max(1, Math.ceil(filteredAccounts.length / FINANCE_PAGE_SIZE));
+  const effectiveReceivablesPageSize =
+    receivablesPageSize === 9999 ? Math.max(1, filteredAccounts.length) : receivablesPageSize;
+  const totalReceivablesPages = Math.max(1, Math.ceil(filteredAccounts.length / effectiveReceivablesPageSize));
   const safeReceivablesPage = Math.min(receivablesPage, totalReceivablesPages);
   const paginatedAccounts = filteredAccounts.slice(
-    (safeReceivablesPage - 1) * FINANCE_PAGE_SIZE,
-    safeReceivablesPage * FINANCE_PAGE_SIZE
+    (safeReceivablesPage - 1) * effectiveReceivablesPageSize,
+    safeReceivablesPage * effectiveReceivablesPageSize
   );
 
   const filteredPayments = payments.filter((pay) => {
@@ -164,11 +187,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       (pay.metodo || '').toLowerCase().includes(term)
     );
   });
-  const totalPaymentsPages = Math.max(1, Math.ceil(filteredPayments.length / FINANCE_PAGE_SIZE));
+  const effectivePaymentsPageSize =
+    paymentsPageSize === 9999 ? Math.max(1, filteredPayments.length) : paymentsPageSize;
+  const totalPaymentsPages = Math.max(1, Math.ceil(filteredPayments.length / effectivePaymentsPageSize));
   const safePaymentsPage = Math.min(paymentsPage, totalPaymentsPages);
   const paginatedPayments = filteredPayments.slice(
-    (safePaymentsPage - 1) * FINANCE_PAGE_SIZE,
-    safePaymentsPage * FINANCE_PAGE_SIZE
+    (safePaymentsPage - 1) * effectivePaymentsPageSize,
+    safePaymentsPage * effectivePaymentsPageSize
   );
 
   const filteredExpenses = expenses.filter((exp) => {
@@ -181,11 +206,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
     return true;
   });
-  const totalExpensesPages = Math.max(1, Math.ceil(filteredExpenses.length / FINANCE_PAGE_SIZE));
+  const effectiveExpensesPageSize =
+    expensesPageSize === 9999 ? Math.max(1, filteredExpenses.length) : expensesPageSize;
+  const totalExpensesPages = Math.max(1, Math.ceil(filteredExpenses.length / effectiveExpensesPageSize));
   const safeExpensesPage = Math.min(expensesPage, totalExpensesPages);
   const paginatedExpenses = filteredExpenses.slice(
-    (safeExpensesPage - 1) * FINANCE_PAGE_SIZE,
-    safeExpensesPage * FINANCE_PAGE_SIZE
+    (safeExpensesPage - 1) * effectiveExpensesPageSize,
+    safeExpensesPage * effectiveExpensesPageSize
   );
 
   // Totals
@@ -228,13 +255,33 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     status: 'PAGA' as 'PENDENTE' | 'PAGA'
   });
 
+  const handleExpenseCategoryChange = (newCategory: ExpenseCategory) => {
+    const itemsForCat = getExpenseItemsByCategory(newCategory);
+    if (itemsForCat.length > 0) {
+      setSelectedMaintenanceType(itemsForCat[0].id);
+      setExpenseComplement('');
+      setExpenseForm((prev) => ({
+        ...prev,
+        categoria: newCategory,
+        descricao: itemsForCat[0].label
+      }));
+    } else {
+      setSelectedMaintenanceType(EXPENSE_OTHER_OPTION);
+      setExpenseComplement('');
+      setExpenseForm((prev) => ({
+        ...prev,
+        categoria: newCategory,
+        descricao: ''
+      }));
+    }
+  };
+
   const handleMaintenanceTypeChange = (typeId: string) => {
     setSelectedMaintenanceType(typeId);
     if (typeId === EXPENSE_OTHER_OPTION) {
       setExpenseForm((prev) => ({
         ...prev,
-        descricao: '',
-        categoria: 'OUTROS'
+        descricao: ''
       }));
       return;
     }
@@ -329,6 +376,48 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setShowPaymentModal(false);
   };
 
+  const openNewExpenseModal = () => {
+    setEditingExpense(null);
+    setSelectedMaintenanceType(EXPENSE_MAINTENANCE_ITEMS[0].id);
+    setExpenseComplement('');
+    setExpenseForm({
+      descricao: EXPENSE_MAINTENANCE_ITEMS[0].label,
+      categoria: EXPENSE_MAINTENANCE_ITEMS[0].categoria,
+      veiculoId: '',
+      valorReais: '',
+      dataVencimento: new Date().toISOString().slice(0, 10),
+      status: 'PAGA'
+    });
+    setShowNewExpenseModal(true);
+  };
+
+  const openEditExpenseModal = (exp: Expense) => {
+    setEditingExpense(exp);
+    const categoryItems = getExpenseItemsByCategory(exp.categoria);
+    const matchedItem = categoryItems.find(
+      (item) => exp.descricao === item.label || exp.descricao.startsWith(`${item.label} — `)
+    );
+    if (matchedItem) {
+      setSelectedMaintenanceType(matchedItem.id);
+      const prefix = `${matchedItem.label} — `;
+      setExpenseComplement(
+        exp.descricao.startsWith(prefix) ? exp.descricao.slice(prefix.length) : ''
+      );
+    } else {
+      setSelectedMaintenanceType(EXPENSE_OTHER_OPTION);
+      setExpenseComplement('');
+    }
+    setExpenseForm({
+      descricao: exp.descricao,
+      categoria: exp.categoria,
+      veiculoId: exp.veiculoId || '',
+      valorReais: (exp.valorCentavos / 100).toFixed(2),
+      dataVencimento: exp.dataVencimento,
+      status: exp.status
+    });
+    setShowNewExpenseModal(true);
+  };
+
   const handleCreateExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const valorCentavos = Math.round(parseFloat(expenseForm.valorReais || '0') * 100);
@@ -346,6 +435,29 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
     if (!finalDescricao) return;
 
+    if (editingExpense) {
+      db.updateExpense(
+        {
+          ...editingExpense,
+          descricao: finalDescricao,
+          categoria: expenseForm.categoria,
+          veiculoId: expenseForm.veiculoId || undefined,
+          valorCentavos,
+          dataVencimento: editingExpense.dataVencimento,
+          dataPagamento:
+            expenseForm.status === 'PAGA'
+              ? editingExpense.dataPagamento || editingExpense.dataVencimento
+              : undefined,
+          status: expenseForm.status,
+        },
+        currentUser.id
+      );
+      setEditingExpense(null);
+      setShowNewExpenseModal(false);
+      setFinanceVersion((v) => v + 1);
+      return;
+    }
+
     const newExp: Expense = {
       id: `exp_${Date.now()}`,
       organizacaoId: orgId,
@@ -360,6 +472,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
     db.createExpense(newExp, currentUser.id);
     setShowNewExpenseModal(false);
+    setFinanceVersion((v) => v + 1);
     setSelectedMaintenanceType(EXPENSE_MAINTENANCE_ITEMS[0].id);
     setExpenseComplement('');
     setExpenseForm({
@@ -704,6 +817,21 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 />
                 <span>Ocultar cancelados</span>
               </label>
+              <select
+                aria-label="Quantidade de cobranças por página"
+                value={receivablesPageSize}
+                onChange={(e) => {
+                  setReceivablesPageSize(Number(e.target.value));
+                  setReceivablesPage(1);
+                }}
+                className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value={10}>Exibir: 10 por página</option>
+                <option value={20}>Exibir: 20 por página</option>
+                <option value={50}>Exibir: 50 por página</option>
+                <option value={100}>Exibir: 100 por página</option>
+                <option value={9999}>Exibir: Todos ({filteredAccounts.length})</option>
+              </select>
             </div>
           </div>
 
@@ -895,10 +1023,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
           {/* Paginação de Cobranças */}
           {filteredAccounts.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-              <span>
-                Mostrando <strong>{(safeReceivablesPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safeReceivablesPage * FINANCE_PAGE_SIZE, filteredAccounts.length)}</strong> de <strong>{filteredAccounts.length}</strong> cobrança(s)
-              </span>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 sm:pr-20 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  Mostrando <strong>{(safeReceivablesPage - 1) * effectiveReceivablesPageSize + 1}–{Math.min(safeReceivablesPage * effectiveReceivablesPageSize, filteredAccounts.length)}</strong> de <strong>{filteredAccounts.length}</strong> cobrança(s)
+                </span>
+                <select
+                  aria-label="Registros por página (Cobranças)"
+                  value={receivablesPageSize}
+                  onChange={(e) => {
+                    setReceivablesPageSize(Number(e.target.value));
+                    setReceivablesPage(1);
+                  }}
+                  className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-700 cursor-pointer"
+                >
+                  <option value={10}>10 / pág</option>
+                  <option value={20}>20 / pág</option>
+                  <option value={50}>50 / pág</option>
+                  <option value={100}>100 / pág</option>
+                  <option value={9999}>Todos</option>
+                </select>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1023,10 +1168,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </div>
 
             {filteredPayments.length > 0 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-                <span>
-                  Mostrando <strong>{(safePaymentsPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safePaymentsPage * FINANCE_PAGE_SIZE, filteredPayments.length)}</strong> de <strong>{filteredPayments.length}</strong> pagamento(s)
-                </span>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 sm:pr-20 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>
+                    Mostrando <strong>{(safePaymentsPage - 1) * effectivePaymentsPageSize + 1}–{Math.min(safePaymentsPage * effectivePaymentsPageSize, filteredPayments.length)}</strong> de <strong>{filteredPayments.length}</strong> pagamento(s)
+                  </span>
+                  <select
+                    aria-label="Registros por página (Pagamentos)"
+                    value={paymentsPageSize}
+                    onChange={(e) => {
+                      setPaymentsPageSize(Number(e.target.value));
+                      setPaymentsPage(1);
+                    }}
+                    className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-700 cursor-pointer"
+                  >
+                    <option value={10}>10 / pág</option>
+                    <option value={20}>20 / pág</option>
+                    <option value={50}>50 / pág</option>
+                    <option value={100}>100 / pág</option>
+                    <option value={9999}>Todos</option>
+                  </select>
+                </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -1061,7 +1223,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <p className="text-xs text-slate-500">Controle de combustível, manutenção da frota, taxas do Detran e seguros</p>
             </div>
             <button
-              onClick={() => setShowNewExpenseModal(true)}
+              onClick={openNewExpenseModal}
               className="flex items-center gap-1.5 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -1118,19 +1280,36 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none bg-slate-50/50 focus:bg-white"
               />
             </div>
-            <select
-              aria-label="Filtrar status de despesa"
-              value={expensesStatus}
-              onChange={(e) => {
-                setExpensesStatus(e.target.value as any);
-                setExpensesPage(1);
-              }}
-              className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
-            >
-              <option value="ALL">Status: Todos ({expenses.length})</option>
-              <option value="PAGA">Pagas</option>
-              <option value="PENDENTE">Pendentes</option>
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar status de despesa"
+                value={expensesStatus}
+                onChange={(e) => {
+                  setExpensesStatus(e.target.value as any);
+                  setExpensesPage(1);
+                }}
+                className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="ALL">Status: Todos ({expenses.length})</option>
+                <option value="PAGA">Pagas</option>
+                <option value="PENDENTE">Pendentes</option>
+              </select>
+              <select
+                aria-label="Quantidade de despesas por página"
+                value={expensesPageSize}
+                onChange={(e) => {
+                  setExpensesPageSize(Number(e.target.value));
+                  setExpensesPage(1);
+                }}
+                className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+              >
+                <option value={10}>Exibir: 10 por página</option>
+                <option value={20}>Exibir: 20 por página</option>
+                <option value={50}>Exibir: 50 por página</option>
+                <option value={100}>Exibir: 100 por página</option>
+                <option value={9999}>Exibir: Todos ({filteredExpenses.length})</option>
+              </select>
+            </div>
           </div>
 
           {/* Mobile Card Stack for Expenses */}
@@ -1168,11 +1347,21 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <span className="text-xs uppercase font-bold font-bold text-slate-400 block">Vencimento</span>
                       <span className="font-mono text-slate-800 font-semibold">{formatDateBR(exp.dataVencimento)}</span>
                     </div>
-                    <div className="col-span-2 pt-1 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-xs text-slate-500 font-medium">Valor Total</span>
-                      <span className="font-mono font-black text-sm text-slate-900">
-                        {formatCurrencyBRL(exp.valorCentavos)}
-                      </span>
+                    <div className="col-span-2 pt-1 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs text-slate-500 font-medium block">Valor Total</span>
+                        <span className="font-mono font-black text-sm text-slate-900">
+                          {formatCurrencyBRL(exp.valorCentavos)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openEditExpenseModal(exp)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1192,6 +1381,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <th className="py-3 px-4">Vencimento</th>
                     <th className="py-3 px-4">Valor</th>
                     <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1202,7 +1392,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         <td className="py-3 px-4 font-bold text-slate-900">{exp.descricao}</td>
                         <td className="py-3 px-4">
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-semibold">
-                            {exp.categoria.replace('_', ' ')}
+                            {exp.categoria.replace(/_/g, ' ')}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-slate-600">
@@ -1223,6 +1413,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             {exp.status}
                           </span>
                         </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openEditExpenseModal(exp)}
+                            title="Editar lançamento de despesa"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Editar</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -1232,10 +1433,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           </div>
 
           {filteredExpenses.length > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-              <span>
-                Mostrando <strong>{(safeExpensesPage - 1) * FINANCE_PAGE_SIZE + 1}–{Math.min(safeExpensesPage * FINANCE_PAGE_SIZE, filteredExpenses.length)}</strong> de <strong>{filteredExpenses.length}</strong> despesa(s)
-              </span>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 sm:pr-20 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>
+                  Mostrando <strong>{(safeExpensesPage - 1) * effectiveExpensesPageSize + 1}–{Math.min(safeExpensesPage * effectiveExpensesPageSize, filteredExpenses.length)}</strong> de <strong>{filteredExpenses.length}</strong> despesa(s)
+                </span>
+                <select
+                  aria-label="Registros por página (Despesas)"
+                  value={expensesPageSize}
+                  onChange={(e) => {
+                    setExpensesPageSize(Number(e.target.value));
+                    setExpensesPage(1);
+                  }}
+                  className="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-lg bg-slate-50 text-slate-700 cursor-pointer"
+                >
+                  <option value={10}>10 / pág</option>
+                  <option value={20}>20 / pág</option>
+                  <option value={50}>50 / pág</option>
+                  <option value={100}>100 / pág</option>
+                  <option value={9999}>Todos</option>
+                </select>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1479,13 +1697,84 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       )}
 
       {/* SUB-TAB: IRPF / CARNÊ-LEÃO */}
-      {activeSubTab === 'IRPF' && (
-        <div className="space-y-6">
+      {activeSubTab === 'IRPF' && (() => {
+        const monthsWithActivity = irpfReportData.meses.filter(
+          (m) => m.receitaBrutaCentavos > 0 || m.despesasLivroCaixaCentavos > 0
+        ).length;
+        const deductibleRatioPct =
+          irpfReportData.totais.receitaBrutaCentavos > 0
+            ? Math.min(
+                100,
+                Math.round(
+                  (irpfReportData.totais.despesasLivroCaixaCentavos /
+                    irpfReportData.totais.receitaBrutaCentavos) *
+                    100
+                )
+              )
+            : 0;
+
+        // Filtro Tabela 1: Meses
+        const filteredIrpfMonths = irpfReportData.meses.filter((m) => {
+          if (irpfMonthFilter === 'ALL') return true;
+          if (irpfMonthFilter === 'COM_MOVIMENTO') {
+            return m.receitaBrutaCentavos > 0 || m.despesasLivroCaixaCentavos > 0;
+          }
+          return String(m.mesNumero) === irpfMonthFilter;
+        });
+        const pagedIrpfMonths = paginateList(filteredIrpfMonths, irpfMonthsPage, irpfMonthsPageSize);
+
+        // Filtro Tabela 2: Alunos Pagantes (Fontes Pagadoras CPF)
+        const allIrpfPaymentMethods = Array.from(
+          new Set(irpfReportData.alunos.flatMap((a) => a.metodos || []))
+        ).sort();
+        const filteredIrpfStudents = irpfReportData.alunos
+          .filter((a) => {
+            if (irpfStudentsMethod !== 'ALL' && !(a.metodos || []).includes(irpfStudentsMethod)) {
+              return false;
+            }
+            const q = irpfStudentsSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              a.nome.toLowerCase().includes(q) ||
+              (a.cpf || '').toLowerCase().includes(q) ||
+              (a.telefone || '').toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => {
+            if (irpfStudentsSort === 'NOME_ASC') return a.nome.localeCompare(b.nome, 'pt-BR');
+            if (irpfStudentsSort === 'RECIBOS_DESC') return b.totalPagamentos - a.totalPagamentos;
+            return b.totalAnoCentavos - a.totalAnoCentavos;
+          });
+        const pagedIrpfStudents = paginateList(
+          filteredIrpfStudents,
+          irpfStudentsPage,
+          irpfStudentsPageSize
+        );
+
+        // Filtro Tabela 3: Livro-Caixa & Investimentos
+        const filteredIrpfDeductions = irpfReportData.despesasPorCategoria.filter((cat) => {
+          const q = irpfDeductionsSearch.trim().toLowerCase();
+          if (!q) return true;
+          return cat.categoria.replace(/_/g, ' ').toLowerCase().includes(q);
+        });
+        const pagedIrpfDeductions = paginateList(
+          filteredIrpfDeductions,
+          irpfDeductionsPage,
+          irpfDeductionsPageSize
+        );
+        const pagedIrpfInvestments = paginateList(
+          irpfReportData.investimentos,
+          irpfInvestmentsPage,
+          irpfInvestmentsPageSize
+        );
+
+        return (
+        <div className="space-y-5">
           {/* IRPF Header & Actions */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-slate-100 pb-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold shrink-0">
                     <ShieldCheck className="w-5 h-5 text-emerald-700" />
                   </div>
@@ -1497,7 +1786,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                  Apuração de rendimentos não-assalariados recebidos de pessoas físicas (alunos com CPF), deduções operacionais do Livro-Caixa (combustível, manutenção e taxas) e investimentos.
+                  Apuração de rendimentos não-assalariados recebidos de pessoas físicas (alunos com CPF), deduções operacionais do Livro-Caixa e investimentos.
                 </p>
               </div>
 
@@ -1508,7 +1797,12 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <button
                       key={year}
                       type="button"
-                      onClick={() => setIrpfYear(year)}
+                      onClick={() => {
+                        setIrpfYear(year);
+                        setIrpfMonthsPage(1);
+                        setIrpfStudentsPage(1);
+                        setIrpfDeductionsPage(1);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         irpfYear === year
                           ? 'bg-emerald-700 text-white shadow-xs'
@@ -1552,287 +1846,464 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             {/* Cards de Resumo Fiscal do Ano */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-xs uppercase font-bold font-bold text-slate-500 block">
+                <span className="text-[11px] uppercase font-bold text-slate-500 block">
                   1. Receita Bruta Anual (PF)
                 </span>
                 <p className="text-xl font-black text-slate-900 font-mono mt-1">
                   {formatCurrencyBRL(irpfReportData.totais.receitaBrutaCentavos)}
                 </p>
-                <span className="text-xs text-slate-500 mt-0.5 block">
-                  Total de rendimentos pagos por alunos
+                <span className="text-[11px] text-slate-500 mt-0.5 block">
+                  {irpfReportData.alunos.length} pagador(es) PF · {monthsWithActivity} mês(es) ativo(s)
                 </span>
               </div>
 
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-xs uppercase font-bold font-bold text-slate-500 block">
+                <span className="text-[11px] uppercase font-bold text-slate-500 block">
                   2. Despesas Livro-Caixa
                 </span>
                 <p className="text-xl font-black text-rose-700 font-mono mt-1">
                   {formatCurrencyBRL(irpfReportData.totais.despesasLivroCaixaCentavos)}
                 </p>
-                <span className="text-xs text-slate-500 mt-0.5 block">
-                  Deduções estritamente operacionais
+                <span className="text-[11px] text-slate-500 mt-0.5 block">
+                  {deductibleRatioPct}% da receita bruta dedutível
                 </span>
               </div>
 
-              <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
-                <span className="text-xs uppercase font-bold font-bold text-emerald-800 block">
+              <div className="bg-emerald-50/80 p-4 rounded-xl border border-emerald-200">
+                <span className="text-[11px] uppercase font-bold text-emerald-800 block">
                   3. Rendimento Líquido Tributável
                 </span>
                 <p className="text-xl font-black text-emerald-700 font-mono mt-1">
                   {formatCurrencyBRL(irpfReportData.totais.rendimentoLiquidoCentavos)}
                 </p>
-                <span className="text-xs text-emerald-800 mt-0.5 block font-semibold">
-                  Base de cálculo Carnê-Leão
+                <span className="text-[11px] text-emerald-800 mt-0.5 block font-semibold">
+                  Base de cálculo Carnê-Leão {irpfYear}
                 </span>
               </div>
 
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <span className="text-xs uppercase font-bold font-bold text-slate-500 block">
+                <span className="text-[11px] uppercase font-bold text-slate-500 block">
                   4. Investimentos Acumulados
                 </span>
                 <p className="text-xl font-black text-purple-700 font-mono mt-1">
                   {formatCurrencyBRL(irpfReportData.totais.totalInvestimentosCentavos)}
                 </p>
-                <span className="text-xs text-slate-500 mt-0.5 block">
-                  Reserva & renovação de frota
+                <span className="text-[11px] text-slate-500 mt-0.5 block">
+                  {irpfReportData.investimentos.length} plano(s) de reserva/frota
                 </span>
               </div>
             </div>
           </div>
 
-          {/* TABELA 1: APURAÇÃO MENSAL DO CARNÊ-LEÃO */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs space-y-3 p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-1">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-blue-600" />
-                  Apuração Mensal do Carnê-Leão (Ano-Calendário {irpfYear})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Mês a mês para preenchimento da ficha de Rendimentos do Trabalho Não-Assalariado no Carnê-Leão Web
-                </p>
-              </div>
-            </div>
+          {/* Navegação Segmentada das Seções do IRPF / Carnê-Leão */}
+          <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'MENSAL' as const, label: 'Apuração Mensal (Carnê-Leão)', icon: Calendar, badge: monthsWithActivity },
+              { id: 'ALUNOS' as const, label: 'Fontes Pagadoras (CPF)', icon: Users, badge: irpfReportData.alunos.length },
+              { id: 'LIVRO_CAIXA' as const, label: 'Livro-Caixa & Investimentos', icon: Fuel, badge: irpfReportData.despesasPorCategoria.length },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = irpfSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setIrpfSection(tab.id)}
+                  className={`flex-1 min-w-fit flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    active
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-emerald-200' : 'text-slate-400'}`} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${
+                      active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
-                    <tr>
-                      <th className="py-2.5 px-3">Mês</th>
-                      <th className="py-2.5 px-3 text-right">Receita Bruta (R$)</th>
-                      <th className="py-2.5 px-3 text-right">Livro-Caixa Dedutível (R$)</th>
-                      <th className="py-2.5 px-3 text-right">Líquido Tributável (R$)</th>
-                      <th className="py-2.5 px-3 text-center">Alunos Pagantes</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700 font-mono">
+          {/* SEÇÃO 1: APURAÇÃO MENSAL DO CARNÊ-LEÃO */}
+          {irpfSection === 'MENSAL' && (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs space-y-3.5 p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-blue-600" />
+                    Apuração Mensal do Carnê-Leão (Ano-Calendário {irpfYear})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Mês a mês para preenchimento da ficha de Rendimentos do Trabalho Não-Assalariado no Carnê-Leão Web
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Filtrar mês do Carnê-Leão"
+                    value={irpfMonthFilter}
+                    onChange={(e) => {
+                      setIrpfMonthFilter(e.target.value);
+                      setIrpfMonthsPage(1);
+                    }}
+                    className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+                  >
+                    <option value="ALL">Todos os 12 meses</option>
+                    <option value="COM_MOVIMENTO">Apenas meses com movimento ({monthsWithActivity})</option>
                     {irpfReportData.meses.map((m) => (
-                      <tr key={m.mesNumero} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">
-                          {m.mesNome}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-medium text-slate-800">
-                          {formatCurrencyBRL(m.receitaBrutaCentavos)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-rose-700">
-                          {formatCurrencyBRL(m.despesasLivroCaixaCentavos)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
-                          {formatCurrencyBRL(m.rendimentoLiquidoCentavos)}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-sans text-slate-600">
-                          {m.totalAlunosPagantes} alunos
-                        </td>
-                      </tr>
+                      <option key={m.mesNumero} value={String(m.mesNumero)}>
+                        {m.mesNome}
+                      </option>
                     ))}
-                    <tr className="bg-slate-100/80 font-bold border-t-2 border-slate-300 text-slate-900">
-                      <td className="py-3 px-3 font-sans">TOTAL ANUAL ({irpfYear})</td>
-                      <td className="py-3 px-3 text-right text-slate-900">
-                        {formatCurrencyBRL(irpfReportData.totais.receitaBrutaCentavos)}
-                      </td>
-                      <td className="py-3 px-3 text-right text-rose-700">
-                        {formatCurrencyBRL(irpfReportData.totais.despesasLivroCaixaCentavos)}
-                      </td>
-                      <td className="py-3 px-3 text-right text-emerald-800">
-                        {formatCurrencyBRL(irpfReportData.totais.rendimentoLiquidoCentavos)}
-                      </td>
-                      <td className="py-3 px-3 text-center font-sans text-slate-900">
-                        {irpfReportData.totais.totalAlunosAtendidos} atendidos
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                  </select>
+                </div>
               </div>
-            </div>
-          </div>
-
-          {/* TABELA 2: DISCRIMINAÇÃO INDIVIDUAL POR ALUNO (FONTE PAGADORA COM CPF) */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs space-y-3 p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-1">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Users className="w-4 h-4 text-emerald-600" />
-                  Discriminação Individual por Aluno (Fontes Pagadoras PF com CPF)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Exigência da Receita Federal: lançamento dos rendimentos individualizados por CPF do pagador
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-slate-500">
-                {irpfReportData.alunos.length} alunos pagantes cadastrados
-              </span>
-            </div>
-
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
-                    <tr>
-                      <th className="py-2.5 px-3">Nome do Aluno</th>
-                      <th className="py-2.5 px-3">CPF (Obrigatório RFB)</th>
-                      <th className="py-2.5 px-3">Telefone</th>
-                      <th className="py-2.5 px-3 text-right">Total Pago no Ano</th>
-                      <th className="py-2.5 px-3">Formas de Pagamento</th>
-                      <th className="py-2.5 px-3 text-center">Comprovantes</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {irpfReportData.alunos.map((aluno) => (
-                      <tr key={aluno.alunoId} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
-                          {aluno.nome}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-semibold text-blue-800 whitespace-nowrap">
-                          {aluno.cpf}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-mono">
-                          {aluno.telefone || '-'}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-black font-mono text-emerald-700 whitespace-nowrap">
-                          {formatCurrencyBRL(aluno.totalAnoCentavos)}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 text-xs">
-                          {aluno.metodos.join(', ')}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-mono">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-xs">
-                            {aluno.totalPagamentos} recibos
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {irpfReportData.alunos.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="py-6 text-center text-slate-400">
-                          Nenhum pagamento registrado no ano de {irpfYear}.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* TABELA 3: DESPESAS LIVRO-CAIXA & INVESTIMENTOS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Livro-Caixa Despesas */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Fuel className="w-4 h-4 text-amber-600" />
-                Despesas Dedutíveis do Livro-Caixa ({irpfYear})
-              </h3>
-              <p className="text-xs text-slate-500">
-                Gastos diretamente relacionados à prestação de aulas práticas do autônomo
-              </p>
 
               <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
-                    <tr>
-                      <th className="py-2 px-3">Categoria Operacional</th>
-                      <th className="py-2 px-3 text-center">Lançamentos</th>
-                      <th className="py-2 px-3 text-right">Total Dedutível</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {irpfReportData.despesasPorCategoria.map((cat) => (
-                      <tr key={cat.categoria} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">
-                          {cat.categoria.replace('_', ' ')}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-mono text-slate-600">
-                          {cat.quantidade}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold font-mono text-rose-700">
-                          {formatCurrencyBRL(cat.totalCentavos)}
-                        </td>
-                      </tr>
-                    ))}
-                    {irpfReportData.despesasPorCategoria.length === 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
                       <tr>
-                        <td colSpan={3} className="py-4 text-center text-slate-400">
-                          Nenhuma despesa dedutível registrada em {irpfYear}.
+                        <th className="py-2.5 px-3">Mês</th>
+                        <th className="py-2.5 px-3 text-right">Receita Bruta (R$)</th>
+                        <th className="py-2.5 px-3 text-right">Livro-Caixa Dedutível (R$)</th>
+                        <th className="py-2.5 px-3 text-right">Líquido Tributável (R$)</th>
+                        <th className="py-2.5 px-3 text-center">Alunos Pagantes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 font-mono">
+                      {pagedIrpfMonths.pageItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-6 text-center text-slate-400 font-sans">
+                            Nenhum mês encontrado com o filtro selecionado.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedIrpfMonths.pageItems.map((m) => (
+                          <tr key={m.mesNumero} className="hover:bg-slate-50/70">
+                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">
+                              {m.mesNome}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-medium text-slate-800">
+                              {formatCurrencyBRL(m.receitaBrutaCentavos)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-rose-700">
+                              {formatCurrencyBRL(m.despesasLivroCaixaCentavos)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
+                              {formatCurrencyBRL(m.rendimentoLiquidoCentavos)}
+                            </td>
+                            <td className="py-2.5 px-3 text-center font-sans text-slate-600">
+                              {m.totalAlunosPagantes} aluno(s)
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                      <tr className="bg-slate-100/80 font-bold border-t-2 border-slate-300 text-slate-900">
+                        <td className="py-3 px-3 font-sans">TOTAL ANUAL ({irpfYear})</td>
+                        <td className="py-3 px-3 text-right text-slate-900">
+                          {formatCurrencyBRL(irpfReportData.totais.receitaBrutaCentavos)}
+                        </td>
+                        <td className="py-3 px-3 text-right text-rose-700">
+                          {formatCurrencyBRL(irpfReportData.totais.despesasLivroCaixaCentavos)}
+                        </td>
+                        <td className="py-3 px-3 text-right text-emerald-800">
+                          {formatCurrencyBRL(irpfReportData.totais.rendimentoLiquidoCentavos)}
+                        </td>
+                        <td className="py-3 px-3 text-center font-sans text-slate-900">
+                          {irpfReportData.totais.totalAlunosAtendidos} atendido(s)
                         </td>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
 
-            {/* Investimentos & Reserva */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-purple-600" />
-                Planejamento Patrimonial & Investimentos
-              </h3>
-              <p className="text-xs text-slate-500">
-                Aportes realizados em reservas para manutenção e expansão de frotas
-              </p>
+              <ListPaginationBar
+                totalItems={filteredIrpfMonths.length}
+                currentPage={pagedIrpfMonths.safePage}
+                pageSize={irpfMonthsPageSize}
+                onPageChange={setIrpfMonthsPage}
+                onPageSizeChange={setIrpfMonthsPageSize}
+                itemLabel="mês(es)"
+                pageSizeOptions={[6, 12]}
+                compact
+              />
+            </div>
+          )}
+
+          {/* SEÇÃO 2: DISCRIMINAÇÃO INDIVIDUAL POR ALUNO (FONTE PAGADORA COM CPF) */}
+          {irpfSection === 'ALUNOS' && (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs space-y-3.5 p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-emerald-600" />
+                    Discriminação Individual por Aluno (Fontes Pagadoras PF com CPF)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Exigência da Receita Federal: lançamento dos rendimentos individualizados por CPF do pagador
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                  {filteredIrpfStudents.length} de {irpfReportData.alunos.length} pagador(es)
+                </span>
+              </div>
+
+              {/* Filtros da Tabela de Fontes Pagadoras */}
+              <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    aria-label="Buscar aluno pagador por nome, CPF ou telefone"
+                    type="text"
+                    placeholder="Buscar por nome do aluno, CPF ou telefone..."
+                    value={irpfStudentsSearch}
+                    onChange={(e) => {
+                      setIrpfStudentsSearch(e.target.value);
+                      setIrpfStudentsPage(1);
+                    }}
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-emerald-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+                  />
+                </div>
+                <select
+                  aria-label="Filtrar por forma de pagamento"
+                  value={irpfStudentsMethod}
+                  onChange={(e) => {
+                    setIrpfStudentsMethod(e.target.value);
+                    setIrpfStudentsPage(1);
+                  }}
+                  className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+                >
+                  <option value="ALL">Forma: Todas</option>
+                  {allIrpfPaymentMethods.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Ordenar fontes pagadoras"
+                  value={irpfStudentsSort}
+                  onChange={(e) => {
+                    setIrpfStudentsSort(e.target.value as any);
+                    setIrpfStudentsPage(1);
+                  }}
+                  className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
+                >
+                  <option value="VALOR_DESC">Maior valor pago</option>
+                  <option value="NOME_ASC">Ordem alfabética (A–Z)</option>
+                  <option value="RECIBOS_DESC">Mais recibos</option>
+                </select>
+              </div>
 
               <div className="border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
-                    <tr>
-                      <th className="py-2 px-3">Plano de Investimento</th>
-                      <th className="py-2 px-3 text-right">Acumulado</th>
-                      <th className="py-2 px-3 text-right">Meta</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {irpfReportData.investimentos.map((inv, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">
-                          {inv.titulo}
-                          <span className="block text-xs text-purple-700 uppercase font-mono">
-                            {inv.categoria.replace('_', ' ')}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold font-mono text-purple-700">
-                          {formatCurrencyBRL(inv.valorAcumuladoCentavos)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-500">
-                          {formatCurrencyBRL(inv.valorMetaCentavos)}
-                        </td>
-                      </tr>
-                    ))}
-                    {irpfReportData.investimentos.length === 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
                       <tr>
-                        <td colSpan={3} className="py-4 text-center text-slate-400">
-                          Nenhum investimento registrado.
-                        </td>
+                        <th className="py-2.5 px-3">Nome do Aluno</th>
+                        <th className="py-2.5 px-3">CPF (Obrigatório RFB)</th>
+                        <th className="py-2.5 px-3">Telefone</th>
+                        <th className="py-2.5 px-3 text-right">Total Pago no Ano</th>
+                        <th className="py-2.5 px-3">Formas de Pagamento</th>
+                        <th className="py-2.5 px-3 text-center">Comprovantes</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {pagedIrpfStudents.pageItems.map((aluno) => (
+                        <tr key={aluno.alunoId} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
+                            {aluno.nome}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-semibold text-blue-800 whitespace-nowrap">
+                            {aluno.cpf}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap font-mono">
+                            {aluno.telefone || '-'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-black font-mono text-emerald-700 whitespace-nowrap">
+                            {formatCurrencyBRL(aluno.totalAnoCentavos)}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 text-xs">
+                            {aluno.metodos.join(', ')}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-mono">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-xs">
+                              {aluno.totalPagamentos} recibo(s)
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {pagedIrpfStudents.pageItems.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="py-6 text-center text-slate-400">
+                            Nenhum pagamento encontrado para o filtro selecionado em {irpfYear}.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <ListPaginationBar
+                totalItems={filteredIrpfStudents.length}
+                currentPage={pagedIrpfStudents.safePage}
+                pageSize={irpfStudentsPageSize}
+                onPageChange={setIrpfStudentsPage}
+                onPageSizeChange={setIrpfStudentsPageSize}
+                itemLabel="pagador(es)"
+              />
+            </div>
+          )}
+
+          {/* SEÇÃO 3: DESPESAS LIVRO-CAIXA & INVESTIMENTOS */}
+          {irpfSection === 'LIVRO_CAIXA' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Livro-Caixa Despesas */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                      <Fuel className="w-4 h-4 text-amber-600" />
+                      Despesas Dedutíveis do Livro-Caixa ({irpfYear})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Gastos diretamente relacionados à prestação de aulas práticas do autônomo
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    aria-label="Filtrar categoria do Livro-Caixa"
+                    type="text"
+                    placeholder="Filtrar categoria dedutível..."
+                    value={irpfDeductionsSearch}
+                    onChange={(e) => {
+                      setIrpfDeductionsSearch(e.target.value);
+                      setIrpfDeductionsPage(1);
+                    }}
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-amber-600 focus:outline-none bg-slate-50/50 focus:bg-white"
+                  />
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
+                      <tr>
+                        <th className="py-2 px-3">Categoria Operacional</th>
+                        <th className="py-2 px-3 text-center">Lançamentos</th>
+                        <th className="py-2 px-3 text-right">Total Dedutível</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedIrpfDeductions.pageItems.map((cat) => (
+                        <tr key={cat.categoria} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">
+                            {cat.categoria.replace(/_/g, ' ')}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-mono text-slate-600">
+                            {cat.quantidade}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold font-mono text-rose-700">
+                            {formatCurrencyBRL(cat.totalCentavos)}
+                          </td>
+                        </tr>
+                      ))}
+                      {pagedIrpfDeductions.pageItems.length === 0 && (
+                        <tr>
+                          <td colSpan={3} className="py-4 text-center text-slate-400">
+                            Nenhuma despesa dedutível encontrada em {irpfYear}.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <ListPaginationBar
+                  totalItems={filteredIrpfDeductions.length}
+                  currentPage={pagedIrpfDeductions.safePage}
+                  pageSize={irpfDeductionsPageSize}
+                  onPageChange={setIrpfDeductionsPage}
+                  onPageSizeChange={setIrpfDeductionsPageSize}
+                  itemLabel="categoria(s)"
+                  compact
+                />
+              </div>
+
+              {/* Investimentos & Reserva */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-purple-600" />
+                    Planejamento Patrimonial & Investimentos
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Aportes realizados em reservas para manutenção e expansão de frotas
+                  </p>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
+                      <tr>
+                        <th className="py-2 px-3">Plano de Investimento</th>
+                        <th className="py-2 px-3 text-right">Acumulado</th>
+                        <th className="py-2 px-3 text-right">Meta</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pagedIrpfInvestments.pageItems.map((inv, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">
+                            {inv.titulo}
+                            <span className="block text-xs text-purple-700 uppercase font-mono">
+                              {inv.categoria.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold font-mono text-purple-700">
+                            {formatCurrencyBRL(inv.valorAcumuladoCentavos)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                            {formatCurrencyBRL(inv.valorMetaCentavos)}
+                          </td>
+                        </tr>
+                      ))}
+                      {pagedIrpfInvestments.pageItems.length === 0 && (
+                        <tr>
+                          <td colSpan={3} className="py-4 text-center text-slate-400">
+                            Nenhum investimento registrado.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <ListPaginationBar
+                  totalItems={irpfReportData.investimentos.length}
+                  currentPage={pagedIrpfInvestments.safePage}
+                  pageSize={irpfInvestmentsPageSize}
+                  onPageChange={setIrpfInvestmentsPage}
+                  onPageSizeChange={setIrpfInvestmentsPageSize}
+                  itemLabel="investimento(s)"
+                  compact
+                />
               </div>
             </div>
-          </div>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {/* MODAL: REGISTRAR PAGAMENTO */}
       {showPaymentModal && selectedAccountForPayment && (
@@ -1960,78 +2431,36 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
-              <h3 className="text-base font-bold text-slate-900">Lançar Nova Despesa</h3>
-              <button onClick={() => setShowNewExpenseModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
+              <h3 className="text-base font-bold text-slate-900">
+                {editingExpense ? 'Editar Lançamento de Despesa' : 'Lançar Nova Despesa'}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowNewExpenseModal(false);
+                  setEditingExpense(null);
+                }}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCreateExpense} className="mt-4 space-y-3.5 text-xs overflow-y-auto flex-1 pr-0.5">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Tipo de Manutenção / Despesa *
-                </label>
-                <select
-                  aria-label="Tipo de Manutenção / Despesa *"
-                  value={selectedMaintenanceType}
-                  onChange={(e) => handleMaintenanceTypeChange(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-amber-600 focus:outline-none font-medium"
-                >
-                  {EXPENSE_MAINTENANCE_ITEMS.map((item, idx) => (
-                    <option key={item.id} value={item.id}>
-                      {String(idx + 1).padStart(2, '0')}. {item.label}
-                    </option>
-                  ))}
-                  <option value={EXPENSE_OTHER_OPTION}>
-                    Outro (Digitar manualmente...)
-                  </option>
-                </select>
-              </div>
-
-              {selectedMaintenanceType === EXPENSE_OTHER_OPTION ? (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Digite o Tipo / Descrição da Despesa *
-                  </label>
-                  <input
-                    aria-label="Digite o Tipo / Descrição da Despesa *"
-                    type="text"
-                    required
-                    placeholder="Ex: Troca de retrovisor, polimento, estacionamento..."
-                    value={expenseForm.descricao}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, descricao: e.target.value })}
-                    className="w-full px-3 py-2 border border-amber-400 rounded-xl focus:border-amber-600 focus:outline-none bg-amber-50/30"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Detalhes / Complemento <span className="font-normal text-slate-500">(opcional)</span>
-                  </label>
-                  <input
-                    aria-label="Detalhes ou complemento da despesa"
-                    type="text"
-                    placeholder="Ex: Km 48.200, Posto Shell, Oficina Central..."
-                    value={expenseComplement}
-                    onChange={(e) => setExpenseComplement(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-amber-600 focus:outline-none"
-                  />
-                </div>
-              )}
-
+              {/* 1º: Categoria (filtra automaticamente os tipos abaixo) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Categoria *</label>
-                  <select aria-label="Categoria *"
+                  <label className="block font-semibold text-slate-700 mb-1">1. Categoria *</label>
+                  <select
+                    aria-label="Categoria *"
                     value={expenseForm.categoria}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, categoria: e.target.value as any })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    onChange={(e) => handleExpenseCategoryChange(e.target.value as ExpenseCategory)}
+                    className="w-full px-3 py-2 border border-amber-400 rounded-xl bg-amber-50/30 font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
                   >
                     <option value="COMBUSTIVEL">Combustível</option>
                     <option value="MANUTENCAO_VEICULO">Manutenção Veículo</option>
+                    <option value="ALIMENTACAO">Alimentação</option>
                     <option value="TAXAS_DETRAN">Taxas Detran / CFC</option>
                     <option value="SEGURO">Seguro</option>
-                    <option value="ALIMENTACAO">Alimentação</option>
                     <option value="MARKETING">Marketing & Anúncios</option>
                     <option value="SISTEMAS_TELEFONIA">Sistemas & Telefonia</option>
                     <option value="OUTROS">Outros</option>
@@ -2052,6 +2481,59 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </div>
               </div>
 
+              {/* 2º: Tipo correspondente à Categoria selecionada */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  2. Tipo de Manutenção / Despesa *
+                </label>
+                <select
+                  aria-label="Tipo de Manutenção / Despesa *"
+                  value={selectedMaintenanceType}
+                  onChange={(e) => handleMaintenanceTypeChange(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-amber-600 focus:outline-none font-medium"
+                >
+                  {getExpenseItemsByCategory(expenseForm.categoria).map((item, idx) => (
+                    <option key={item.id} value={item.id}>
+                      {String(idx + 1).padStart(2, '0')}. {item.label}
+                    </option>
+                  ))}
+                  <option value={EXPENSE_OTHER_OPTION}>
+                    Outro (Digitar manualmente...)
+                  </option>
+                </select>
+              </div>
+
+              {selectedMaintenanceType === EXPENSE_OTHER_OPTION ? (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Digite o Tipo / Descrição da Despesa *
+                  </label>
+                  <input
+                    aria-label="Digite o Tipo / Descrição da Despesa *"
+                    type="text"
+                    required
+                    placeholder="Ex: Troca de retrovisor, almoço com aluno, estacionamento..."
+                    value={expenseForm.descricao}
+                    onChange={(e) => setExpenseForm({ ...expenseForm, descricao: e.target.value })}
+                    className="w-full px-3 py-2 border border-amber-400 rounded-xl focus:border-amber-600 focus:outline-none bg-amber-50/30"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Detalhes / Complemento <span className="font-normal text-slate-500">(opcional)</span>
+                  </label>
+                  <input
+                    aria-label="Detalhes ou complemento da despesa"
+                    type="text"
+                    placeholder="Ex: Km 48.200, Posto Shell, Restaurante Central..."
+                    value={expenseComplement}
+                    onChange={(e) => setExpenseComplement(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Veículo Relacionado</label>
                 <select aria-label="Veículo Relacionado"
@@ -2070,14 +2552,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Data Vencimento</label>
-                  <input aria-label="Data Vencimento"
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {editingExpense ? 'Data de Lançamento (mantida)' : 'Data Vencimento'}
+                  </label>
+                  <input
+                    aria-label={editingExpense ? 'Data de Lançamento (mantida)' : 'Data Vencimento'}
                     type="date"
                     required
+                    disabled={Boolean(editingExpense)}
                     value={expenseForm.dataVencimento}
                     onChange={(e) => setExpenseForm({ ...expenseForm, dataVencimento: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className={`w-full px-3 py-2 border rounded-xl ${
+                      editingExpense
+                        ? 'border-slate-200 bg-slate-100 text-slate-600 font-mono cursor-not-allowed'
+                        : 'border-slate-300'
+                    }`}
                   />
+                  {editingExpense && (
+                    <p className="mt-1 text-[10px] text-slate-500 font-medium">
+                      A data original ({formatDateBR(editingExpense.dataVencimento)}) será preservada ao salvar.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Status</label>
@@ -2095,7 +2590,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowNewExpenseModal(false)}
+                  onClick={() => {
+                    setShowNewExpenseModal(false);
+                    setEditingExpense(null);
+                  }}
                   className="px-4 py-2 border border-slate-300 rounded-xl font-semibold cursor-pointer w-full sm:w-auto"
                 >
                   Cancelar
@@ -2104,7 +2602,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   type="submit"
                   className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold cursor-pointer w-full sm:w-auto"
                 >
-                  Salvar Despesa
+                  {editingExpense ? 'Salvar Alterações' : 'Salvar Despesa'}
                 </button>
               </div>
             </form>

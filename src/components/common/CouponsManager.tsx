@@ -17,6 +17,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { ListPaginationBar, paginateList } from './ListPaginationBar';
 import { db } from '../../lib/storage';
 import { getSaaSPlans } from '../../lib/saasPlans';
 import { describeCoupon, FREE_PERIOD_PRESETS, generateCouponCode, normalizeCouponCode } from '../../lib/coupons';
@@ -56,7 +57,7 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
   const [couponSearch, setCouponSearch] = useState('');
   const [couponStatusFilter, setCouponStatusFilter] = useState<'ALL' | 'ATIVOS' | 'INATIVOS'>('ALL');
   const [couponPage, setCouponPage] = useState(1);
-  const COUPONS_PAGE_SIZE = 10;
+  const [couponPageSize, setCouponPageSize] = useState(10);
 
   useEscapeKey(() => setShowModal(false), showModal);
 
@@ -112,11 +113,10 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
     });
   }, [coupons, couponSearch, couponStatusFilter]);
 
-  const totalCouponPages = Math.max(1, Math.ceil(filteredCoupons.length / COUPONS_PAGE_SIZE));
-  const safeCouponPage = Math.min(couponPage, totalCouponPages);
-  const paginatedCoupons = filteredCoupons.slice(
-    (safeCouponPage - 1) * COUPONS_PAGE_SIZE,
-    safeCouponPage * COUPONS_PAGE_SIZE
+  const { pageItems: paginatedCoupons, safePage: safeCouponPage } = paginateList(
+    filteredCoupons,
+    couponPage,
+    couponPageSize
   );
 
   const showFeedback = (text: string, type: 'success' | 'error' = 'success') => {
@@ -430,32 +430,14 @@ export const CouponsManager: React.FC<CouponsManagerProps> = ({ scope, currentUs
             );
           })}
         </div>
-        {filteredCoupons.length > COUPONS_PAGE_SIZE && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-            <span>
-              Mostrando <strong>{(safeCouponPage - 1) * COUPONS_PAGE_SIZE + 1}–{Math.min(safeCouponPage * COUPONS_PAGE_SIZE, filteredCoupons.length)}</strong> de <strong>{filteredCoupons.length}</strong> cupom(ns)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safeCouponPage <= 1}
-                onClick={() => setCouponPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Anterior
-              </button>
-              <span className="font-semibold text-slate-800">Página {safeCouponPage} de {totalCouponPages}</span>
-              <button
-                type="button"
-                disabled={safeCouponPage >= totalCouponPages}
-                onClick={() => setCouponPage((p) => Math.min(totalCouponPages, p + 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-              >
-                Próxima <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <ListPaginationBar
+          totalItems={filteredCoupons.length}
+          currentPage={safeCouponPage}
+          pageSize={couponPageSize}
+          onPageChange={setCouponPage}
+          onPageSizeChange={setCouponPageSize}
+          itemLabel="cupom(ns)"
+        />
         </>
       )}
 

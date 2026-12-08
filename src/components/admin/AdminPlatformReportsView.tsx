@@ -9,6 +9,7 @@ import {
   User,
   MessageSquare,
 } from 'lucide-react';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import {
   getPlatformReports,
   PLATFORM_REPORTS_UPDATED_EVENT,
@@ -31,6 +32,8 @@ export const AdminPlatformReportsView: React.FC<AdminPlatformReportsViewProps> =
   const [reports, setReports] = useState<PlatformReport[]>(() => getPlatformReports());
   const [syncing, setSyncing] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('TODOS');
+  const [reportsPage, setReportsPage] = useState<number>(1);
+  const [reportsPageSize, setReportsPageSize] = useState<number>(10);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<string>('');
 
@@ -129,9 +132,15 @@ export const AdminPlatformReportsView: React.FC<AdminPlatformReportsViewProps> =
             automaticamente com protocolo.
           </p>
         </div>
-      ) : (
+      ) : (() => {
+        const { pageItems: pagedReports, safePage: safeRepPage } = paginateList(
+          filtered,
+          reportsPage,
+          reportsPageSize
+        );
+        return (
         <div className="space-y-3">
-          {filtered.map((rep) => (
+          {pagedReports.map((rep) => (
             <article
               key={rep.id}
               className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3"
@@ -245,8 +254,17 @@ export const AdminPlatformReportsView: React.FC<AdminPlatformReportsViewProps> =
               </div>
             </article>
           ))}
+          <ListPaginationBar
+            totalItems={filtered.length}
+            currentPage={safeRepPage}
+            pageSize={reportsPageSize}
+            onPageChange={setReportsPage}
+            onPageSizeChange={setReportsPageSize}
+            itemLabel="denúncia(s)"
+          />
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

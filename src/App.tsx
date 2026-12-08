@@ -19,12 +19,18 @@ import {
   Minimize2,
   MapPin,
   Car,
-  Navigation
+  Navigation,
+  ChevronsLeft,
+  ChevronsRight,
+  Plus,
+  ChevronUp
 } from 'lucide-react';
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
 import { User, Organization, SaaSPlanType } from './types';
 import { Header } from './components/common/Header';
 import { InAppTurboAssistant } from './components/common/InAppTurboAssistant';
+import { PartnerNetworkView } from './components/instructor/PartnerNetworkView';
+import { getPartnerByUserId, PARTNER_DATA_UPDATED_EVENT } from './lib/partnerCommissions';
 import { TwoFactorModal } from './components/common/TwoFactorModal';
 import { AuditLogViewer } from './components/common/AuditLogViewer';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -92,6 +98,46 @@ export default function App() {
 
   // 2FA pending state
   const [pending2FAUser, setPending2FAUser] = useState<User | null>(null);
+  const [partnerFlagVersion, setPartnerFlagVersion] = useState(0);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('agd_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showAllSidebarItems, setShowAllSidebarItems] = useState<boolean>(false);
+  const [viewportMetrics, setViewportMetrics] = useState<{ width: number; height: number }>(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      setViewportMetrics({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('agd_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // fallback sem localStorage
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onPartnerUpdated = () => setPartnerFlagVersion((v) => v + 1);
+    window.addEventListener(PARTNER_DATA_UPDATED_EVENT, onPartnerUpdated);
+    return () => window.removeEventListener(PARTNER_DATA_UPDATED_EVENT, onPartnerUpdated);
+  }, []);
 
   // Modals & Public Site Navigation
   // Padrão na raiz (/) do app: abre DIRETO no Login para não impactar instrutores já ativos.
@@ -428,6 +474,9 @@ export default function App() {
       : Monitor;
 
   // Definição dos itens de navegação com flag essential para Modo Mobile Simplificado
+  const isPartnerUser = Boolean(
+    partnerFlagVersion >= 0 && currentUser && getPartnerByUserId(currentUser.id)?.ativo
+  );
   const allNavItems = [
     { id: 'DASHBOARD', label: 'Painel Geral', shortLabel: 'Início', icon: LayoutDashboard, moduleId: 'DASHBOARD', essential: true },
     { id: 'SCHEDULE', label: 'Agenda & Horários', shortLabel: 'Agenda', icon: Calendar, moduleId: 'SCHEDULE', essential: true },
@@ -435,12 +484,13 @@ export default function App() {
     { id: 'LESSON_CHECKIN', label: 'Check-in & Rota GPS', shortLabel: 'Check-in', icon: Navigation, moduleId: 'LESSON_CHECKIN_GPS', essential: true },
     { id: 'VEHICLES', label: 'Meus Veículos', shortLabel: 'Veículos', icon: Car, moduleId: 'VEHICLES', essential: true },
     { id: 'GEO_DEMAND', label: 'Mapa & Notificações', shortLabel: 'Mapa/Avisos', icon: MapPin, moduleId: 'DASHBOARD', essential: true },
+    ...(isPartnerUser ? [{ id: 'PARTNER_NETWORK', label: 'Parceiro & Comissões', shortLabel: 'Parceiro', icon: Shield, moduleId: 'DASHBOARD', essential: true }] : []),
     { id: 'WHATSAPP', label: 'Cobrança & PIX', shortLabel: 'Cobrar/PIX', icon: MessageSquare, moduleId: 'WHATSAPP', essential: true },
     { id: 'FINANCE', label: 'Finanças & DRE', shortLabel: 'Finanças', icon: DollarSign, moduleId: 'FINANCE_RECEIVABLES', essential: false },
     { id: 'FINANCIAL_HEALTH', label: 'Saúde Financeira', shortLabel: 'Saúde', icon: HeartPulse, moduleId: 'FINANCIAL_HEALTH', essential: false },
     { id: 'REPORTS', label: 'Relatórios Automáticos', shortLabel: 'Relatórios', icon: FileText, moduleId: 'REPORTS', essential: false },
     ...(isSuperAdmin ? [{ id: 'ADMIN', label: 'Console Master', shortLabel: 'Master', icon: Shield, moduleId: 'ADMIN', essential: true }] : [])
-  ].filter((item) => item.id === 'ADMIN' || canAccessModule(currentOrg, item.moduleId, currentUser));
+  ].filter((item) => item.id === 'ADMIN' || item.id === 'PARTNER_NETWORK' || canAccessModule(currentOrg, item.moduleId, currentUser));
 
   const visibleNavItems = isSimplified
     ? allNavItems.filter((item) => item.essential || item.id === activeTab)
@@ -484,50 +534,127 @@ export default function App() {
       <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-1 w-full print:p-0 print:m-0 print:max-w-none">
         <DataUpdateBar user={currentUser} />
 
-        <div className={!isStudent ? "workspace-layout" : ""}>
+        <div className={!isStudent ? `workspace-layout ${isSidebarCollapsed ? 'workspace-sidebar-collapsed' : ''}` : ""}>
         {/* Navigation Bar for Instructors and Admins - Always accessible in Full Mode or on Tablet/Desktop */}
-        {!isStudent && (
-          <aside className={`workspace-sidebar no-print ${isSimplified ? 'hidden md:block' : 'block'}`}>
-            <div className="px-4 pt-4 pb-3 hidden md:block"><p className="text-[10px] font-bold tracking-[0.18em] uppercase text-slate-400">Seu espaço de trabalho</p><p className="mt-1 text-sm font-semibold text-slate-800">Navegação</p></div>
-            <SmartScrollNav
-              ariaLabel="Menu de Navegação Principal"
-              className="workspace-nav"
-            >
-              {visibleNavItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`workspace-nav-item ${
-                      isActive
-                        ? 'workspace-nav-active'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-blue-400' : 'text-slate-500'}`} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+        {!isStudent && !isSidebarCollapsed && (() => {
+          const isDesktopSidebar = viewportMetrics.width >= 1024;
+          // Cada item ocupa ~54px (48px + 6px gap) + ~170px de cabeçalho/margens do topo
+          const maxItemsFitOnScreen = Math.max(5, Math.floor((viewportMetrics.height - 190) / 54));
+          const exceedsViewportHeight = isDesktopSidebar && visibleNavItems.length > maxItemsFitOnScreen;
+          const shouldTruncate = exceedsViewportHeight && !showAllSidebarItems;
 
-              {isSimplified && (
+          let renderedNavItems = visibleNavItems;
+          let hiddenItemsCount = 0;
+          if (shouldTruncate) {
+            const cut = Math.max(4, maxItemsFitOnScreen - 1);
+            const slice = visibleNavItems.slice(0, cut);
+            const activeItem = visibleNavItems.find((i) => i.id === activeTab);
+            if (activeItem && !slice.some((i) => i.id === activeItem.id)) {
+              slice[slice.length - 1] = activeItem;
+            }
+            renderedNavItems = slice;
+            hiddenItemsCount = Math.max(0, visibleNavItems.length - renderedNavItems.length);
+          }
+
+          return (
+            <aside className={`workspace-sidebar no-print ${isSimplified ? 'hidden md:block' : 'block'}`}>
+              <div className="px-3 pt-3 pb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 mb-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold tracking-[0.14em] uppercase text-slate-400">
+                    Seu espaço de trabalho
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-800">Navegação</p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setViewMode('FULL')}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-all whitespace-nowrap cursor-pointer touch-target shrink-0 ml-auto"
+                  onClick={toggleSidebarCollapsed}
+                  title="Recolher menu lateral"
+                  aria-label="Recolher menu lateral"
+                  aria-expanded={true}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 shadow-2xs transition-all cursor-pointer shrink-0"
                 >
-                  <LayoutGrid className="w-3.5 h-3.5 text-sky-600" />
-                  <span>+ Todos os Menus (Modo Normal)</span>
+                  <ChevronsLeft className="w-5 h-5 shrink-0" strokeWidth={2.4} />
                 </button>
-              )}
-            </SmartScrollNav>
-          </aside>
-        )}
+              </div>
+              <SmartScrollNav
+                ariaLabel="Menu de Navegação Principal"
+                className="workspace-nav"
+              >
+                {renderedNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`workspace-nav-item ${
+                        isActive
+                          ? 'workspace-nav-active'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-blue-400' : 'text-slate-500'}`} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                {shouldTruncate && hiddenItemsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSidebarItems(true)}
+                    className="workspace-nav-item justify-center bg-slate-50 hover:bg-blue-50 text-blue-700 border border-dashed border-blue-200 hover:border-blue-400 font-bold"
+                  >
+                    <Plus className="w-4 h-4 shrink-0 text-blue-600" strokeWidth={2.5} />
+                    <span>+ itens ({hiddenItemsCount})</span>
+                  </button>
+                )}
+
+                {exceedsViewportHeight && showAllSidebarItems && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSidebarItems(false)}
+                    className="workspace-nav-item justify-center bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 font-semibold"
+                  >
+                    <ChevronUp className="w-4 h-4 shrink-0 text-slate-500" />
+                    <span>Menos itens</span>
+                  </button>
+                )}
+
+                {isSimplified && (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('FULL')}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-all whitespace-nowrap cursor-pointer touch-target shrink-0 ml-auto"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-sky-600" />
+                    <span>+ Todos os Menus (Modo Normal)</span>
+                  </button>
+                )}
+              </SmartScrollNav>
+            </aside>
+          );
+        })()}
 
         <section className="workspace-content min-w-0">
+        {!isStudent && isSidebarCollapsed && (
+          <div className="no-print mb-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              title="Expandir menu lateral"
+              aria-label="Expandir menu lateral"
+              aria-expanded={false}
+              className="w-10 h-10 inline-flex items-center justify-center rounded-xl bg-slate-900 hover:bg-blue-700 text-white border border-slate-800 hover:border-blue-600 shadow-sm transition-all cursor-pointer shrink-0"
+            >
+              <ChevronsRight className="w-5 h-5 shrink-0" strokeWidth={2.5} />
+            </button>
+            <span className="text-xs font-semibold text-slate-500 truncate">
+              {visibleNavItems.find((i) => i.id === activeTab)?.label || 'Navegação'}
+            </span>
+          </div>
+        )}
         {/* Content based on Role & Active Tab */}
         {isStudent ? (
           <StudentPortal
@@ -587,6 +714,10 @@ export default function App() {
 
             {activeTab === 'GEO_DEMAND' && (
               <InstructorGeoDemandView currentOrg={currentOrg!} currentUser={currentUser} />
+            )}
+
+            {activeTab === 'PARTNER_NETWORK' && (
+              <PartnerNetworkView currentUser={currentUser} />
             )}
 
             {activeTab === 'WHATSAPP' && (

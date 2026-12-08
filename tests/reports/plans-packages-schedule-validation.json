@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-12-06T19:28:16.756Z",
+  "executedAt": "2026-12-08T02:40:45.609Z",
   "total": 9,
   "passed": 9,
   "failed": 0,
@@ -24,7 +24,7 @@
       "suite": "Agenda & Horários",
       "name": "Liberação de horários em lote persiste e aparece para o aluno agendar",
       "status": "PASS",
-      "details": "2 horários livres em 2026-12-11 (08:00 e 09:00) visíveis ao aluno; bloqueado oculto."
+      "details": "2 horários livres em 2026-12-13 (08:00 e 09:00) visíveis ao aluno; bloqueado oculto."
     },
     {
       "id": 4,
@@ -38,7 +38,7 @@
       "suite": "Agenda & Horários",
       "name": "Aluno agenda aula em horário liberado e aula persiste para aluno e instrutor",
       "status": "PASS",
-      "details": "Aula 2026-12-11 08:00–08:50 gravada, visível em ambos os perfis e conflito duplicado bloqueado."
+      "details": "Aula 2026-12-13 08:00–08:50 gravada, visível em ambos os perfis e conflito duplicado bloqueado."
     },
     {
       "id": 6,

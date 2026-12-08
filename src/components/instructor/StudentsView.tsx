@@ -36,6 +36,7 @@ import {
   AlertCircle,
   FileCheck2
 } from 'lucide-react';
+import { ListPaginationBar } from '../common/ListPaginationBar';
 import { db } from '../../lib/storage';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
@@ -1029,49 +1030,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       )}
 
       {/* Pagination Bar */}
-      {filteredStudents.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <span>
-              Mostrando <strong className="text-slate-900">{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredStudents.length)}</strong> de <strong className="text-slate-900">{filteredStudents.length}</strong> aluno(s)
-            </span>
-            <select
-              aria-label="Itens por página"
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className="px-2 py-1 border border-slate-300 rounded-lg bg-slate-50 font-semibold text-slate-700 cursor-pointer"
-            >
-              <option value={10}>10 / pág</option>
-              <option value={20}>20 / pág</option>
-              <option value={50}>50 / pág</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>Anterior</span>
-            </button>
-            <span className="font-semibold text-slate-800 px-1">
-              Página {safePage} de {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-            >
-              <span>Próxima</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+      <ListPaginationBar
+        totalItems={filteredStudents.length}
+        currentPage={safePage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="aluno(s)"
+      />
 
       {/* STUDENT DETAIL MODAL */}
       {activeStudent && editingSkills && (

@@ -41,6 +41,7 @@ import {
   Ticket,
   Navigation
 } from 'lucide-react';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db, CadastrosIntegrityReport, seedDemoData } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { getPlanDetails, SAAS_PLANS } from '../../lib/saasPlans';
@@ -63,6 +64,7 @@ import { CouponsManager } from '../common/CouponsManager';
 import { AdminStudentLeadsView } from './AdminStudentLeadsView';
 import { AdminPlatformReportsView } from './AdminPlatformReportsView';
 import { AdminReviewsManagerView } from './AdminReviewsManagerView';
+import { AdminPartnersModuleView } from './AdminPartnersModuleView';
 import { getPlatformReports, PLATFORM_REPORTS_UPDATED_EVENT } from '../../lib/platformReports';
 
 interface AdminMasterPanelProps {
@@ -101,14 +103,14 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
     return () => window.removeEventListener(PLATFORM_REPORTS_UPDATED_EVENT, syncCount);
   }, []);
 
-  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'DENUNCIAS' | 'AVALIACOES' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
+  const [activeSubTab, setActiveSubTab] = useState<'VERIFICADOR' | 'ORGS' | 'MASTERS' | 'DEMANDAS' | 'DENUNCIAS' | 'AVALIACOES' | 'PARCEIROS' | 'PLANS' | 'COUPONS' | 'MAINTENANCE' | 'SUPABASE_LIVE'>(
     () => (isSimplified ? 'ORGS' : 'VERIFICADOR')
   );
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('TODOS');
   const [filterPlan, setFilterPlan] = useState<string>('TODOS');
   const [orgsPage, setOrgsPage] = useState<number>(1);
-  const ORGS_PAGE_SIZE = 10;
+  const [orgsPageSize, setOrgsPageSize] = useState<number>(10);
   const [resetSuccess, setResetSuccess] = useState<boolean>(false);
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [expandedInstructorId, setExpandedInstructorId] = useState<string | null>(null);
@@ -311,11 +313,10 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
 
     return matchesSearch && matchesStatus && matchesPlan;
   });
-  const totalOrgPages = Math.max(1, Math.ceil(filteredOrganizations.length / ORGS_PAGE_SIZE));
-  const safeOrgPage = Math.min(orgsPage, totalOrgPages);
-  const paginatedOrganizations = filteredOrganizations.slice(
-    (safeOrgPage - 1) * ORGS_PAGE_SIZE,
-    safeOrgPage * ORGS_PAGE_SIZE
+  const { pageItems: paginatedOrganizations, safePage: safeOrgPage } = paginateList(
+    filteredOrganizations,
+    orgsPage,
+    orgsPageSize
   );
 
   return (
@@ -533,6 +534,18 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
         >
           <Sparkles className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
           <span>Avaliações &amp; Site</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('PARCEIROS')}
+          className={`flex items-center justify-center lg:flex-1 gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-xs xl:text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            activeSubTab === 'PARCEIROS'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <DollarSign className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+          <span>Parceiros</span>
         </button>
 
         {(!isSimplified || activeSubTab === 'PLANS') && (
@@ -1157,32 +1170,14 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
             </div>
           </div>
 
-          {filteredOrganizations.length > ORGS_PAGE_SIZE && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-              <span>
-                Mostrando <strong>{(safeOrgPage - 1) * ORGS_PAGE_SIZE + 1}–{Math.min(safeOrgPage * ORGS_PAGE_SIZE, filteredOrganizations.length)}</strong> de <strong>{filteredOrganizations.length}</strong> organização(ões)
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safeOrgPage <= 1}
-                  onClick={() => setOrgsPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                >
-                  Anterior
-                </button>
-                <span className="font-semibold text-slate-800">Página {safeOrgPage} de {totalOrgPages}</span>
-                <button
-                  type="button"
-                  disabled={safeOrgPage >= totalOrgPages}
-                  onClick={() => setOrgsPage((p) => Math.min(totalOrgPages, p + 1))}
-                  className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                >
-                  Próxima
-                </button>
-              </div>
-            </div>
-          )}
+          <ListPaginationBar
+            totalItems={filteredOrganizations.length}
+            currentPage={safeOrgPage}
+            pageSize={orgsPageSize}
+            onPageChange={setOrgsPage}
+            onPageSizeChange={setOrgsPageSize}
+            itemLabel="organização(ões)"
+          />
         </div>
       )}
 
@@ -1415,6 +1410,11 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
       {/* TAB: AVALIAÇÕES DE INSTRUTORES & DEPOIMENTOS DO SITE (MASTER) */}
       {activeSubTab === 'AVALIACOES' && (
         <AdminReviewsManagerView />
+      )}
+
+      {/* TAB: PARCEIROS, COMISSIONAMENTO 10%, PONTOS E CONTÁBIL (MASTER) */}
+      {activeSubTab === 'PARCEIROS' && (
+        <AdminPartnersModuleView currentUserName={currentUser.nome} />
       )}
 
       {/* TAB 3: PLANOS SAAS & MÓDULOS */}

@@ -4111,6 +4111,42 @@ export const db = {
     this.addAuditLog(expense.organizacaoId, actorId, 'CRIAR_DESPESA', 'Despesa', expense.id, `${expense.descricao} - R$ ${(expense.valorCentavos / 100).toFixed(2)}`);
   },
 
+  updateExpense(expense: Expense, actorId: string): { success: boolean; error?: string } {
+    const list = readList<Expense>(STORAGE_KEYS.EXPENSES);
+    const idx = list.findIndex((e) => e.id === expense.id && e.organizacaoId === expense.organizacaoId);
+    if (idx === -1) {
+      return { success: false, error: 'Lançamento de despesa não encontrado.' };
+    }
+    const existing = list[idx];
+    // Mantém obrigatoriamente a data original de lançamento ao salvar edições
+    const updated: Expense = {
+      ...existing,
+      descricao: expense.descricao.trim(),
+      categoria: expense.categoria,
+      veiculoId: expense.veiculoId || undefined,
+      valorCentavos: expense.valorCentavos,
+      dataVencimento: existing.dataVencimento,
+      dataPagamento:
+        expense.status === 'PAGA'
+          ? existing.dataPagamento || existing.dataVencimento
+          : undefined,
+      status: expense.status,
+      comprovanteUrl: expense.comprovanteUrl ?? existing.comprovanteUrl,
+    };
+    list[idx] = updated;
+    writeList(STORAGE_KEYS.EXPENSES, list);
+    supabaseAdapter.saveExpense(updated).catch(console.error);
+    this.addAuditLog(
+      updated.organizacaoId,
+      actorId,
+      'EDITAR_DESPESA',
+      'Despesa',
+      updated.id,
+      `${updated.descricao} [${updated.categoria}] - R$ ${(updated.valorCentavos / 100).toFixed(2)} (data mantida: ${updated.dataVencimento})`
+    );
+    return { success: true };
+  },
+
   // Investments
   getInvestments(orgId: string): Investment[] {
     return readList<Investment>(STORAGE_KEYS.INVESTMENTS).filter((i) => i.organizacaoId === orgId);

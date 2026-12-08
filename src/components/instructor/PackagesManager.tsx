@@ -23,6 +23,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db } from '../../lib/storage';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatCurrencyBRL } from '../../lib/validation';
@@ -69,7 +70,7 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'LIST' | 'CARDS'>('LIST');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const PAGE_SIZE = 10;
+  const [pageSize, setPageSize] = useState<number>(10);
 
   const activeCategories = Array.from(new Set(packages.map((p) => p.categoriaCnh).filter(Boolean)));
   const filteredPackages = packages.filter((pkg) => {
@@ -84,9 +85,7 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
     }
     return true;
   });
-  const totalPages = Math.max(1, Math.ceil(filteredPackages.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedPackages = filteredPackages.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const { pageItems: paginatedPackages, safePage } = paginateList(filteredPackages, currentPage, pageSize);
 
   const [form, setForm] = useState<{
     nome: string;
@@ -570,32 +569,14 @@ export const PackagesManager: React.FC<PackagesManagerProps> = ({
       </div>
       )}
 
-      {filteredPackages.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200 text-xs text-slate-600">
-          <span>
-            Mostrando <strong>{(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredPackages.length)}</strong> de <strong>{filteredPackages.length}</strong> pacote(s)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Anterior
-            </button>
-            <span className="font-semibold text-slate-800">Página {safePage} de {totalPages}</span>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-            >
-              Próxima <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+      <ListPaginationBar
+        totalItems={filteredPackages.length}
+        currentPage={safePage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="pacote(s)"
+      />
 
       {/* Package Creation/Edit Modal */}
       {showModal && (

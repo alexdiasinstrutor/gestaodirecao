@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, FileText, Lock, Download, AlertCircle, X, Search, CheckCircle2 } from 'lucide-react';
 import { AuditLog } from '../../types';
+import { ListPaginationBar, paginateList } from './ListPaginationBar';
 import { db } from '../../lib/storage';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
@@ -12,6 +13,8 @@ interface AuditLogViewerProps {
 export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }) => {
   useEscapeKey(onClose);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [logsPage, setLogsPage] = useState<number>(1);
+  const [logsPageSize, setLogsPageSize] = useState<number>(20);
   const [activeTab, setActiveTab] = useState<'AUDIT' | 'LGPD_RIGHTS'>('AUDIT');
   const [exportSuccess, setExportSuccess] = useState<boolean>(false);
 
@@ -26,6 +29,11 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }
       log.entidade.toLowerCase().includes(term)
     );
   });
+  const { pageItems: paginatedLogs, safePage: safeLogsPage } = paginateList(
+    filteredLogs,
+    logsPage,
+    logsPageSize
+  );
 
   const handleExportDataSubject = () => {
     const exportBundle = {
@@ -119,7 +127,10 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }
                     type="text"
                     placeholder="Buscar ação, autor ou detalhe..."
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value);
+                      setLogsPage(1);
+                    }}
                     className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 rounded-xl focus:border-blue-500 focus:outline-none"
                   />
                 </div>
@@ -147,7 +158,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }
                     Nenhum registro de auditoria encontrado.
                   </div>
                 ) : (
-                  filteredLogs.map((log) => (
+                  paginatedLogs.map((log) => (
                     <div key={log.id} className="p-3 bg-white border border-slate-200 rounded-xl space-y-1.5 shadow-2xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-mono text-xs font-semibold border border-blue-200">
@@ -190,7 +201,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }
                           </td>
                         </tr>
                       ) : (
-                        filteredLogs.map((log) => (
+                        paginatedLogs.map((log) => (
                           <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                             <td className="py-2 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
                               {new Date(log.timestamp).toLocaleString('pt-BR')}
@@ -216,6 +227,15 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ orgId, onClose }
                   </table>
                 </div>
               </div>
+              <ListPaginationBar
+                totalItems={filteredLogs.length}
+                currentPage={safeLogsPage}
+                pageSize={logsPageSize}
+                onPageChange={setLogsPage}
+                onPageSizeChange={setLogsPageSize}
+                itemLabel="registro(s) de auditoria"
+                compact
+              />
             </>
           ) : (
             <div className="space-y-4 text-xs text-slate-700">

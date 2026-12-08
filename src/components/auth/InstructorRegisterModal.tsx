@@ -29,6 +29,11 @@ import {
   SaaSPlanDefinition
 } from '../../lib/saasPlans';
 import { normalizeCouponCode, buildPlatformSubscription, CouponDiscountResult } from '../../lib/coupons';
+import {
+  getPartnerByCode,
+  normalizeReferralCode,
+  registerPartnerReferral,
+} from '../../lib/partnerCommissions';
 import { signInWithGoogleOAuth } from '../../lib/supabaseClient';
 
 interface InstructorRegisterModalProps {
@@ -75,6 +80,12 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
   const [appliedCoupon, setAppliedCoupon] = useState<any | null>(null);
   const [couponResult, setCouponResult] = useState<CouponDiscountResult | null>(null);
   const [couponError, setCouponError] = useState<string>('');
+  const [referralCode, setReferralCode] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return normalizeReferralCode(params.get('indicacao') || params.get('ref') || '');
+  });
+  const matchedPartner = referralCode ? getPartnerByCode(referralCode) : null;
   const [couponSuccess, setCouponSuccess] = useState<string>('');
 
   const [formData, setFormData] = useState({
@@ -299,6 +310,25 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
       await db.createOrganizationAsync(newOrg);
       await db.createUserAsync(newUser);
 
+      // Se o novo instrutor veio por Código de Indicação de Parceiro, registra na rede do parceiro (com anti-fraude)
+      if (matchedPartner) {
+        try {
+          await registerPartnerReferral({
+            codigoIndicacao: matchedPartner.codigoIndicacao,
+            instrutorId: newUser.id,
+            instrutorNome: newUser.nome,
+            instrutorCidadeUf: `${newUser.cidade || ''}/${newUser.estado || 'MG'}`.replace(/^\/+/, ''),
+            instrutorCpf: formData.cpf,
+            instrutorTelefone: newUser.telefone || '',
+            instrutorEmail: newUser.email,
+            planoContratado: selectedPlanId,
+            valorMensalidadeCentavos: newOrg.valorMensalidadeCentavos || selectedPlanDef.precoSugeridoMensalCentavos,
+          });
+        } catch {
+          // Não bloqueia o cadastro do instrutor se a indicação for rejeitada por auto-indicação/duplicidade
+        }
+      }
+
       // Se utilizou cupom, registra o resgate oficial
       if (appliedCoupon) {
         db.redeemCoupon(
@@ -499,6 +529,34 @@ export const InstructorRegisterModal: React.FC<InstructorRegisterModalProps> = (
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Código de Indicação de Parceiro (Exclusivo para Cadastro de Instrutor) */}
+              <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-indigo-950 text-xs">
+                    Foi indicado por um Instrutor Parceiro? (Opcional)
+                  </span>
+                  {matchedPartner && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                      ✓ Parceiro: {matchedPartner.nome}
+                    </span>
+                  )}
+                </div>
+                <input
+                  aria-label="Código de Indicação do Parceiro"
+                  type="text"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(normalizeReferralCode(e.target.value))}
+                  placeholder="Ex: PARC-ALEX-7K9P"
+                  maxLength={24}
+                  className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                {referralCode && !matchedPartner && (
+                  <p className="text-[11px] text-amber-800 font-semibold">
+                    Código não encontrado ou inativo. Verifique com o parceiro ou deixe em branco.
+                  </p>
+                )}
               </div>
 
               {/* Área de Cupom de Desconto */}

@@ -31,6 +31,7 @@ import {
   FileCheck2,
   Download
 } from 'lucide-react';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db, syncFromSupabase } from '../../lib/storage';
 import { canAccessModule } from '../../lib/saasPlans';
 import { LessonCheckinView } from '../common/LessonCheckinView';
@@ -67,7 +68,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   onSwitchToFullMode
 }) => {
   const orgId = currentOrg.id;
-  const [studentMobileTab, setStudentMobileTab] = useState<'BOOK' | 'PIX' | 'PROGRESS'>('BOOK');
+  const [activeSection, setActiveSection] = useState<'OVERVIEW' | 'SCHEDULE' | 'FINANCE' | 'PROGRESS'>('OVERVIEW');
+  const [lessonStatusFilter, setLessonStatusFilter] = useState<'TODAS' | 'AGENDADA' | 'CONCLUIDA' | 'CANCELADA'>('TODAS');
+  const [lessonsPage, setLessonsPage] = useState<number>(1);
+  const [lessonsPageSize, setLessonsPageSize] = useState<number>(10);
+  const [accountsPage, setAccountsPage] = useState<number>(1);
+  const [accountsPageSize, setAccountsPageSize] = useState<number>(10);
+  const [receiptsPage, setReceiptsPage] = useState<number>(1);
+  const [receiptsPageSize, setReceiptsPageSize] = useState<number>(10);
   const [showCheckinView, setShowCheckinView] = useState<boolean>(false);
   const [checkinInitialTab, setCheckinInitialTab] = useState<'OPERACAO' | 'RELATORIO'>('OPERACAO');
   const [portalVersion, setPortalVersion] = useState<number>(0);
@@ -269,7 +277,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   };
 
   const handleRescheduleFromNotification = async (notif: StudentNotification) => {
-    setStudentMobileTab('BOOK');
+    setActiveSection('SCHEDULE');
     if (upcomingDatesWithFreeSlots.length > 0) {
       setScheduleDate(upcomingDatesWithFreeSlots[0].date);
     }
@@ -309,6 +317,64 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     const offset = Math.max(0, (Number(student?.aulasCumpridas) || 0) - done.length);
     return done.map((l, i) => ({ lesson: l, numero: offset + i + 1 })).reverse();
   }, [lessons, student?.aulasCumpridas]);
+
+  // Métricas derivadas para os KPIs e destaques da Dashboard do Aluno
+  const upcomingScheduledLessons = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    return lessons
+      .filter((l) => l.status === 'AGENDADA' && l.data >= todayStr)
+      .sort((a, b) => `${a.data}_${a.horaInicio}`.localeCompare(`${b.data}_${b.horaInicio}`));
+  }, [lessons]);
+
+  const nextScheduledLesson = upcomingScheduledLessons[0] || null;
+
+  const filteredLessons = useMemo(() => {
+    const sorted = [...lessons].sort((a, b) =>
+      `${b.data}_${b.horaInicio}`.localeCompare(`${a.data}_${a.horaInicio}`)
+    );
+    if (lessonStatusFilter === 'TODAS') return sorted;
+    return sorted.filter((l) => l.status === lessonStatusFilter);
+  }, [lessons, lessonStatusFilter]);
+
+  const pendingAccounts = useMemo(
+    () => accounts.filter((a) => a.saldoDevedorCentavos > 0),
+    [accounts]
+  );
+
+  const totalPendingCentavos = useMemo(
+    () => pendingAccounts.reduce((acc, a) => acc + (a.saldoDevedorCentavos || 0), 0),
+    [pendingAccounts]
+  );
+
+  const totalPaidCentavos = useMemo(
+    () => accounts.reduce((acc, a) => acc + Math.max(0, (a.valorTotalCentavos || 0) - (a.saldoDevedorCentavos || 0)), 0),
+    [accounts]
+  );
+
+  const averageSkillScore = useMemo(() => {
+    if (!student?.habilidades) return 0;
+    const h = student.habilidades;
+    const vals = [
+      h.baliza,
+      h.controleEmbreagem,
+      h.transitoPesado,
+      h.conversoesCruzamentos,
+      h.rodoviaVelocidade,
+      h.sinalizacaoPreferencia,
+      h.posturaDefensiva,
+      h.simuladoExame,
+    ].map((v) => Number(v) || 0);
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }, [student?.habilidades]);
+
+  const instructorWhatsAppUrl = useMemo(() => {
+    const phone = (instructor?.telefone || currentOrg.telefone || '').replace(/\D/g, '');
+    if (phone.length < 10) return null;
+    return buildWhatsAppLink(
+      phone,
+      `Olá ${instructor?.nome || 'Instrutor'}, sou ${student?.nome || currentUser.nome} (Portal do Aluno Gestão AD).`
+    );
+  }, [instructor?.telefone, instructor?.nome, currentOrg.telefone, student?.nome, currentUser.nome]);
 
   const handleBookLesson = (e: React.FormEvent) => {
     e.preventDefault();
@@ -571,80 +637,227 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ContractReminder student={student} user={currentUser} />
-      {/* Student Welcome Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl p-6 shadow-xl border border-slate-800">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
-                <Car className="w-5 h-5" />
-              </span>
-              <span className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
+
+      {/* HERO BANNER REDESENHADO — HIERARQUIA LIMPA + PRÓXIMA AULA + AÇÕES RÁPIDAS */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800/80">
+        <div className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-sky-500/10 blur-3xl" />
+
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          {/* Esquerda: Saudação + Instrutor + Ações */}
+          <div className="space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold tracking-wide uppercase">
+                <Car className="w-3.5 h-3.5" />
                 Portal do Aluno · CNH {student.categoriaCnh}
               </span>
+              <button
+                type="button"
+                onClick={handleManualSync}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                title="Sincronizar horários e dados com seu instrutor"
+              >
+                <RefreshCw className={`w-3 h-3 text-emerald-300 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span>{isSyncing ? 'Atualizando...' : 'Atualizar'}</span>
+              </button>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
-              Bem-vindo(a), {student.nome}! 🚗💨
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
-              Instrutor Responsável: <strong className="text-white">{instructor?.nome || 'Carlos Eduardo'}</strong> ({instructor?.telefone || '(11) 98765-4321'}).
-            </p>
-            {hasCheckinModule && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckinInitialTab('OPERACAO');
-                    setShowCheckinView(true);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold rounded-xl shadow-md transition-colors cursor-pointer"
-                >
-                  <Navigation className="w-4 h-4" />
-                  <span>Iniciar Check-in de Aula (GPS)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckinInitialTab('RELATORIO');
-                    setShowCheckinView(true);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
-                >
-                  <Clock className="w-4 h-4 text-emerald-300" />
-                  <span>Ver Meus Percursos & Mapas</span>
-                </button>
+
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                Olá, {student.nome.split(' ')[0]}!
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-300">
+                <span>
+                  Instrutor: <strong className="text-white">{instructor?.nome || 'Não vinculado'}</strong>
+                </span>
+                {instructorWhatsAppUrl && (
+                  <a
+                    href={instructorWhatsAppUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200 font-semibold underline-offset-2 hover:underline"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>Falar no WhatsApp</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveSection('SCHEDULE')}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold rounded-xl shadow-md transition-colors cursor-pointer"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Agendar Nova Aula</span>
+              </button>
+              {hasCheckinModule && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckinInitialTab('OPERACAO');
+                      setShowCheckinView(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Navigation className="w-4 h-4 text-emerald-300" />
+                    <span>Check-in GPS</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckinInitialTab('RELATORIO');
+                      setShowCheckinView(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-slate-100 border border-white/15 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4 text-sky-300" />
+                    <span>Meus Percursos</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Direita: Destaque da Próxima Aula + Progresso */}
+          <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 p-4 sm:min-w-[290px] lg:max-w-[340px] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5" />
+                Próxima Aula
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-mono font-bold text-white">
+                {progressPercent}% concluído
+              </span>
+            </div>
+
+            {nextScheduledLesson ? (
+              <div className="space-y-0.5">
+                <p className="text-base sm:text-lg font-extrabold text-white font-mono">
+                  {formatDateBR(nextScheduledLesson.data)} · {nextScheduledLesson.horaInicio}
+                </p>
+                <p className="text-xs text-slate-200 truncate">{nextScheduledLesson.topico}</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-white">Nenhuma aula agendada</p>
+                <p className="text-[11px] text-slate-300">
+                  {upcomingDatesWithFreeSlots.length > 0
+                    ? `${upcomingDatesWithFreeSlots.length} data(s) livre(s) na agenda do instrutor.`
+                    : 'Consulte a aba Agenda & Aulas para novos horários.'}
+                </p>
               </div>
             )}
-          </div>
 
-          <div className="bg-white/10 backdrop-blur-md px-4 sm:px-5 py-3 rounded-2xl border border-white/10 text-left md:text-right">
-            <span className="text-xs text-emerald-300 font-semibold block">Carga Horária Obrigatória</span>
-            <span className="text-xl sm:text-2xl font-extrabold font-mono text-white">
-              {student.aulasCumpridas} / {student.totalAulasContratadas} Aulas
-            </span>
-            <span className="text-xs text-slate-200 font-medium block mt-0.5">{progressPercent}% do curso prático concluído</span>
+            <div className="pt-1">
+              <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                <span>Carga horária prática</span>
+                <span className="font-mono font-bold text-white">
+                  {student.aulasCumpridas} / {student.totalAulasContratadas} aulas
+                </span>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-emerald-400 to-teal-300 h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="mt-5 w-full bg-slate-700/60 rounded-full h-3 overflow-hidden">
-          <div
-            className="bg-emerald-500 h-3 rounded-full transition-all duration-500 shadow-sm"
-            style={{ width: `${progressPercent}%` }}
-          />
         </div>
       </div>
 
+      {/* 4 CARDS KPI INTERATIVOS — VISÃO EXECUTIVA INSTANTÂNEA */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <button
+          type="button"
+          onClick={() => setActiveSection('SCHEDULE')}
+          className="text-left bg-white hover:bg-blue-50/40 rounded-2xl border border-slate-200 hover:border-blue-300 p-4 shadow-2xs transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Agendadas</span>
+            <span className="p-2 rounded-xl bg-blue-50 text-blue-600 group-hover:bg-blue-100 transition-colors">
+              <Calendar className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">{upcomingScheduledLessons.length}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500 truncate">
+            {nextScheduledLesson ? `Próx: ${formatDateBR(nextScheduledLesson.data)} às ${nextScheduledLesson.horaInicio}` : 'Toque para agendar'}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('PROGRESS')}
+          className="text-left bg-white hover:bg-emerald-50/40 rounded-2xl border border-slate-200 hover:border-emerald-300 p-4 shadow-2xs transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Aulas Feitas</span>
+            <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 transition-colors">
+              <CheckCircle2 className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">
+            {student.aulasCumpridas}
+            <span className="text-sm font-semibold text-slate-400">/{student.totalAulasContratadas}</span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-emerald-700 font-semibold">{progressPercent}% concluído</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('PROGRESS')}
+          className="text-left bg-white hover:bg-amber-50/40 rounded-2xl border border-slate-200 hover:border-amber-300 p-4 shadow-2xs transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Média Prática</span>
+            <span className="p-2 rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-100 transition-colors">
+              <Award className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900 font-mono">
+            {averageSkillScore.toFixed(1)}
+            <span className="text-sm font-semibold text-slate-400">/10</span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {averageSkillScore >= 8 ? 'Ótimo domínio!' : averageSkillScore >= 6 ? 'Em boa evolução' : '8 competências DETRAN'}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('FINANCE')}
+          className="text-left bg-white hover:bg-emerald-50/40 rounded-2xl border border-slate-200 hover:border-emerald-300 p-4 shadow-2xs transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Financeiro</span>
+            <span className={`p-2 rounded-xl transition-colors ${totalPendingCentavos > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}`}>
+              <QrCode className="w-4 h-4" />
+            </span>
+          </div>
+          <p className={`mt-2 text-xl sm:text-2xl font-extrabold font-mono truncate ${totalPendingCentavos > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+            {totalPendingCentavos > 0 ? formatCurrencyBRL(totalPendingCentavos) : 'Em dia'}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500 truncate">
+            {pendingAccounts.length > 0 ? `${pendingAccounts.length} fatura(s) em aberto` : `${studentReceipts.length} recibo(s) PDF`}
+          </p>
+        </button>
+      </div>
+
+      {/* FEEDBACK DE SUCESSO */}
       {scheduleSuccess && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2 animate-in fade-in">
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-semibold flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{scheduleSuccess}</span>
         </div>
       )}
 
-      {/* PAINEL DE NOTIFICAÇÕES DE AULAS DESMARCADAS PELO INSTRUTOR */}
+      {/* PAINEL DE NOTIFICAÇÕES DE AULAS DESMARCADAS PELO INSTRUTOR (SEMPRE VISÍVEL QUANDO HOUVER AVISO) */}
       {unreadNotifications.length > 0 && (
         <div className="p-4 sm:p-5 bg-rose-50 border-2 border-rose-300 rounded-2xl shadow-sm space-y-3 animate-in fade-in">
           <div className="flex items-start justify-between gap-3">
@@ -672,7 +885,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-mono font-bold">
-                      📅 Data: {formatDateBR(notif.dataAula)} às {notif.horaAula}
+                      Data: {formatDateBR(notif.dataAula)} às {notif.horaAula}
                     </span>
                     <span className="text-slate-500 font-medium">
                       Instrutor: <strong className="text-slate-800">{notif.instrutorNome}</strong>
@@ -680,7 +893,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   </div>
                   <p className="text-slate-800 font-medium leading-relaxed">
                     O horário das <strong>{notif.horaAula}</strong> da data <strong>{formatDateBR(notif.dataAula)}</strong> foi desmarcado pelo instrutor{' '}
-                    <strong>{notif.instrutorNome}</strong>. Por favor, escolha e remarque para uma nova data e horário disponível na agenda abaixo.
+                    <strong>{notif.instrutorNome}</strong>. Escolha e remarque para uma nova data disponível na agenda.
                   </p>
                 </div>
 
@@ -708,177 +921,266 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         </div>
       )}
 
-      {/* AVALIAÇÃO DO INSTRUTOR (1 A 5 ESTRELAS + COMENTÁRIO ATÉ 100 CARACTERES) */}
-      {student && instructor && (!isSimplified || studentMobileTab === 'PROGRESS') && (
-        <StudentInstructorReviewCard
-          instructorId={instructor.id}
-          instructorName={instructor.nome}
-          instructorCityUf={
-            instructor.cidade && instructor.estado
-              ? `${instructor.cidade}/${instructor.estado}`
-              : currentOrg.cidade && currentOrg.estado
-                ? `${currentOrg.cidade}/${currentOrg.estado}`
-                : undefined
-          }
-          studentId={student.id}
-          studentName={student.nome || currentUser.nome}
-        />
-      )}
+      {/* NAVEGAÇÃO SEGMENTADA MODERNA (DESKTOP + MOBILE) — ZERO POLUIÇÃO NA TELA */}
+      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {[
+          { id: 'OVERVIEW' as const, label: 'Visão Geral', icon: LayoutGrid, badge: 0 },
+          { id: 'SCHEDULE' as const, label: 'Agenda & Aulas', icon: Calendar, badge: upcomingScheduledLessons.length },
+          { id: 'FINANCE' as const, label: 'Financeiro & PIX', icon: QrCode, badge: pendingAccounts.length },
+          { id: 'PROGRESS' as const, label: 'Notas, Recibos & Avaliação', icon: Award, badge: studentReceipts.length },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSection(tab.id)}
+              className={`flex-1 min-w-fit flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer touch-target ${
+                active
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-emerald-400' : 'text-slate-400'}`} />
+              <span>{tab.label}</span>
+              {tab.badge > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${
+                    active ? 'bg-emerald-500 text-slate-950' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
 
-      {/* RECIBOS / COMPROVANTES DE AULA DISPONIBILIZADOS PELO INSTRUTOR */}
-      {studentReceipts.length > 0 && (
-        <div className="bg-white rounded-2xl border border-blue-200 p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-blue-50 text-blue-600 shrink-0">
-                <FileCheck2 className="w-4 h-4" />
-              </div>
+        {isSimplified && onSwitchToFullMode && (
+          <button
+            type="button"
+            onClick={onSwitchToFullMode}
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-all cursor-pointer shrink-0"
+            title="Alternar para Modo Normal"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span>Modo Normal</span>
+          </button>
+        )}
+      </div>
+
+      {/* ABA 1: VISÃO GERAL — RESUMO LIMPO E ACIONÁVEL */}
+      {activeSection === 'OVERVIEW' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Coluna Esquerda (7 cols): Próximas Aulas */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Meus Recibos / Comprovantes de Aula ({studentReceipts.length})
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <CalendarClock className="w-4 h-4 text-blue-600" />
+                  <span>Próximas Aulas Agendadas</span>
                 </h2>
-                <p className="text-[11px] text-slate-500">
-                  Comprovantes assinados e disponibilizados pelo seu instrutor para download em PDF.
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Acompanhe seus próximos horários ou agende uma nova aula prática.
                 </p>
               </div>
-            </div>
-            {studentReceipts.length > 3 && (
               <button
                 type="button"
-                onClick={() => setShowAllStudentReceipts((v) => !v)}
-                className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                onClick={() => setActiveSection('SCHEDULE')}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
               >
-                {showAllStudentReceipts ? 'Mostrar menos' : `Ver todos (${studentReceipts.length})`}
+                <span>Ver Agenda</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
+            </div>
+
+            {upcomingScheduledLessons.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2.5">
+                <Calendar className="w-8 h-8 mx-auto text-slate-400" />
+                <p className="text-sm font-bold text-slate-800">Você não tem aulas futuras agendadas</p>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  {upcomingDatesWithFreeSlots.length > 0
+                    ? `Seu instrutor já liberou ${upcomingDatesWithFreeSlots.length} data(s) com horários disponíveis.`
+                    : 'Clique abaixo para consultar a agenda do seu instrutor.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('SCHEDULE')}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>Escolher Data e Horário</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {upcomingScheduledLessons.slice(0, 4).map((lsn) => {
+                  const windowCheck = db.checkLessonCancellationWindow(lsn.data, lsn.horaInicio);
+                  return (
+                    <div
+                      key={lsn.id}
+                      className="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 hover:bg-white transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="px-2.5 py-2 rounded-xl bg-blue-600 text-white text-center shrink-0 min-w-[66px]">
+                          <span className="block text-[10px] font-semibold opacity-90">{formatDateBR(lsn.data).slice(0, 5)}</span>
+                          <span className="block text-sm font-extrabold font-mono">{lsn.horaInicio}</span>
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-bold text-slate-900 truncate">{lsn.topico}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {formatDateBR(lsn.data)} · {lsn.horaInicio} às {lsn.horaFim}
+                          </p>
+                          {!windowCheck.canStudentChange && (
+                            <p className="text-[11px] text-amber-700 font-semibold flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Menos de 24h ({windowCheck.hoursRemainingText})</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleInitiateReschedule(lsn)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer"
+                        >
+                          Remarcar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleInitiateCancel(lsn)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          <div className="space-y-2">
-            {(showAllStudentReceipts ? studentReceipts : studentReceipts.slice(0, 3)).map((rec) => {
-              const totalAulasRec = rec.aulas.reduce((acc, a) => acc + (Number(a.quantidadeAulas) || 1), 0);
-              const firstAula = rec.aulas[0];
-              const datesSummary =
-                rec.aulas.length === 1 && firstAula
-                  ? `${formatDateBR(firstAula.data)} · ${firstAula.horaInicio} às ${firstAula.horaFim}`
-                  : `${rec.aulas.length} data(s) · ${firstAula ? formatDateBR(firstAula.data) : formatDateBR(rec.dataEmissao)}`;
-
-              return (
-                <div
-                  key={rec.id}
-                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+          {/* Coluna Direita (5 cols): Resumo Financeiro + Atalhos */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* Próxima Fatura PIX */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-600" />
+                  <span>Situação Financeira</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('FINANCE')}
+                  className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-slate-900">
-                        Comprovante de {totalAulasRec} aula{totalAulasRec > 1 ? 's' : ''} prática{totalAulasRec > 1 ? 's' : ''}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono text-[10px] font-bold">
-                        {rec.codigoValidacao}
-                      </span>
-                    </div>
-                    <p className="text-slate-700 font-medium">
-                      {datesSummary}
-                      {firstAula?.veiculoDescricao ? ` · ${firstAula.veiculoDescricao}` : ''}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Instrutor: <strong className="text-slate-700">{rec.instrutor.nome}</strong>
-                      {rec.instrutor.registroDetran ? ` (DETRAN: ${rec.instrutor.registroDetran})` : ''} · Emitido em{' '}
-                      {formatDateBR(rec.dataEmissao)}
-                    </p>
-                  </div>
+                  Ver todas ({accounts.length})
+                </button>
+              </div>
 
+              {pendingAccounts.length > 0 ? (
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">
+                        Próximo Pagamento
+                      </span>
+                      <p className="text-xs font-bold text-slate-900 mt-0.5 break-words">
+                        {pendingAccounts[0].descricao}
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Vencimento: {formatDateBR(pendingAccounts[0].dataVencimento)}
+                      </p>
+                    </div>
+                    <span className="text-base font-extrabold font-mono text-amber-800 shrink-0">
+                      {formatCurrencyBRL(pendingAccounts[0].saldoDevedorCentavos)}
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => handleDownloadStudentReceiptPdf(rec)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                    onClick={() => handleOpenPixModal(pendingAccounts[0])}
+                    className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2"
                   >
-                    <Download className="w-3.5 h-3.5 shrink-0" />
-                    <span>Baixar PDF</span>
+                    <QrCode className="w-4 h-4" />
+                    <span>Pagar Agora via PIX</span>
                   </button>
                 </div>
-              );
-            })}
+              ) : (
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-3">
+                  <CheckCircle2 className="w-7 h-7 text-emerald-600 shrink-0" />
+                  <div>
+                    <p className="text-xs font-extrabold text-emerald-900">Tudo em dia!</p>
+                    <p className="text-[11px] text-emerald-700">
+                      Você não possui mensalidades ou parcelas pendentes no momento.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Atalhos Rápidos: Recibos + Avaliação do Instrutor */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                Acesso Rápido
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveSection('PROGRESS')}
+                className="w-full p-3 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="p-2 rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                    <FileCheck2 className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">Meus Recibos de Aula (PDF)</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {studentReceipts.length > 0
+                        ? `${studentReceipts.length} comprovante(s) disponível(is)`
+                        : 'Nenhum comprovante emitido ainda'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection('PROGRESS')}
+                className="w-full p-3 rounded-xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50/40 flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="p-2 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">Avaliar Instrutor & Ver Notas</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Média atual {averageSkillScore.toFixed(1)}/10 nas 8 competências
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Barra de Navegação Simplificada do Aluno (Modo Mobile Simplificado) */}
-      {isSimplified && (
-        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-1 overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setStudentMobileTab('BOOK')}
-            className={`flex-none shrink-0 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer touch-target ${studentMobileTab === 'BOOK'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-              }`}
-          >
-            <Calendar className="w-4 h-4 shrink-0" />
-            <span>Agendar Aula</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStudentMobileTab('PIX')}
-            className={`flex-none shrink-0 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer touch-target ${studentMobileTab === 'PIX'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-              }`}
-          >
-            <QrCode className="w-4 h-4 shrink-0" />
-            <span>Pagar PIX</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStudentMobileTab('PROGRESS')}
-            className={`flex-none shrink-0 min-w-[120px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer touch-target ${studentMobileTab === 'PROGRESS'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50'
-              }`}
-          >
-            <Award className="w-4 h-4 shrink-0" />
-            <span>Aulas & Notas</span>
-          </button>
-
-          {hasCheckinModule && (
-            <button
-              type="button"
-              onClick={() => {
-                setCheckinInitialTab('OPERACAO');
-                setShowCheckinView(true);
-              }}
-              className="flex-none shrink-0 min-w-[130px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-all cursor-pointer touch-target"
-            >
-              <Navigation className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Check-in & Rota GPS</span>
-            </button>
-          )}
-
-          {onSwitchToFullMode && (
-            <button
-              type="button"
-              onClick={onSwitchToFullMode}
-              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer touch-target shrink-0"
-              title="Exibir todas as seções simultaneamente no Modo Normal"
-            >
-              <LayoutGrid className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <span>Modo Normal</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Main Grid: Book a Lesson & Skills Radar */}
-      <div className={`grid grid-cols-1 ${isSimplified ? '' : 'lg:grid-cols-2'} gap-5 sm:gap-6`}>
-        {/* SECTION: AGENDAR NOVA AULA PRÁTICA */}
-        {(!isSimplified || studentMobileTab === 'BOOK') && (
+      {/* ABA 2: AGENDA & AULAS */}
+      {activeSection === 'SCHEDULE' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+          {/* SECTION: AGENDAR NOVA AULA PRÁTICA */}
           <div
             ref={bookingSectionRef}
             className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
                 <span>Agendar Nova Aula Prática</span>
               </h2>
@@ -941,7 +1243,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <label className="block font-semibold text-slate-700 mb-1">
                   Escolha a Data da Aula:
                 </label>
-                <input aria-label="Escolha a Data da Aula:"
+                <input
+                  aria-label="Escolha a Data da Aula:"
                   type="date"
                   required
                   value={scheduleDate}
@@ -959,7 +1262,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <label className="block font-semibold text-slate-700">
                     Horários Liberados para {formatDateBR(scheduleDate)}:
                   </label>
-                  <span className="text-xs text-slate-600 font-medium">
+                  <span className="text-xs text-slate-500 font-medium">
                     Faixa: 06h às 00h
                   </span>
                 </div>
@@ -967,7 +1270,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-600">
                     <Clock className="w-6 h-6 mx-auto mb-1 text-slate-400" />
                     <p className="font-medium">Nenhum horário livre ou liberado pelo instrutor para esta data.</p>
-                    <p className="text-xs mt-0.5 text-slate-500 font-medium">Experimente selecionar outro dia no calendário acima.</p>
+                    <p className="text-xs mt-0.5 text-slate-500 font-medium">Experimente selecionar outro dia nas datas acima.</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -996,25 +1299,42 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                                 }`}
                             >
                               <span className="font-mono text-xs">{slot.horaInicio}</span>
-                              <span className="text-xs font-semibold opacity-90">
-                                {isNight ? '🌙 Noturno' : isMorning ? '☀️ Manhã' : '🌤️ Tarde'}
+                              <span className="text-[11px] font-semibold opacity-90">
+                                {isNight ? 'Noturno' : isMorning ? 'Manhã' : 'Tarde'}
                               </span>
                             </button>
                           );
                         })}
                     </div>
-                    <p className="text-xs text-slate-600 font-medium text-right">
+                    <p className="text-[11px] text-slate-500 font-medium text-right">
                       * Aulas a partir das 19h contam como prática noturna.
                     </p>
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-slate-700">
                   O que você gostaria de treinar nesta aula?
                 </label>
-                <input aria-label="O que você gostaria de treinar nesta aula?"
+                <div className="flex flex-wrap gap-1.5">
+                  {['Baliza e Estacionamento', 'Rampa e Embreagem', 'Trânsito Urbano', 'Simulado de Exame'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBookingTopic(preset)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        bookingTopic === preset
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  aria-label="O que você gostaria de treinar nesta aula?"
                   type="text"
                   value={bookingTopic}
                   onChange={(e) => setBookingTopic(e.target.value)}
@@ -1026,176 +1346,159 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <button
                 type="submit"
                 disabled={!selectedSlot}
-                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold rounded-xl text-xs shadow-xs transition-colors cursor-pointer touch-target"
+                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer touch-target"
               >
                 Confirmar Agendamento da Aula
               </button>
             </form>
           </div>
-        )}
 
-        {/* SECTION: MEU PROGRESSO & 8 COMPETÊNCIAS */}
-        {(!isSimplified || studentMobileTab === 'PROGRESS') && (
+          {/* SECTION: MINHAS AULAS + FILTRO DE STATUS + HISTÓRICO */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Award className="w-4 h-4 text-amber-500 shrink-0" />
-                <span>Minhas Notas & Domínio Prático</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>Minhas Aulas de Direção ({filteredLessons.length})</span>
               </h2>
-              <span className="text-xs text-blue-600 font-bold">
-                Avaliação Detran
-              </span>
-            </div>
-
-            {/* 8 Skills progression */}
-            <div className="space-y-2.5 text-xs">
-              {[
-                { key: 'baliza', label: 'Baliza / Estacionamento', score: student.habilidades.baliza },
-                { key: 'controleEmbreagem', label: 'Controle de Embreagem (Rampa)', score: student.habilidades.controleEmbreagem },
-                { key: 'transitoPesado', label: 'Trânsito Pesado & Fluidez', score: student.habilidades.transitoPesado },
-                { key: 'conversoesCruzamentos', label: 'Conversões & Cruzamentos', score: student.habilidades.conversoesCruzamentos },
-                { key: 'rodoviaVelocidade', label: 'Rodovia & Velocidade', score: student.habilidades.rodoviaVelocidade },
-                { key: 'sinalizacaoPreferencia', label: 'Sinalização & Preferência', score: student.habilidades.sinalizacaoPreferencia },
-                { key: 'posturaDefensiva', label: 'Postura Defensiva', score: student.habilidades.posturaDefensiva },
-                { key: 'simuladoExame', label: 'Simulado de Exame Prático', score: student.habilidades.simuladoExame }
-              ].map((skill) => (
-                <div key={skill.key} className="space-y-1">
-                  <div className="flex justify-between items-center text-xs gap-2">
-                    <span className="font-medium text-slate-700 truncate">{skill.label}</span>
-                    <span className="font-bold font-mono text-slate-900 shrink-0">{skill.score.toFixed(1)} / 10</span>
-                  </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-2 rounded-full transition-all ${skill.score >= 8 ? 'bg-emerald-500' : skill.score >= 6 ? 'bg-blue-500' : 'bg-amber-500'
-                        }`}
-                      style={{ width: `${(skill.score / 10) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Instructor Notes */}
-            {student.observacoesInstrutor && (
-              <div className="p-3 bg-blue-50/70 border border-blue-200/60 rounded-xl text-xs space-y-1">
-                <span className="font-bold text-blue-900 block">Parecer do Instrutor:</span>
-                <p className="text-slate-700 italic">"{student.observacoesInstrutor}"</p>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Two Column: Upcoming Scheduled Lessons & Invoices/Payments */}
-      <div className={`grid grid-cols-1 ${isSimplified ? '' : 'lg:grid-cols-2'} gap-5 sm:gap-6`}>
-        {/* Minhas Aulas Agendadas */}
-        {(!isSimplified || studentMobileTab === 'PROGRESS' || studentMobileTab === 'BOOK') && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600 shrink-0" />
-              <span>Minhas Aulas de Direção ({lessons.length})</span>
-            </h2>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {lessons.map((lsn) => {
-                const isCancelled = lsn.status === 'CANCELADA';
-                const isScheduled = lsn.status === 'AGENDADA';
-                const windowCheck = isScheduled
-                  ? db.checkLessonCancellationWindow(lsn.data, lsn.horaInicio)
-                  : null;
-
-                return (
-                  <div
-                    key={lsn.id}
-                    className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                      isCancelled
-                        ? 'border-rose-200 bg-rose-50/70'
-                        : 'border-slate-100 bg-slate-50'
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                {(
+                  [
+                    { id: 'TODAS', label: 'Todas' },
+                    { id: 'AGENDADA', label: 'Agendadas' },
+                    { id: 'CONCLUIDA', label: 'Realizadas' },
+                    { id: 'CANCELADA', label: 'Desmarcadas' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setLessonStatusFilter(f.id)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      lessonStatusFilter === f.id
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className={`font-bold truncate ${isCancelled ? 'text-rose-900 line-through' : 'text-slate-900'}`}>
-                        {formatDateBR(lsn.data)} às {lsn.horaInicio} - {lsn.horaFim}
-                      </p>
-                      <p className="text-slate-600 text-xs font-medium truncate">{lsn.topico}</p>
-                      {isCancelled && (
-                        <p className="text-rose-700 font-semibold text-[11px]">
-                          Horário desmarcado pelo instrutor — escolha uma nova data e horário disponível na agenda.
-                        </p>
-                      )}
-                      {(lsn.historicoRemarcacoes?.length || 0) > 0 && (
-                        <p className="text-amber-700 font-semibold text-[11px]">
-                          Remarcada (antes: {formatDateBR(lsn.historicoRemarcacoes![lsn.historicoRemarcacoes!.length - 1].dataAnterior)} às{' '}
-                          {lsn.historicoRemarcacoes![lsn.historicoRemarcacoes!.length - 1].horaInicioAnterior})
-                        </p>
-                      )}
-                      {lsn.recorrenciaTipo && lsn.recorrenciaTipo !== 'UNICA' && (
-                        <p className="text-indigo-700 font-semibold text-[11px]">
-                          Agendamento {lsn.recorrenciaTipo === 'SEMANAL' ? 'semanal' : 'mensal'}
-                        </p>
-                      )}
-                      {isScheduled && windowCheck && !windowCheck.canStudentChange && (
-                        <p className="text-amber-700 font-semibold text-[11px] flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                          <span>Menos de 24h para o início ({windowCheck.hoursRemainingText}) — alteração requer contato com instrutor.</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
-                      {isScheduled && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleInitiateReschedule(lsn)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer flex items-center gap-1"
-                            title={
-                              windowCheck?.canStudentChange
-                                ? 'Remarcar data/horário da aula (>24h)'
-                                : 'Menos de 24h — alteração requer contato com o instrutor'
-                            }
-                          >
-                            <CalendarClock className="w-3.5 h-3.5" />
-                            <span>Remarcar</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleInitiateCancel(lsn)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer flex items-center gap-1"
-                            title={
-                              windowCheck?.canStudentChange
-                                ? 'Cancelar aula com antecedência (>24h)'
-                                : 'Menos de 24h — cancelamento requer contato com o instrutor'
-                            }
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Cancelar</span>
-                          </button>
-                        </>
-                      )}
-
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${
-                          lsn.status === 'CONCLUIDA'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : isCancelled
-                            ? 'bg-rose-600 text-white'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}
-                      >
-                        {isCancelled
-                          ? 'DESMARCADA'
-                          : lsn.status === 'CONCLUIDA'
-                          ? 'REALIZADA'
-                          : lsn.status}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Registro de Aulas Realizadas — mesmo registro visível ao instrutor */}
+            {filteredLessons.length === 0 ? (
+              <div className="p-6 text-center rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+                Nenhuma aula encontrada neste filtro.
+              </div>
+            ) : (() => {
+              const { pageItems: pagedLessons, safePage: safeLessonsPage } = paginateList(
+                filteredLessons,
+                lessonsPage,
+                lessonsPageSize
+              );
+              return (
+              <div className="space-y-3">
+              <div className="space-y-2">
+                {pagedLessons.map((lsn) => {
+                  const isCancelled = lsn.status === 'CANCELADA';
+                  const isScheduled = lsn.status === 'AGENDADA';
+                  const windowCheck = isScheduled
+                    ? db.checkLessonCancellationWindow(lsn.data, lsn.horaInicio)
+                    : null;
+
+                  return (
+                    <div
+                      key={lsn.id}
+                      className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                        isCancelled
+                          ? 'border-rose-200 bg-rose-50/70'
+                          : 'border-slate-100 bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className={`font-bold truncate ${isCancelled ? 'text-rose-900 line-through' : 'text-slate-900'}`}>
+                          {formatDateBR(lsn.data)} às {lsn.horaInicio} - {lsn.horaFim}
+                        </p>
+                        <p className="text-slate-600 text-xs font-medium truncate">{lsn.topico}</p>
+                        {isCancelled && (
+                          <p className="text-rose-700 font-semibold text-[11px]">
+                            Horário desmarcado pelo instrutor — escolha uma nova data na agenda.
+                          </p>
+                        )}
+                        {(lsn.historicoRemarcacoes?.length || 0) > 0 && (
+                          <p className="text-amber-700 font-semibold text-[11px]">
+                            Remarcada (antes: {formatDateBR(lsn.historicoRemarcacoes![lsn.historicoRemarcacoes!.length - 1].dataAnterior)} às{' '}
+                            {lsn.historicoRemarcacoes![lsn.historicoRemarcacoes!.length - 1].horaInicioAnterior})
+                          </p>
+                        )}
+                        {lsn.recorrenciaTipo && lsn.recorrenciaTipo !== 'UNICA' && (
+                          <p className="text-indigo-700 font-semibold text-[11px]">
+                            Agendamento {lsn.recorrenciaTipo === 'SEMANAL' ? 'semanal' : 'mensal'}
+                          </p>
+                        )}
+                        {isScheduled && windowCheck && !windowCheck.canStudentChange && (
+                          <p className="text-amber-700 font-semibold text-[11px] flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                            <span>Menos de 24h ({windowCheck.hoursRemainingText}) — alteração requer contato com instrutor.</span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
+                        {isScheduled && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleInitiateReschedule(lsn)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer flex items-center gap-1"
+                            >
+                              <CalendarClock className="w-3.5 h-3.5" />
+                              <span>Remarcar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleInitiateCancel(lsn)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer flex items-center gap-1"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Cancelar</span>
+                            </button>
+                          </>
+                        )}
+
+                        <span
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                            lsn.status === 'CONCLUIDA'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : isCancelled
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}
+                        >
+                          {isCancelled
+                            ? 'DESMARCADA'
+                            : lsn.status === 'CONCLUIDA'
+                            ? 'REALIZADA'
+                            : lsn.status}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <ListPaginationBar
+                totalItems={filteredLessons.length}
+                currentPage={safeLessonsPage}
+                pageSize={lessonsPageSize}
+                onPageChange={setLessonsPage}
+                onPageSizeChange={setLessonsPageSize}
+                itemLabel="aula(s)"
+                compact
+              />
+              </div>
+              );
+            })()}
+
+            {/* Registro de Aulas Realizadas */}
             <div className="pt-3 border-t border-slate-100 space-y-2">
               <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -1208,7 +1511,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   Suas aulas serão registradas aqui automaticamente ao término de cada horário agendado.
                 </p>
               ) : (
-                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                   {completedLessonsRegistry.map(({ lesson: l, numero }) => (
                     <div
                       key={l.id}
@@ -1231,111 +1534,321 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               )}
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Faturas & Pagamento PIX */}
-        {(!isSimplified || studentMobileTab === 'PIX') && (
+      {/* ABA 3: FINANCEIRO & PIX */}
+      {activeSection === 'FINANCE' && (
+        <div className="space-y-5">
+          {/* Resumo Financeiro */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="bg-white rounded-2xl border border-emerald-200 p-4 shadow-2xs flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total já Quitado</span>
+                <p className="text-xl font-extrabold font-mono text-emerald-800 mt-1">{formatCurrencyBRL(totalPaidCentavos)}</p>
+              </div>
+              <span className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
+            </div>
+            <div className="bg-white rounded-2xl border border-amber-200 p-4 shadow-2xs flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Saldo em Aberto</span>
+                <p className="text-xl font-extrabold font-mono text-amber-800 mt-1">{formatCurrencyBRL(totalPendingCentavos)}</p>
+              </div>
+              <span className="p-2.5 rounded-xl bg-amber-50 text-amber-600">
+                <QrCode className="w-5 h-5" />
+              </span>
+            </div>
+          </div>
+
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2 pb-2 border-b border-slate-100">
               <CreditCard className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Minhas Mensalidades & Pagamentos PIX</span>
+              <span>Minhas Mensalidades & Pagamentos PIX ({accounts.length})</span>
             </h2>
 
-            <div className="space-y-2.5">
-              {accounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs shadow-xs"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 break-words">{acc.descricao}</p>
-                      <p className="text-xs text-slate-600 font-medium mt-0.5">
-                        Vencimento: {formatDateBR(acc.dataVencimento)} · Saldo:{' '}
-                        <strong className="text-slate-900 font-mono font-bold">{formatCurrencyBRL(acc.saldoDevedorCentavos)}</strong>
-                      </p>
+            {accounts.length === 0 ? (
+              <p className="text-xs text-slate-500 py-6 text-center">
+                Nenhuma fatura ou pacote financeiro registrado até o momento.
+              </p>
+            ) : (() => {
+              const { pageItems: pagedAccounts, safePage: safeAccPage } = paginateList(
+                accounts,
+                accountsPage,
+                accountsPageSize
+              );
+              return (
+              <div className="space-y-3">
+              <div className="space-y-2.5">
+                {pagedAccounts.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs shadow-2xs"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 break-words">{acc.descricao}</p>
+                        <p className="text-xs text-slate-600 font-medium mt-0.5">
+                          Vencimento: {formatDateBR(acc.dataVencimento)} · Saldo:{' '}
+                          <strong className="text-slate-900 font-mono font-bold">{formatCurrencyBRL(acc.saldoDevedorCentavos)}</strong>
+                        </p>
+                      </div>
+
+                      <div className="w-full sm:w-auto shrink-0 flex items-center gap-2">
+                        {acc.saldoDevedorCentavos > 0 ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCouponTargetAccId(couponTargetAccId === acc.id ? null : acc.id);
+                                setCouponFeedback(null);
+                              }}
+                              className="flex-1 sm:flex-initial flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl font-bold shadow-xs transition-colors cursor-pointer"
+                              title="Usar cupom de desconto fornecido pelo instrutor"
+                            >
+                              <Ticket className="w-3.5 h-3.5 text-purple-600" />
+                              <span>Usar Cupom</span>
+                            </button>
+                            <button
+                              onClick={() => handleOpenPixModal(acc)}
+                              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer touch-target"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>Pagar c/ PIX</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center sm:justify-end gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Quitado</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="w-full sm:w-auto shrink-0 flex items-center gap-2">
-                      {acc.saldoDevedorCentavos > 0 ? (
-                        <>
+                    {/* Formulário Retrátil de Cupom para esta fatura */}
+                    {couponTargetAccId === acc.id && acc.saldoDevedorCentavos > 0 && (
+                      <div className="pt-2 border-t border-purple-100 bg-purple-50/70 p-3 rounded-xl space-y-2">
+                        <div className="flex items-center gap-1.5 text-purple-900 font-bold text-xs">
+                          <Tag className="w-3.5 h-3.5 text-purple-600" />
+                          <span>Informe o código do cupom de desconto recebido:</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={couponCodeInput}
+                            onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                            placeholder="Ex: PROMO50, ALUNO10"
+                            className="flex-1 px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs font-mono font-bold uppercase focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
+                          />
                           <button
                             type="button"
-                            onClick={() => {
-                              setCouponTargetAccId(couponTargetAccId === acc.id ? null : acc.id);
-                              setCouponFeedback(null);
-                            }}
-                            className="flex-1 sm:flex-initial flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl font-bold shadow-xs transition-colors cursor-pointer"
-                            title="Usar cupom de desconto fornecido pelo instrutor"
+                            disabled={!couponCodeInput.trim() || isApplyingCoupon}
+                            onClick={() => handleApplyStudentCoupon(acc, couponCodeInput)}
+                            className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs shadow-xs transition-colors cursor-pointer shrink-0"
                           >
-                            <Ticket className="w-3.5 h-3.5 text-purple-600" />
-                            <span>Usar Cupom</span>
+                            {isApplyingCoupon ? 'Aplicando...' : 'Aplicar'}
                           </button>
-                          <button
-                            onClick={() => handleOpenPixModal(acc)}
-                            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs transition-colors cursor-pointer touch-target"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                            <span>Pagar c/ PIX</span>
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-emerald-700 font-semibold flex items-center justify-center sm:justify-end gap-1 py-1">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Quitado</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Formulário Retrátil de Cupom para esta fatura */}
-                  {couponTargetAccId === acc.id && acc.saldoDevedorCentavos > 0 && (
-                    <div className="pt-2 border-t border-purple-100 bg-purple-50/70 p-3 rounded-xl space-y-2">
-                      <div className="flex items-center gap-1.5 text-purple-900 font-bold text-xs">
-                        <Tag className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Informe o código do cupom de desconto recebido:</span>
-                      </div>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={couponCodeInput}
-                          onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
-                          placeholder="Ex: PROMO50, ALUNO10"
-                          className="flex-1 px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs font-mono font-bold uppercase focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                        />
-                        <button
-                          type="button"
-                          disabled={!couponCodeInput.trim() || isApplyingCoupon}
-                          onClick={() => handleApplyStudentCoupon(acc, couponCodeInput)}
-                          className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs shadow-xs transition-colors cursor-pointer shrink-0"
-                        >
-                          {isApplyingCoupon ? 'Aplicando...' : 'Aplicar'}
-                        </button>
-                      </div>
-
-                      {couponFeedback && (
-                        <div
-                          className={`p-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 ${couponFeedback.type === 'success'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-red-100 text-red-800'
-                            }`}
-                        >
-                          {couponFeedback.type === 'success' ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          ) : (
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                          )}
-                          <span>{couponFeedback.text}</span>
                         </div>
-                      )}
-                    </div>
-                  )}
+
+                        {couponFeedback && (
+                          <div
+                            className={`p-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 ${couponFeedback.type === 'success'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-red-100 text-red-800'
+                              }`}
+                          >
+                            {couponFeedback.type === 'success' ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>{couponFeedback.text}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <ListPaginationBar
+                totalItems={accounts.length}
+                currentPage={safeAccPage}
+                pageSize={accountsPageSize}
+                onPageChange={setAccountsPage}
+                onPageSizeChange={setAccountsPageSize}
+                itemLabel="fatura(s)"
+                compact
+              />
+              </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ABA 4: NOTAS, RECIBOS & AVALIAÇÃO DO INSTRUTOR */}
+      {activeSection === 'PROGRESS' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Esquerda (7 cols): 8 Competências DETRAN + Parecer */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Award className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>Minhas Notas & Domínio Prático</span>
+              </h2>
+              <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-extrabold font-mono">
+                Média {averageSkillScore.toFixed(1)} / 10
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[
+                { key: 'baliza', label: 'Baliza / Estacionamento', score: student.habilidades.baliza },
+                { key: 'controleEmbreagem', label: 'Controle de Embreagem (Rampa)', score: student.habilidades.controleEmbreagem },
+                { key: 'transitoPesado', label: 'Trânsito Pesado & Fluidez', score: student.habilidades.transitoPesado },
+                { key: 'conversoesCruzamentos', label: 'Conversões & Cruzamentos', score: student.habilidades.conversoesCruzamentos },
+                { key: 'rodoviaVelocidade', label: 'Rodovia & Velocidade', score: student.habilidades.rodoviaVelocidade },
+                { key: 'sinalizacaoPreferencia', label: 'Sinalização & Preferência', score: student.habilidades.sinalizacaoPreferencia },
+                { key: 'posturaDefensiva', label: 'Postura Defensiva', score: student.habilidades.posturaDefensiva },
+                { key: 'simuladoExame', label: 'Simulado de Exame Prático', score: student.habilidades.simuladoExame }
+              ].map((skill) => (
+                <div key={skill.key} className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                  <div className="flex justify-between items-center text-xs gap-2">
+                    <span className="font-semibold text-slate-700 truncate">{skill.label}</span>
+                    <span className="font-extrabold font-mono text-slate-900 shrink-0">{skill.score.toFixed(1)}</span>
+                  </div>
+                  <div className="w-full bg-slate-200/80 rounded-full h-2 overflow-hidden">
+                    <div
+                      className={`h-2 rounded-full transition-all ${skill.score >= 8 ? 'bg-emerald-500' : skill.score >= 6 ? 'bg-blue-500' : 'bg-amber-500'
+                        }`}
+                      style={{ width: `${(skill.score / 10) * 100}%` }}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
+
+            {student.observacoesInstrutor && (
+              <div className="p-3.5 bg-blue-50/70 border border-blue-200/60 rounded-xl text-xs space-y-1">
+                <span className="font-bold text-blue-900 block">Parecer do Instrutor:</span>
+                <p className="text-slate-700 italic">"{student.observacoesInstrutor}"</p>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Direita (5 cols): Avaliação do Instrutor + Recibos PDF */}
+          <div className="lg:col-span-5 space-y-4">
+            {student && instructor && (
+              <StudentInstructorReviewCard
+                instructorId={instructor.id}
+                instructorName={instructor.nome}
+                instructorCityUf={
+                  instructor.cidade && instructor.estado
+                    ? `${instructor.cidade}/${instructor.estado}`
+                    : currentOrg.cidade && currentOrg.estado
+                      ? `${currentOrg.cidade}/${currentOrg.estado}`
+                      : undefined
+                }
+                studentId={student.id}
+                studentName={student.nome || currentUser.nome}
+              />
+            )}
+
+            <div className="bg-white rounded-2xl border border-blue-200 p-4 sm:p-5 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-blue-50 text-blue-600 shrink-0">
+                    <FileCheck2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900">
+                      Recibos de Aula ({studentReceipts.length})
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Comprovantes assinados para download em PDF.
+                    </p>
+                  </div>
+                </div>
+                {studentReceipts.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllStudentReceipts((v) => !v)}
+                    className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    {showAllStudentReceipts ? 'Mostrar menos' : `Ver todos (${studentReceipts.length})`}
+                  </button>
+                )}
+              </div>
+
+              {studentReceipts.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-4">
+                  Quando seu instrutor emitir um comprovante de aulas práticas, ele aparecerá aqui para download em PDF.
+                </p>
+              ) : (() => {
+                const { pageItems: pagedReceipts, safePage: safeRecPage } = paginateList(
+                  studentReceipts,
+                  receiptsPage,
+                  receiptsPageSize
+                );
+                return (
+                <div className="space-y-2.5">
+                <div className="space-y-2">
+                  {pagedReceipts.map((rec) => {
+                    const totalAulasRec = rec.aulas.reduce((acc, a) => acc + (Number(a.quantidadeAulas) || 1), 0);
+                    const firstAula = rec.aulas[0];
+                    const datesSummary =
+                      rec.aulas.length === 1 && firstAula
+                        ? `${formatDateBR(firstAula.data)} · ${firstAula.horaInicio} às ${firstAula.horaFim}`
+                        : `${rec.aulas.length} data(s) · ${firstAula ? formatDateBR(firstAula.data) : formatDateBR(rec.dataEmissao)}`;
+
+                    return (
+                      <div
+                        key={rec.id}
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2.5 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-slate-900">
+                              {totalAulasRec} aula{totalAulasRec > 1 ? 's' : ''}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-mono text-[10px] font-bold">
+                              {rec.codigoValidacao}
+                            </span>
+                          </div>
+                          <p className="text-slate-700 font-medium truncate">{datesSummary}</p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadStudentReceiptPdf(rec)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                        >
+                          <Download className="w-3.5 h-3.5 shrink-0" />
+                          <span>PDF</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <ListPaginationBar
+                  totalItems={studentReceipts.length}
+                  currentPage={safeRecPage}
+                  pageSize={receiptsPageSize}
+                  onPageChange={setReceiptsPage}
+                  onPageSizeChange={setReceiptsPageSize}
+                  itemLabel="recibo(s)"
+                  pageSizeOptions={[5, 10, 20, 50]}
+                  compact
+                />
+                </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* PIX MODAL FOR STUDENT PAYMENT */}
       {showPixModal && selectedAccountForPix && (

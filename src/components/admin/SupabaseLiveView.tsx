@@ -26,6 +26,7 @@ import { supabaseAdapter } from '../../lib/supabaseAdapter';
 import { db } from '../../lib/storage';
 import { User, Organization, Student, PackageOffer, DiscountCoupon } from '../../types';
 import { formatCurrencyBRL } from '../../lib/validation';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { SupabaseFlowTester } from './SupabaseFlowTester';
 
 interface SupabaseLiveViewProps {
@@ -38,6 +39,8 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
   onIntegrityChanged
 }) => {
   const [activeTab, setActiveTab] = useState<'USERS' | 'ORGS' | 'STUDENTS' | 'PACKAGES' | 'COUPONS'>('USERS');
+  const [tablePage, setTablePage] = useState<number>(1);
+  const [tablePageSize, setTablePageSize] = useState<number>(20);
   const [showFlowTester, setShowFlowTester] = useState<boolean>(initialShowFlowTester);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -459,7 +462,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((u) => {
+                      paginateList(filteredUsers, tablePage, tablePageSize).pageItems.map((u) => {
                         const org = remoteOrgs.find((o) => o.id === u.organizacaoId);
                         return (
                           <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
@@ -534,7 +537,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredOrgs.map((o) => (
+                      paginateList(filteredOrgs, tablePage, tablePageSize).pageItems.map((o) => (
                         <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-3">
                             <div className="font-bold text-slate-900">{o.nome}</div>
@@ -600,7 +603,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredStudents.map((s) => {
+                      paginateList(filteredStudents, tablePage, tablePageSize).pageItems.map((s) => {
                         const instrutor = remoteUsers.find((u) => u.id === s.instrutorId);
                         return (
                           <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
@@ -651,7 +654,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredPackages.map((p) => (
+                      paginateList(filteredPackages, tablePage, tablePageSize).pageItems.map((p) => (
                         <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-3">
                             <div className="font-bold text-slate-900">{p.nome}</div>
@@ -694,7 +697,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredCoupons.map((c) => (
+                      paginateList(filteredCoupons, tablePage, tablePageSize).pageItems.map((c) => (
                         <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="p-3">
                             <div className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 inline-block">
@@ -730,6 +733,39 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
           )}
         </div>
       </div>
+
+      {!loading && (() => {
+        const currentTotal =
+          activeTab === 'USERS'
+            ? filteredUsers.length
+            : activeTab === 'ORGS'
+              ? filteredOrgs.length
+              : activeTab === 'STUDENTS'
+                ? filteredStudents.length
+                : activeTab === 'PACKAGES'
+                  ? filteredPackages.length
+                  : filteredCoupons.length;
+        const currentLabel =
+          activeTab === 'USERS'
+            ? 'usuário(s)'
+            : activeTab === 'ORGS'
+              ? 'organização(ões)'
+              : activeTab === 'STUDENTS'
+                ? 'aluno(s)'
+                : activeTab === 'PACKAGES'
+                  ? 'pacote(s)'
+                  : 'cupom(ns)';
+        return (
+          <ListPaginationBar
+            totalItems={currentTotal}
+            currentPage={tablePage}
+            pageSize={tablePageSize}
+            onPageChange={setTablePage}
+            onPageSizeChange={setTablePageSize}
+            itemLabel={currentLabel}
+          />
+        );
+      })()}
 
       {/* Modal Rápido de Alteração de Senha no Banco */}
       {userToReset && (

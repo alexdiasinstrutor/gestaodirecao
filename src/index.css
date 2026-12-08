@@ -180,13 +180,14 @@
 .workspace-nav-item:focus-visible, button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
 @media (min-width: 1024px) {
   .workspace-layout { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }
+  .workspace-layout.workspace-sidebar-collapsed { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .workspace-sidebar { position: sticky; top: 88px; }
   .workspace-nav { flex-direction: column; gap: 8px; overflow: visible; }
   .workspace-nav-item { width: 100%; }
 }
 @media print { .workspace-layout { display: block; } }
 
-@media (min-width: 1024px) { .workspace-sidebar { max-height: calc(100dvh - 104px); overflow-y: auto; } }
+@media (min-width: 1024px) { .workspace-sidebar { overflow: visible; } }
 
 @media (max-width: 639px) { .header-brand > div:last-child { display: none; } }
 

@@ -9,6 +9,7 @@ import {
   Globe,
   RefreshCw,
 } from 'lucide-react';
+import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db } from '../../lib/storage';
 import { isTestOrDemoInstructor } from '../../lib/geoService';
 import {
@@ -33,6 +34,10 @@ export const AdminReviewsManagerView: React.FC = () => {
   const [section, setSection] = useState<'INSTRUTORES' | 'SITE'>('INSTRUTORES');
   const [reviews, setReviews] = useState<InstructorReview[]>(() => getInstructorReviews());
   const [testimonials, setTestimonials] = useState<SiteTestimonial[]>(() => getSiteTestimonials());
+  const [reviewsPage, setReviewsPage] = useState<number>(1);
+  const [reviewsPageSize, setReviewsPageSize] = useState<number>(10);
+  const [testimonialsPage, setTestimonialsPage] = useState<number>(1);
+  const [testimonialsPageSize, setTestimonialsPageSize] = useState<number>(10);
   const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -349,8 +354,16 @@ export const AdminReviewsManagerView: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-              {filteredReviews.map((rev) => (
+            {(() => {
+              const { pageItems: pagedReviews, safePage: safeRevPage } = paginateList(
+                filteredReviews,
+                reviewsPage,
+                reviewsPageSize
+              );
+              return (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  {pagedReviews.map((rev) => (
                 <div
                   key={rev.id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
@@ -379,7 +392,19 @@ export const AdminReviewsManagerView: React.FC = () => {
                   </button>
                 </div>
               ))}
-            </div>
+                </div>
+                <ListPaginationBar
+                  totalItems={filteredReviews.length}
+                  currentPage={safeRevPage}
+                  pageSize={reviewsPageSize}
+                  onPageChange={setReviewsPage}
+                  onPageSizeChange={setReviewsPageSize}
+                  itemLabel="avaliação(ões)"
+                  compact
+                />
+              </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -490,7 +515,15 @@ export const AdminReviewsManagerView: React.FC = () => {
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               Depoimentos Ativos no Site Público ({testimonials.length})
             </h4>
-            {testimonials.map((dep) => (
+            {(() => {
+              const { pageItems: pagedDeps, safePage: safeDepPage } = paginateList(
+                testimonials,
+                testimonialsPage,
+                testimonialsPageSize
+              );
+              return (
+              <div className="space-y-2.5">
+                {pagedDeps.map((dep) => (
               <div
                 key={dep.id}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
@@ -519,6 +552,18 @@ export const AdminReviewsManagerView: React.FC = () => {
                 </button>
               </div>
             ))}
+                <ListPaginationBar
+                  totalItems={testimonials.length}
+                  currentPage={safeDepPage}
+                  pageSize={testimonialsPageSize}
+                  onPageChange={setTestimonialsPage}
+                  onPageSizeChange={setTestimonialsPageSize}
+                  itemLabel="depoimento(s)"
+                  compact
+                />
+              </div>
+              );
+            })()}
           </div>
         </div>
       )}
