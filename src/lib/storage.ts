@@ -916,8 +916,14 @@ export async function syncFromSupabase(): Promise<{
       }
     }
     const [remoteOrgs, remoteUsers] = await Promise.all([
-      supabaseAdapter.getOrganizations(),
-      supabaseAdapter.getUsers()
+      supabaseAdapter.getOrganizations().catch((err) => {
+        console.warn('[Sync] Falha ao ler organizations:', err?.message || err);
+        return [] as Organization[];
+      }),
+      supabaseAdapter.getUsers().catch((err) => {
+        console.warn('[Sync] Falha ao ler users:', err?.message || err);
+        return [] as User[];
+      })
     ]);
 
     // Se o Supabase estiver completamente sem registros, sincroniza a base local inicial com o Supabase
@@ -996,21 +1002,21 @@ export async function syncFromSupabase(): Promise<{
       lessonCheckins,
       lessonAttendanceReceiptLogs
     ] = await Promise.all([
-      supabaseAdapter.getStudents(),
-      supabaseAdapter.getVehicles(),
-      supabaseAdapter.getLessons(),
-      supabaseAdapter.getSlots(),
-      supabaseAdapter.getAccountsReceivable(),
-      supabaseAdapter.getPayments(),
-      supabaseAdapter.getExpenses(),
-      supabaseAdapter.getInvestments(),
-      supabaseAdapter.getPackages(),
-      supabaseAdapter.getNotificationAuditLogs(),
-      supabaseAdapter.getCoverageAuditLogs(),
-      supabaseAdapter.getStudentLeadAuditLogs(),
-      supabaseAdapter.getPackageMetaAuditLogs(),
-      supabaseAdapter.getStudentMetaAuditLogs(),
-      supabaseAdapter.getSignatureMetaAuditLogs(),
+      supabaseAdapter.getStudents().catch((e) => { console.warn('[Sync] students:', e?.message || e); return [] as Student[]; }),
+      supabaseAdapter.getVehicles().catch((e) => { console.warn('[Sync] vehicles:', e?.message || e); return [] as Vehicle[]; }),
+      supabaseAdapter.getLessons().catch((e) => { console.warn('[Sync] lessons:', e?.message || e); return [] as Lesson[]; }),
+      supabaseAdapter.getSlots().catch((e) => { console.warn('[Sync] slots:', e?.message || e); return [] as AvailableSlot[]; }),
+      supabaseAdapter.getAccountsReceivable().catch((e) => { console.warn('[Sync] accounts:', e?.message || e); return [] as AccountReceivable[]; }),
+      supabaseAdapter.getPayments().catch((e) => { console.warn('[Sync] payments:', e?.message || e); return [] as PaymentRecord[]; }),
+      supabaseAdapter.getExpenses().catch((e) => { console.warn('[Sync] expenses:', e?.message || e); return [] as Expense[]; }),
+      supabaseAdapter.getInvestments().catch((e) => { console.warn('[Sync] investments:', e?.message || e); return [] as Investment[]; }),
+      supabaseAdapter.getPackages().catch((e) => { console.warn('[Sync] packages:', e?.message || e); return [] as PackageOffer[]; }),
+      supabaseAdapter.getNotificationAuditLogs().catch(() => [] as AuditLog[]),
+      supabaseAdapter.getCoverageAuditLogs().catch(() => [] as AuditLog[]),
+      supabaseAdapter.getStudentLeadAuditLogs().catch(() => [] as AuditLog[]),
+      supabaseAdapter.getPackageMetaAuditLogs().catch(() => [] as AuditLog[]),
+      supabaseAdapter.getStudentMetaAuditLogs().catch(() => [] as AuditLog[]),
+      supabaseAdapter.getSignatureMetaAuditLogs().catch(() => [] as AuditLog[]),
       supabaseAdapter.getLessonCheckins().catch(() => [] as LessonCheckinRecord[]),
       supabaseAdapter.getLessonAttendanceReceiptAuditLogs().catch(() => [] as AuditLog[])
     ]);

@@ -26,6 +26,8 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
+import { authService } from './lib/authService';
+import { isSupabaseEnabled } from './lib/supabaseClient';
 import { User, Organization, SaaSPlanType } from './types';
 import { Header } from './components/common/Header';
 import { InAppTurboAssistant } from './components/common/InAppTurboAssistant';
@@ -99,6 +101,7 @@ export default function App() {
   // 2FA pending state
   const [pending2FAUser, setPending2FAUser] = useState<User | null>(null);
   const [partnerFlagVersion, setPartnerFlagVersion] = useState(0);
+  const [jwtSessionExpired, setJwtSessionExpired] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('agd_sidebar_collapsed') === '1';
@@ -203,6 +206,7 @@ export default function App() {
     }
     setPostLoginTargetTab(null);
     setPublicView('LOGIN');
+    setJwtSessionExpired(false);
   }, []);
 
   // Encerra a sessão e limpa credenciais ativas
@@ -210,7 +214,29 @@ export default function App() {
     db.setCurrentUser(null);
     setCurrentUser(null);
     setPending2FAUser(null);
+    setJwtSessionExpired(false);
+    authService.signOut().catch(() => {});
   }, []);
+
+  // Verifica se a sessão JWT do Supabase está ativa quando há usuário autenticado em cache local
+  useEffect(() => {
+    if (!currentUser || !isSupabaseEnabled()) {
+      setJwtSessionExpired(false);
+      return;
+    }
+    let active = true;
+    authService
+      .getSessionSummary()
+      .then((summary) => {
+        if (active) {
+          setJwtSessionExpired(!summary.authenticated);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
 
   // Initialize storage & seeds on mount, then hydrate from Supabase mantendo a sessão de 60min
   useEffect(() => {
@@ -512,6 +538,25 @@ export default function App() {
           onNavigate={(tab) => setActiveTab(tab)}
         />
       </div>
+
+      {/* Expired Supabase JWT Session Alert Banner */}
+      {jwtSessionExpired && (
+        <div className="no-print bg-rose-600 text-white px-3 sm:px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 shrink-0" />
+            <span>
+              Sua sessão de segurança com o banco expirou. Faça login novamente para carregar seus registros e agendar aulas.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3 py-1 rounded-lg bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-xs cursor-pointer shrink-0 shadow-xs"
+          >
+            Fazer Login Novamente
+          </button>
+        </div>
+      )}
 
       {/* Offline / Sync Alert Banner */}
       {!isOnline && (

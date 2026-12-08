@@ -148,12 +148,12 @@ export const StudentSelfRegisterModal: React.FC<StudentSelfRegisterModalProps> =
       if (supabaseAdapter.enabled) {
         setLoadingInstructors(true);
         try {
-          await syncFromSupabase();
+          await syncFromSupabase().catch(() => {});
           const [remoteUsers, remoteOrgs, remotePkgs, pkgMetaLogs] = await Promise.all([
-            supabaseAdapter.getUsers(),
-            supabaseAdapter.getOrganizations(),
-            supabaseAdapter.getPackages(),
-            supabaseAdapter.getPackageMetaAuditLogs()
+            supabaseAdapter.getUsers().catch(() => []),
+            supabaseAdapter.getOrganizations().catch(() => []),
+            supabaseAdapter.getPackages().catch(() => []),
+            supabaseAdapter.getPackageMetaAuditLogs().catch(() => [])
           ]);
 
           if (remoteOrgs && remoteOrgs.length > 0 && isMounted) {
@@ -602,12 +602,26 @@ export const StudentSelfRegisterModal: React.FC<StudentSelfRegisterModalProps> =
         ultimoAcesso: new Date().toISOString()
       };
 
-      // Cria conta no Supabase Authentication (JWT) automaticamente para o novo aluno
-      await authService.signUp(newUser.email, formData.senha, {
-        nome: newUser.nome,
-        papel: 'ALUNO',
-      }).catch(() => {});
+      // 1. Cria conta no Supabase Authentication (JWT) automaticamente para o novo aluno
+      const signUpRes = await authService
+        .signUp(newUser.email, formData.senha, {
+          nome: newUser.nome,
+          papel: 'ALUNO',
+        })
+        .catch((err: any) => ({ ok: false, error: err?.message || 'Falha ao criar conta' }));
 
+      if (!signUpRes.ok) {
+        // Caso o e-mail já exista no Supabase Auth, tenta autenticar para obter sessão JWT ativa
+        await authService.signInWithPassword(newUser.email, formData.senha).catch(() => {});
+      }
+
+      // 2. Grava primeiro em public.users (atende users_self_onboarding_policy e libera current_app_org_id() no RLS)
+      await db.createUserAsync(newUser);
+
+      // 3. Em seguida grava o registro do aluno em public.students (já com current_app_org_id() válido)
+      await db.saveStudentAsync(newStudent, userId);
+
+      // 4. Por fim gera a cobrança do pacote e aplica cupom (já com tenant_isolation_policy válido)
       if (chosenPackage) {
         const accId = `rec_${Date.now()}`;
         const finalValCentavos = couponResult ? couponResult.valorFinalCentavos : chosenPackage.valorCentavos;
@@ -652,9 +666,6 @@ export const StudentSelfRegisterModal: React.FC<StudentSelfRegisterModalProps> =
           );
         }
       }
-
-      await db.saveStudentAsync(newStudent, userId);
-      await db.createUserAsync(newUser);
 
       onRegistered(newStudent, newUser);
     } catch (err: any) {

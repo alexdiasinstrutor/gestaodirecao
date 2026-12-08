@@ -1230,7 +1230,18 @@ export const supabaseAdapter = {
     return data?.[0] ? rowToUser(data[0]) : undefined;
   },
   async saveUser(user: User): Promise<void> {
-    await supabaseUpsert('users', userToRow(user));
+    const row = userToRow(user);
+    try {
+      await supabaseUpsert('users', row);
+    } catch (err: any) {
+      const msg = String(err?.message || '').toLowerCase();
+      // Em auto-cadastro sob RLS, INSERT puro atende users_self_onboarding_policy quando UPSERT exige UPDATE
+      if (supabase && (msg.includes('row-level security') || msg.includes('42501') || msg.includes('permission denied'))) {
+        const { error: insertErr } = await supabase.from('users').insert(row);
+        if (!insertErr) return;
+      }
+      throw err;
+    }
   },
 
   // Alunos
