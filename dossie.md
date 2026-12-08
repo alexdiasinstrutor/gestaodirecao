@@ -1734,3 +1734,13 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
   - Componente reutilizável com seletor **`10 / 20 / 50 / 100 / Todos`**, contador `Mostrando X–Y de Z`, navegação `Anterior / Próxima` e margem direita segura (`sm:pr-20`) aplicado em **todas as listagens dos 3 perfis**: `FinanceView` (Cobranças, Pagamentos, Despesas e IRPF/Carnê-Leão), `StudentsView`, `ScheduleView`, `PackagesManager`, `CouponsManager`, `PartnerNetworkView`, `AdminMasterPanel`, `AdminPartnersModuleView`, `AdminStudentLeadsView`, `AdminPlatformReportsView`, `AdminReviewsManagerView`, `SupabaseLiveView`, `AuditLogViewer` e `StudentPortal`.
 - **Evolução UX/UI do IRPF / Carnê-Leão (`FinanceView.tsx`):**
   - Reestruturado em 3 sub-abas segmentadas (*Apuração Mensal*, *Fontes Pagadoras CPF* e *Livro-Caixa & Investimentos*) com filtros de mês/movimento, busca por nome/CPF/telefone, filtro por forma de pagamento, ordenação (*Maior valor*, *A–Z*, *Mais recibos*), busca de categorias dedutíveis e paginação padronizada em todas as tabelas, preservando exportação CSV e Relatório Fiscal PDF.
+
+## Validação local do Financeiro do instrutor — 08/12/2026
+
+- A confirmação do pagamento e a baixa da cobrança foram validadas na mesma transação em PostgreSQL isolado. Os testes cobriram reenvio, quitação parcial e integral, permissões e reversão em caso de falha.
+- No Chrome desktop e celular, passaram o fechamento mensal e anual, as pendências, o recibo parcial com segunda via estável, a edição de aulas e a troca de pacote com dados legados.
+- A ficha de aluno preservou as aulas adicionais e o histórico financeiro na mudança de pacote. O relatório de apoio ao IRPF passou a usar datas civis e a mostrar despesas operacionais sem presumir deduções. Os PDFs do relatório e do recibo foram testados.
+- Lint, build, 56 testes das suítes principais, 27 de regressão ampliada, 13 de integridade financeira, 8 de contratos e 19 verificações de migração de contratos foram aprovados localmente.
+- O projeto não dispõe de Supabase de homologação separado. A migração `supabase/migrations/202612080001_record_agd_payment.sql` foi testada localmente e permanece pendente de aplicação no ambiente real. O registro corresponde ao QA local. A publicação depende de autorização e da execução da migração no ambiente de destino.
+
+Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.

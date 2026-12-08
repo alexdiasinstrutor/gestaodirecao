@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   DollarSign,
   TrendingUp,
@@ -27,7 +27,7 @@ import {
   Search,
   FileCheck2
 } from 'lucide-react';
-import { db } from '../../lib/storage';
+import { db, financeDate } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { getPlanDetails, canAccessModule } from '../../lib/saasPlans';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
@@ -55,6 +55,17 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   isSimplified = false,
   onSwitchToFullMode
 }) => {
+  const [cashDay, setCashDay] = useState(() => financeDate());
+  useEffect(() => {
+    const update = () => setCashDay(financeDate());
+    const timer = window.setInterval(update, 30_000);
+    window.addEventListener('focus', update);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+    };
+  }, []);
+
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [showAttendanceReceiptModal, setShowAttendanceReceiptModal] = useState(false);
   const [expandedCard, setExpandedCard] = useState<null | 'LESSONS' | 'STUDENTS' | 'EXPENSES'>(null);
@@ -85,20 +96,50 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   const activeCouponsCount = instructorCoupons.filter((c) => c.ativo).length;
   const totalCouponsUsed = instructorCoupons.reduce((sum, c) => sum + (c.usosRealizados || 0), 0);
 
-  // Financial calculations
-  const totalRecebidoCentavos = payments.reduce((acc, p) => acc + p.valorCentavos, 0);
-  const totalPendenteCentavos = accounts
-    .filter((a) => a.status === 'PENDENTE' || a.status === 'PARCIAL')
-    .reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
-  const totalVencidoCentavos = accounts
-    .filter((a) => a.status === 'VENCIDO')
-    .reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
+  const month = cashDay.slice(0, 7);
+  const year = cashDay.slice(0, 4);
+  const monthLabel = new Date(month + '-15T12:00:00Z').toLocaleDateString('pt-BR', {
+    month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo'
+  });
+  const isInstructor = currentUser.papel === 'INSTRUTOR';
+  const financeStudents = isInstructor ? students : db.getStudents(orgId);
+  const financeStudentIds = new Set(financeStudents.map((student) => student.id));
+  const newStudentIds = new Set(financeStudents.filter((student) =>
+    student.status === 'EM_ANDAMENTO' && financeDate(student.dataCadastro).slice(0, 7) === month
+  ).map((student) => student.id));
+  const openAccounts = accounts.filter((account) =>
+    (!isInstructor || financeStudentIds.has(account.alunoId)) &&
+    ['PENDENTE', 'PARCIAL', 'VENCIDO'].includes(account.status) &&
+    !(account.descricao || '').toUpperCase().includes('[CANCELADO') && account.saldoDevedorCentavos > 0
+  );
+  const overdueAccounts = openAccounts.filter((account) => {
+    const dueDate = financeDate(account.dataVencimento || '');
+    return account.status === 'VENCIDO' || (dueDate !== '' && dueDate < cashDay);
+  });
+  const totalPendenteCentavos = openAccounts.reduce((sum, account) => sum + account.saldoDevedorCentavos, 0);
+  const totalVencidoCentavos = overdueAccounts.reduce((sum, account) => sum + account.saldoDevedorCentavos, 0);
+  const pendingNewStudents = openAccounts.filter((account) => newStudentIds.has(account.alunoId))
+    .reduce((sum, account) => sum + account.saldoDevedorCentavos, 0);
 
-  const totalDespesasPagasCentavos = expenses
-    .filter((e) => e.status === 'PAGA')
-    .reduce((acc, e) => acc + e.valorCentavos, 0);
-
-  const saldoLiquidoCentavos = totalRecebidoCentavos - totalDespesasPagasCentavos;
+  let receivedMonth = 0;
+  let receivedYear = 0;
+  let receivedNewStudents = 0;
+  for (const payment of new Map(payments.map((item) => [item.id, item])).values()) {
+    if (isInstructor && !financeStudentIds.has(payment.alunoId)) continue;
+    const date = financeDate(payment.dataPagamento || '');
+    if (!date.startsWith(year + '-') || date > cashDay || !Number.isSafeInteger(payment.valorCentavos) || payment.valorCentavos <= 0) continue;
+    receivedYear += payment.valorCentavos;
+    if (date.startsWith(month + '-')) {
+      receivedMonth += payment.valorCentavos;
+      if (newStudentIds.has(payment.alunoId)) receivedNewStudents += payment.valorCentavos;
+    }
+  }
+  const paidExpenses = expenses.filter((expense) => expense.status === 'PAGA');
+  const totalDespesasPagasCentavos = paidExpenses.reduce((sum, expense) => sum + expense.valorCentavos, 0);
+  const paidThisMonth = paidExpenses.filter((expense) => {
+    const date = financeDate(expense.dataPagamento || expense.dataVencimento || '');
+    return date.startsWith(month + '-') && date <= cashDay;
+  }).reduce((sum, expense) => sum + expense.valorCentavos, 0);
 
   const totalInvestimentosCentavos = investments.reduce(
     (acc, i) => acc + i.valorAcumuladoCentavos,
@@ -108,9 +149,6 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
   // Lessons today
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayLessons = lessons.filter((l) => l.data === todayStr);
-
-  // Overdue accounts for WhatsApp action
-  const overdueAccounts = accounts.filter((a) => a.status === 'VENCIDO');
 
   return (
     <div className="space-y-3.5">
@@ -383,31 +421,36 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
 
       {/* KPI Cards Grid — 4 Indicadores Executivos */}
       <div className={`grid grid-cols-2 ${isSimplified ? 'lg:grid-cols-2' : 'lg:grid-cols-4'} gap-3 sm:gap-4`}>
-        {/* Recebido & Saldo Líquido */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate('FINANCE')}
-          className="bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs flex flex-col justify-between transition-colors cursor-pointer"
+          className="min-w-0 bg-white p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 shadow-xs text-left"
         >
           <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-semibold text-slate-600">Recebido Total</span>
-            <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
+            <span className="text-xs font-semibold text-slate-600">Recebido no mês</span>
+            <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="mt-2">
-            <p className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
-              {formatCurrencyBRL(totalRecebidoCentavos)}
-            </p>
-            <p className={`text-[11px] font-semibold mt-0.5 truncate ${saldoLiquidoCentavos >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-              Líquido: {formatCurrencyBRL(saldoLiquidoCentavos)} · Desp: {formatCurrencyBRL(totalDespesasPagasCentavos)}
-            </p>
-          </div>
-        </div>
+          <p className="mt-2 break-words text-lg font-extrabold text-slate-900">{formatCurrencyBRL(receivedMonth)}</p>
+          <p className="text-xs text-slate-600">{monthLabel}</p>
+          <p className="mt-1 break-words text-xs text-slate-600">Pago no mês · {formatCurrencyBRL(paidThisMonth)}</p>
+          <p className="break-words text-xs text-slate-600">Recebido no ano de {year} · {formatCurrencyBRL(receivedYear)}</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('STUDENTS')}
+          className="min-w-0 bg-white p-4 rounded-2xl border border-slate-200 hover:border-blue-300 shadow-xs text-left"
+        >
+          <span className="text-xs font-semibold text-slate-600">Cadastros ativos no mês</span>
+          <p className="mt-2 text-lg font-extrabold text-slate-900">{newStudentIds.size}</p>
+          <p className="break-words text-xs text-slate-600">{formatCurrencyBRL(pendingNewStudents)} aguardando confirmação</p>
+          <p className="mt-1 break-words text-xs text-slate-600">{formatCurrencyBRL(receivedNewStudents)} recebido desses cadastros</p>
+        </button>
 
         {/* A Receber & Atrasados */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigate(overdueAccounts.length > 0 ? 'WHATSAPP' : 'FINANCE')}
-          className={`bg-white p-4 rounded-2xl border shadow-xs flex flex-col justify-between transition-colors cursor-pointer ${
+          className={`min-w-0 bg-white p-4 rounded-2xl border shadow-xs text-left flex flex-col justify-between transition-colors cursor-pointer ${
             overdueAccounts.length > 0 ? 'border-red-200 bg-red-50/20 hover:border-red-300' : 'border-slate-200 hover:border-blue-300'
           }`}
         >
@@ -420,16 +463,16 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
             </div>
           </div>
           <div className="mt-2">
-            <p className={`text-lg sm:text-xl font-extrabold tracking-tight truncate ${overdueAccounts.length > 0 ? 'text-red-600' : 'text-blue-700'}`}>
+            <p className={`text-lg sm:text-xl font-extrabold tracking-tight break-words ${overdueAccounts.length > 0 ? 'text-red-600' : 'text-blue-700'}`}>
               {formatCurrencyBRL(totalPendenteCentavos)}
             </p>
-            <p className={`text-[11px] font-semibold mt-0.5 truncate ${overdueAccounts.length > 0 ? 'text-red-700' : 'text-slate-500'}`}>
+            <p className={`text-[11px] font-semibold mt-0.5 break-words ${overdueAccounts.length > 0 ? 'text-red-700' : 'text-slate-500'}`}>
               {overdueAccounts.length > 0
                 ? `${overdueAccounts.length} vencida(s) (${formatCurrencyBRL(totalVencidoCentavos)})`
                 : 'Nenhuma parcela vencida'}
             </p>
           </div>
-        </div>
+        </button>
 
         {!isSimplified && (
           <>

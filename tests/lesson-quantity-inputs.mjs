@@ -14,7 +14,7 @@ try {
 
     await page.goto('http://localhost:3000/tests/ui/harness.html?scene=StudentsView');
     await page.waitForFunction(()=>window.__UI_AUDIT_READY__);
-    await page.getByText('Ver Ficha',{exact:true}).first().click();
+    await page.getByRole('button',{name:/^(Ver )?Ficha$/}).first().click();
     const total=page.getByLabel('Total Aulas:',{exact:true});
     await total.fill('');assert.equal(await total.inputValue(),'');
     await total.fill('10');assert.equal(await total.inputValue(),'10');

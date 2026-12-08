@@ -1,4 +1,4 @@
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import { formatCurrencyBRL, formatDateBR } from './validation';
 import type { PaymentMethod, SignatureConfig } from '../types';
 

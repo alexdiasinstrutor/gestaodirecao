@@ -1,6 +1,6 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { db } from './storage';
+import { jsPDF } from 'jspdf';
+import { autoTable } from 'jspdf-autotable';
+import { db, financeDate } from './storage';
 import { formatCurrencyBRL, formatDateBR } from './validation';
 import type { PaymentRecord, Student, Expense, Investment, User, Organization } from '../types';
 
@@ -20,6 +20,7 @@ export interface IrpfMonthSummary {
   mesNome: string;
   receitaBrutaCentavos: number;
   despesasLivroCaixaCentavos: number;
+  despesasOperacionaisCentavos: number;
   rendimentoLiquidoCentavos: number;
   totalAlunosPagantes: number;
 }
@@ -36,6 +37,7 @@ export interface IrpfReportData {
   totais: {
     receitaBrutaCentavos: number;
     despesasLivroCaixaCentavos: number;
+    despesasOperacionaisCentavos: number;
     rendimentoLiquidoCentavos: number;
     totalInvestimentosCentavos: number;
     totalAlunosAtendidos: number;
@@ -67,35 +69,17 @@ export function buildIrpfReportData(orgId: string, ano: number, instructorUser?:
   const allInvestments = db.getInvestments(orgId);
   const org = db.getOrganization(orgId);
 
-  // Filtra pagamentos do ano selecionado
-  const pagamentosAno = allPayments.filter((p) => {
-    if (!p.dataPagamento) return false;
-    const paymentYear = new Date(p.dataPagamento).getFullYear();
-    return paymentYear === ano;
-  });
-
-  // Filtra despesas do ano selecionado (apenas pagas entram no Livro-Caixa do IRPF)
-  const despesasAno = allExpenses.filter((e) => {
-    const dataRef = e.dataPagamento || e.dataVencimento;
-    if (!dataRef) return false;
-    const expYear = new Date(dataRef).getFullYear();
-    return expYear === ano && e.status === 'PAGA';
-  });
+  const pertenceAoAno = (date?: string) => financeDate(date || '').startsWith(String(ano) + '-');
+  const mesCivil = (date?: string) => Number(financeDate(date || '').slice(5, 7));
+  const pagamentosAno = allPayments.filter((payment) => pertenceAoAno(payment.dataPagamento));
+  const despesasAno = allExpenses.filter((expense) => expense.status === 'PAGA' && pertenceAoAno(expense.dataPagamento));
 
   // Agrupamento mês a mês (1 a 12)
   const mesesData: IrpfMonthSummary[] = MESES_NOMES.map((nome, index) => {
     const mesNum = index + 1;
 
-    const pagamentosMes = pagamentosAno.filter((p) => {
-      const m = new Date(p.dataPagamento).getMonth() + 1;
-      return m === mesNum;
-    });
-
-    const despesasMes = despesasAno.filter((e) => {
-      const dataRef = e.dataPagamento || e.dataVencimento;
-      const m = new Date(dataRef).getMonth() + 1;
-      return m === mesNum;
-    });
+    const pagamentosMes = pagamentosAno.filter((payment) => mesCivil(payment.dataPagamento) === mesNum);
+    const despesasMes = despesasAno.filter((expense) => mesCivil(expense.dataPagamento) === mesNum);
 
     const receitaBruta = pagamentosMes.reduce((acc, p) => acc + p.valorCentavos, 0);
     const despesasTotal = despesasMes.reduce((acc, e) => acc + e.valorCentavos, 0);
@@ -105,8 +89,9 @@ export function buildIrpfReportData(orgId: string, ano: number, instructorUser?:
       mesNumero: mesNum,
       mesNome: nome,
       receitaBrutaCentavos: receitaBruta,
-      despesasLivroCaixaCentavos: despesasTotal,
-      rendimentoLiquidoCentavos: Math.max(0, receitaBruta - despesasTotal),
+      despesasLivroCaixaCentavos: 0,
+      despesasOperacionaisCentavos: despesasTotal,
+      rendimentoLiquidoCentavos: receitaBruta - despesasTotal,
       totalAlunosPagantes: alunosDistintos
     };
   });
@@ -119,7 +104,7 @@ export function buildIrpfReportData(orgId: string, ano: number, instructorUser?:
     const nome = student?.nome || 'Aluno Não Identificado';
     const cpf = student?.cpfMascarado || '***.***.***-**';
     const telefone = student?.telefone || '';
-    const mesPagto = new Date(p.dataPagamento).getMonth() + 1;
+    const mesPagto = mesCivil(p.dataPagamento);
 
     if (!alunosMap[p.alunoId]) {
       alunosMap[p.alunoId] = {
@@ -175,8 +160,9 @@ export function buildIrpfReportData(orgId: string, ano: number, instructorUser?:
     },
     totais: {
       receitaBrutaCentavos: totalReceita,
-      despesasLivroCaixaCentavos: totalDespesas,
-      rendimentoLiquidoCentavos: Math.max(0, totalReceita - totalDespesas),
+      despesasLivroCaixaCentavos: 0,
+      despesasOperacionaisCentavos: totalDespesas,
+      rendimentoLiquidoCentavos: totalReceita - totalDespesas,
       totalInvestimentosCentavos: allInvestments.reduce((acc, i) => acc + i.valorAcumuladoCentavos, 0),
       totalAlunosAtendidos: alunosList.length
     },
@@ -193,7 +179,7 @@ export function buildIrpfReportData(orgId: string, ano: number, instructorUser?:
 }
 
 /**
- * Gera documento PDF Oficial do Relatório IRPF / Carnê-Leão
+ * Gera relatório em PDF para apoiar a conferência do IRPF
  */
 export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   const doc = new jsPDF({
@@ -239,7 +225,7 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(...slateColor);
-  doc.text('Relatório Oficial de Rendimentos de Trabalho Não-Assalariado (Instrutor Autônomo) e Livro-Caixa', margin, y);
+  doc.text('Relatório de apoio ao IRPF do instrutor autônomo. Despesas sem classificação fiscal.', margin, y);
   y += 6;
 
   // Bloco de Identificação do Contribuinte
@@ -297,27 +283,27 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   doc.setTextColor(...primaryColor);
   doc.text(formatCurrencyBRL(data.totais.receitaBrutaCentavos), margin + 4, y + 12);
 
-  // Card 2: Despesas Livro-Caixa
+  // Card 2: Despesas pagas
   doc.setFillColor(254, 242, 242);
   doc.setDrawColor(254, 202, 202);
   doc.roundedRect(margin + cardW + 3, y, cardW, 16, 2, 2, 'FD');
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(...slateColor);
-  doc.text('Despesas Dedutíveis (Livro-Caixa)', margin + cardW + 7, y + 5);
+  doc.text('Despesas operacionais pagas', margin + cardW + 7, y + 5);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(225, 29, 72);
-  doc.text(formatCurrencyBRL(data.totais.despesasLivroCaixaCentavos), margin + cardW + 7, y + 12);
+  doc.text(formatCurrencyBRL(data.totais.despesasOperacionaisCentavos), margin + cardW + 7, y + 12);
 
-  // Card 3: Rendimento Líquido Tributável
+  // Card 3: Resultado gerencial
   doc.setFillColor(240, 253, 244);
   doc.setDrawColor(187, 247, 208);
   doc.roundedRect(margin + (cardW * 2) + 6, y, cardW, 16, 2, 2, 'FD');
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(...slateColor);
-  doc.text('Rendimento Tributável Líquido', margin + (cardW * 2) + 10, y + 5);
+  doc.text('Resultado gerencial', margin + (cardW * 2) + 10, y + 5);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...greenColor);
@@ -329,13 +315,13 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(...primaryColor);
-  doc.text('1. APURAÇÃO MENSAL DO CARNÊ-LEÃO (LIVRO-CAIXA DIGITAL)', margin, y);
+  doc.text('1. MOVIMENTAÇÃO MENSAL', margin, y);
   y += 3;
 
   const mesesTableBody = data.meses.map((m) => [
     m.mesNome,
     formatCurrencyBRL(m.receitaBrutaCentavos),
-    formatCurrencyBRL(m.despesasLivroCaixaCentavos),
+    formatCurrencyBRL(m.despesasOperacionaisCentavos),
     formatCurrencyBRL(m.rendimentoLiquidoCentavos),
     `${m.totalAlunosPagantes} aluno(s)`
   ]);
@@ -344,7 +330,7 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   mesesTableBody.push([
     'TOTAL ANUAL CONSOLIDADO',
     formatCurrencyBRL(data.totais.receitaBrutaCentavos),
-    formatCurrencyBRL(data.totais.despesasLivroCaixaCentavos),
+    formatCurrencyBRL(data.totais.despesasOperacionaisCentavos),
     formatCurrencyBRL(data.totais.rendimentoLiquidoCentavos),
     `${data.totais.totalAlunosAtendidos} alunos totais`
   ]);
@@ -368,7 +354,7 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
     alternateRowStyles: {
       fillColor: [248, 250, 252]
     },
-    head: [['Mês de Competência', 'Receita Bruta (Alunos)', 'Despesas Livro-Caixa', 'Rendimento Líquido', 'Alunos no Mês']],
+    head: [['Mês de Competência', 'Receita Bruta (Alunos)', 'Despesas pagas', 'Resultado gerencial', 'Alunos no Mês']],
     body: mesesTableBody
   });
 
@@ -436,24 +422,24 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
     y = margin + 5;
   }
 
-  // --- TABELA 3: DESPESAS DEDUTÍVEIS DO LIVRO-CAIXA ---
+  // --- TABELA 3: DESPESAS OPERACIONAIS PAGAS ---
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(...primaryColor);
-  doc.text('3. DESPESAS OPERACIONAIS DEDUTÍVEIS (LIVRO-CAIXA DO AUTÔNOMO)', margin, y);
+  doc.text('3. DESPESAS OPERACIONAIS PAGAS', margin, y);
   y += 3;
 
   const despesasTableBody = data.despesasPorCategoria.map((d) => [
     d.categoria.replace('_', ' '),
     `${d.quantidade} lançamento(s)`,
     formatCurrencyBRL(d.totalCentavos),
-    `${((d.totalCentavos / (data.totais.despesasLivroCaixaCentavos || 1)) * 100).toFixed(1)}%`
+    `${((d.totalCentavos / (data.totais.despesasOperacionaisCentavos || 1)) * 100).toFixed(1)}%`
   ]);
 
   despesasTableBody.push([
-    'TOTAL DAS DESPESAS DEDUTÍVEIS',
+    'TOTAL DAS DESPESAS PAGAS',
     `${data.despesasPorCategoria.reduce((acc, c) => acc + c.quantidade, 0)} total`,
-    formatCurrencyBRL(data.totais.despesasLivroCaixaCentavos),
+    formatCurrencyBRL(data.totais.despesasOperacionaisCentavos),
     '100.0%'
   ]);
 
@@ -499,7 +485,7 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(...slateColor);
-  doc.text(`Instrutor de Trânsito Autônomo · Declaração Fiscal de Rendimentos e Livro-Caixa ${data.ano}`, pageWidth / 2, y + 8, { align: 'center' });
+  doc.text(`Instrutor de Trânsito Autônomo · Relatório de apoio ao IRPF ${data.ano}`, pageWidth / 2, y + 8, { align: 'center' });
   doc.text(`Documento gerado em conformidade com as regras da Receita Federal do Brasil (Carnê-Leão)`, pageWidth / 2, y + 12, { align: 'center' });
 
   // Rodapés em todas as páginas
@@ -513,7 +499,7 @@ export function generateIrpfPdf(data: IrpfReportData): jsPDF {
     doc.setFontSize(7);
     doc.setTextColor(...slateColor);
     doc.text(
-      `Relatório Fiscal IRPF ${data.ano} · ${data.instrutor.nome} · Auto Gestão de Direção`,
+      `Relatório de apoio ao IRPF ${data.ano} · ${data.instrutor.nome} · Auto Gestão de Direção`,
       margin,
       pageHeight - 6
     );
@@ -538,17 +524,17 @@ export function downloadIrpfPdf(data: IrpfReportData, filename?: string): boolea
 }
 
 export function generateIrpfCsv(data: IrpfReportData): string {
-  let csv = `RELATORIO FISCAL IRPF / CARNE-LEAO - ANO ${data.ano}\n`;
+  let csv = `RELATORIO DE APOIO AO IRPF - ANO ${data.ano}\n`;
   csv += `Contribuinte:;${data.instrutor.nome}\n`;
   csv += `E-mail:;${data.instrutor.email}\n`;
   csv += `Emissao:;${formatDateBR(data.dataGeracao.slice(0, 10))}\n\n`;
 
-  csv += `APURACAO MENSAL CARNE-LEAO (LIVRO-CAIXA)\n`;
-  csv += `Mes;Receita Bruta (R$);Despesas Livro-Caixa (R$);Rendimento Liquido (R$);Alunos Pagantes\n`;
+  csv += `MOVIMENTACAO MENSAL - DESPESAS SEM CLASSIFICACAO FISCAL\n`;
+  csv += `Mes;Receita Bruta (R$);Despesas pagas (R$);Resultado gerencial (R$);Alunos Pagantes\n`;
   data.meses.forEach((m) => {
-    csv += `${m.mesNome};${(m.receitaBrutaCentavos / 100).toFixed(2)};${(m.despesasLivroCaixaCentavos / 100).toFixed(2)};${(m.rendimentoLiquidoCentavos / 100).toFixed(2)};${m.totalAlunosPagantes}\n`;
+    csv += `${m.mesNome};${(m.receitaBrutaCentavos / 100).toFixed(2)};${(m.despesasOperacionaisCentavos / 100).toFixed(2)};${(m.rendimentoLiquidoCentavos / 100).toFixed(2)};${m.totalAlunosPagantes}\n`;
   });
-  csv += `TOTAL ANUAL;${(data.totais.receitaBrutaCentavos / 100).toFixed(2)};${(data.totais.despesasLivroCaixaCentavos / 100).toFixed(2)};${(data.totais.rendimentoLiquidoCentavos / 100).toFixed(2)};${data.totais.totalAlunosAtendidos}\n\n`;
+  csv += `TOTAL ANUAL;${(data.totais.receitaBrutaCentavos / 100).toFixed(2)};${(data.totais.despesasOperacionaisCentavos / 100).toFixed(2)};${(data.totais.rendimentoLiquidoCentavos / 100).toFixed(2)};${data.totais.totalAlunosAtendidos}\n\n`;
 
   csv += `DISCRIMINACAO INDIVIDUAL POR ALUNO (FONTE PAGADORA PF)\n`;
   csv += `Nome do Aluno;CPF;Total Anual (R$);Formas de Pagamento\n`;

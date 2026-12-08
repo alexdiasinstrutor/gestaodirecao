@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   DollarSign,
   Plus,
@@ -31,7 +31,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
-import { db } from '../../lib/storage';
+import { db, financeDate } from '../../lib/storage';
 import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
@@ -119,6 +119,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   // Modals
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const paymentBusy = useRef(false);
+  const paymentAttempt = useRef<Pick<PaymentRecord, 'id' | 'dataPagamento' | 'comprovanteNumero'> | null>(null);
   const [selectedAccountForPayment, setSelectedAccountForPayment] = useState<AccountReceivable | null>(null);
 
   const [showNewExpenseModal, setShowNewExpenseModal] = useState<boolean>(false);
@@ -132,6 +135,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [selectedAccountForDiscount, setSelectedAccountForDiscount] = useState<AccountReceivable | null>(null);
   const [showDiscountModal, setShowDiscountModal] = useState<boolean>(false);
   useEscapeKey(() => {
+    if (paymentBusy.current) return;
     setShowPaymentModal(false);
     setShowNewExpenseModal(false);
     setEditingExpense(null);
@@ -157,7 +161,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const vehicles = db.getVehicles(orgId);
 
   const filteredAccounts = accounts.filter((acc) => {
-    const isCancelled = (acc.descricao || '').toUpperCase().includes('[CANCELADO');
+    const isCancelled = acc.status === 'CANCELADO' || (acc.descricao || '').toUpperCase().includes('[CANCELADO');
     if (hideCancelledReceivables && isCancelled) return false;
     if (receivablesStatus !== 'ALL' && acc.status !== receivablesStatus) return false;
     const term = receivablesSearch.trim().toLowerCase();
@@ -251,7 +255,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     categoria: EXPENSE_MAINTENANCE_ITEMS[0].categoria as ExpenseCategory,
     veiculoId: '',
     valorReais: '',
-    dataVencimento: new Date().toISOString().slice(0, 10),
+    dataVencimento: financeDate(),
+    dataPagamento: financeDate(),
     status: 'PAGA' as 'PENDENTE' | 'PAGA'
   });
 
@@ -316,6 +321,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [paymentError, setPaymentError] = useState<string>('');
 
   const handleOpenPayment = (acc: AccountReceivable) => {
+    if (paymentBusy.current) return;
+    paymentAttempt.current = null;
     setSelectedAccountForPayment(acc);
     setPaymentForm({
       valorReais: (acc.saldoDevedorCentavos / 100).toFixed(2),
@@ -327,9 +334,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setShowPaymentModal(true);
   };
 
-  const handleConfirmPayment = (e: React.FormEvent) => {
+  const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAccountForPayment) return;
+    if (!selectedAccountForPayment || paymentBusy.current) return;
 
     const valorCentavos = Math.round(parseFloat(paymentForm.valorReais || '0') * 100);
     if (isNaN(valorCentavos) || valorCentavos <= 0) {
@@ -353,8 +360,13 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       taxaCentavos = Math.round(valorCentavos * taxaPercentual);
     }
 
+    paymentAttempt.current ??= {
+      id: 'pay_' + crypto.randomUUID(),
+      dataPagamento: financeDate(),
+      comprovanteNumero: 'AUT-' + crypto.randomUUID().slice(0, 8).toUpperCase()
+    };
     const newPayment: PaymentRecord = {
-      id: `pay_${Date.now()}`,
+      ...paymentAttempt.current,
       organizacaoId: orgId,
       contaReceberId: selectedAccountForPayment.id,
       alunoId: selectedAccountForPayment.alunoId,
@@ -362,18 +374,26 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       metodo: paymentForm.metodo,
       parcelas: paymentForm.metodo === 'CARTAO_CREDITO' ? paymentForm.parcelas : undefined,
       taxaCentavos,
-      dataPagamento: new Date().toISOString().slice(0, 10),
-      comprovanteNumero: `AUT-${Math.floor(100000 + Math.random() * 900000)}`,
       observacao: paymentForm.observacao || `Pagamento registrado via ${paymentForm.metodo}`
     };
 
-    const res = db.recordPayment(newPayment, currentUser.id);
-    if (!res.success) {
-      setPaymentError(res.error || 'Erro ao registrar pagamento.');
-      return;
+    paymentBusy.current = true;
+    setPaymentSubmitting(true);
+    setPaymentError('');
+    try {
+      const res = await db.recordPayment(newPayment, currentUser.id);
+      if (!res.success) {
+        setPaymentError(res.error || 'Erro ao registrar pagamento.');
+        return;
+      }
+      setShowPaymentModal(false);
+      paymentAttempt.current = null;
+    } catch {
+      setPaymentError('Não foi possível confirmar o recebimento. Tente novamente.');
+    } finally {
+      paymentBusy.current = false;
+      setPaymentSubmitting(false);
     }
-
-    setShowPaymentModal(false);
   };
 
   const openNewExpenseModal = () => {
@@ -385,7 +405,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       categoria: EXPENSE_MAINTENANCE_ITEMS[0].categoria,
       veiculoId: '',
       valorReais: '',
-      dataVencimento: new Date().toISOString().slice(0, 10),
+      dataVencimento: financeDate(),
+      dataPagamento: financeDate(),
       status: 'PAGA'
     });
     setShowNewExpenseModal(true);
@@ -413,6 +434,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       veiculoId: exp.veiculoId || '',
       valorReais: (exp.valorCentavos / 100).toFixed(2),
       dataVencimento: exp.dataVencimento,
+      dataPagamento: exp.dataPagamento || (exp.status === 'PAGA' ? exp.dataVencimento : financeDate()),
       status: exp.status
     });
     setShowNewExpenseModal(true);
@@ -444,10 +466,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           veiculoId: expenseForm.veiculoId || undefined,
           valorCentavos,
           dataVencimento: editingExpense.dataVencimento,
-          dataPagamento:
-            expenseForm.status === 'PAGA'
-              ? editingExpense.dataPagamento || editingExpense.dataVencimento
-              : undefined,
+          dataPagamento: expenseForm.status === 'PAGA' ? expenseForm.dataPagamento : undefined,
           status: expenseForm.status,
         },
         currentUser.id
@@ -466,7 +485,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       veiculoId: expenseForm.veiculoId || undefined,
       valorCentavos,
       dataVencimento: expenseForm.dataVencimento,
-      dataPagamento: expenseForm.status === 'PAGA' ? expenseForm.dataVencimento : undefined,
+      dataPagamento: expenseForm.status === 'PAGA' ? expenseForm.dataPagamento : undefined,
       status: expenseForm.status
     };
 
@@ -480,7 +499,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       categoria: EXPENSE_MAINTENANCE_ITEMS[0].categoria,
       veiculoId: '',
       valorReais: '',
-      dataVencimento: new Date().toISOString().slice(0, 10),
+      dataVencimento: financeDate(),
+      dataPagamento: financeDate(),
       status: 'PAGA'
     });
   };
@@ -582,15 +602,18 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const handleEmitReceipt = (payment: PaymentRecord) => {
     const student = students.find((s) => s.id === payment.alunoId);
     const account = accounts.find((a) => a.id === payment.contaReceberId);
+    const fullPayment = account?.status === 'PAGO' && account.saldoDevedorCentavos === 0 &&
+      payment.valorCentavos === account.valorTotalCentavos;
+    const receiptNumber = payment.comprovanteNumero?.replace(/^AUT-/, '') || payment.id;
     const receipt: PaymentReceiptData = {
       id: `rec_${payment.id}`,
-      numeroRecibo: payment.comprovanteNumero?.replace('AUT-', '') || `${Math.floor(100000 + Math.random() * 900000)}`,
-      dataEmissao: new Date().toISOString().slice(0, 10),
+      numeroRecibo: receiptNumber,
+      dataEmissao: financeDate(),
       dataPagamento: payment.dataPagamento,
       valorCentavos: payment.valorCentavos,
       metodo: payment.metodo,
-      tipoRecibo: payment.parcelas && payment.parcelas > 1 ? 'PARCELA' : 'QUITACAO_TOTAL',
-      parcelaReferente: payment.parcelas && payment.parcelas > 1 ? `Parcela de ${payment.parcelas}x` : 'Pagamento de Aulas',
+      tipoRecibo: fullPayment ? 'QUITACAO_TOTAL' : 'PARCELA',
+      parcelaReferente: fullPayment ? undefined : 'Pagamento parcial',
       descricaoServico: account?.descricao || 'Aulas Práticas de Direção Veicular',
       aluno: {
         nome: student?.nome || 'Aluno',
@@ -610,8 +633,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       },
       assinaturaUrl: currentUser.assinaturaUrl,
       assinaturaConfig: currentUser.assinaturaConfig,
-      observacoes: payment.observacao || 'Comprovante emitido com valor fiscal e registrado na gestão de direção.',
-      codigoAutenticacao: payment.comprovanteNumero || `AUT-${Math.floor(100000 + Math.random() * 900000)}`
+      observacoes: payment.observacao || 'Comprovante de pagamento registrado na Gestão AD.',
+      codigoAutenticacao: payment.comprovanteNumero || 'AUT-' + receiptNumber
     };
     setReceiptModalData(receipt);
     setShowReceiptModal(true);
@@ -622,7 +645,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const handleDownloadIrpfPdf = () => {
     const success = downloadIrpfPdf(irpfReportData);
     if (success) {
-      setIrpfFeedbackMsg('Relatório Fiscal IRPF em PDF gerado e baixado com sucesso!');
+      setIrpfFeedbackMsg('Relatório de apoio ao IRPF em PDF baixado.');
       setTimeout(() => setIrpfFeedbackMsg(''), 4000);
     }
   };
@@ -642,7 +665,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             Gestão Financeira & DRE
           </h1>
           <p className="text-xs text-slate-500">
-            Controle de receitas, emissão de recibos, apuração para IRPF (Carnê-Leão), despesas e investimentos.
+            Controle de receitas, emissão de recibos, relatório de apoio ao IRPF, despesas e investimentos.
           </p>
         </div>
 
@@ -1079,7 +1102,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   Histórico de Recebimentos Realizados & Emissão de Recibos
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Emita recibos oficiais em 2 vias com autenticação fiscal para cada pagamento recebido
+                  Emita o comprovante de cada pagamento recebido em duas vias.
                 </p>
               </div>
               <div className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
@@ -1699,14 +1722,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {/* SUB-TAB: IRPF / CARNÊ-LEÃO */}
       {activeSubTab === 'IRPF' && (() => {
         const monthsWithActivity = irpfReportData.meses.filter(
-          (m) => m.receitaBrutaCentavos > 0 || m.despesasLivroCaixaCentavos > 0
+          (m) => m.receitaBrutaCentavos > 0 || m.despesasOperacionaisCentavos > 0
         ).length;
-        const deductibleRatioPct =
+        const operatingExpenseRatioPct =
           irpfReportData.totais.receitaBrutaCentavos > 0
             ? Math.min(
                 100,
                 Math.round(
-                  (irpfReportData.totais.despesasLivroCaixaCentavos /
+                  (irpfReportData.totais.despesasOperacionaisCentavos /
                     irpfReportData.totais.receitaBrutaCentavos) *
                     100
                 )
@@ -1717,7 +1740,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         const filteredIrpfMonths = irpfReportData.meses.filter((m) => {
           if (irpfMonthFilter === 'ALL') return true;
           if (irpfMonthFilter === 'COM_MOVIMENTO') {
-            return m.receitaBrutaCentavos > 0 || m.despesasLivroCaixaCentavos > 0;
+            return m.receitaBrutaCentavos > 0 || m.despesasOperacionaisCentavos > 0;
           }
           return String(m.mesNumero) === irpfMonthFilter;
         });
@@ -1779,14 +1802,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <ShieldCheck className="w-5 h-5 text-emerald-700" />
                   </div>
                   <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
-                    Declaração Fiscal de Rendimentos IRPF / Carnê-Leão
+                    Relatório de apoio ao IRPF
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider">
                     Autônomo (PF)
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-                  Apuração de rendimentos não-assalariados recebidos de pessoas físicas (alunos com CPF), deduções operacionais do Livro-Caixa e investimentos.
+                  Recebimentos e despesas pagas no ano. As despesas são gerenciais e aguardam classificação fiscal.
                 </p>
               </div>
 
@@ -1828,10 +1851,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   type="button"
                   onClick={handleDownloadIrpfPdf}
                   className="flex items-center gap-1.5 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-sm hover:shadow"
-                  title="Baixar relatório fiscal oficial em formato PDF"
+                  title="Baixar relatório de apoio em PDF"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Baixar Relatório Fiscal PDF</span>
+                  <span>Baixar relatório em PDF</span>
                 </button>
               </div>
             </div>
@@ -1859,25 +1882,25 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <span className="text-[11px] uppercase font-bold text-slate-500 block">
-                  2. Despesas Livro-Caixa
+                  2. Despesas operacionais pagas
                 </span>
                 <p className="text-xl font-black text-rose-700 font-mono mt-1">
-                  {formatCurrencyBRL(irpfReportData.totais.despesasLivroCaixaCentavos)}
+                  {formatCurrencyBRL(irpfReportData.totais.despesasOperacionaisCentavos)}
                 </p>
                 <span className="text-[11px] text-slate-500 mt-0.5 block">
-                  {deductibleRatioPct}% da receita bruta dedutível
+                  {operatingExpenseRatioPct}% da receita bruta em despesas
                 </span>
               </div>
 
               <div className="bg-emerald-50/80 p-4 rounded-xl border border-emerald-200">
                 <span className="text-[11px] uppercase font-bold text-emerald-800 block">
-                  3. Rendimento Líquido Tributável
+                  3. Resultado gerencial
                 </span>
                 <p className="text-xl font-black text-emerald-700 font-mono mt-1">
                   {formatCurrencyBRL(irpfReportData.totais.rendimentoLiquidoCentavos)}
                 </p>
                 <span className="text-[11px] text-emerald-800 mt-0.5 block font-semibold">
-                  Base de cálculo Carnê-Leão {irpfYear}
+                  Recebimentos menos despesas pagas
                 </span>
               </div>
 
@@ -1898,9 +1921,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           {/* Navegação Segmentada das Seções do IRPF / Carnê-Leão */}
           <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {[
-              { id: 'MENSAL' as const, label: 'Apuração Mensal (Carnê-Leão)', icon: Calendar, badge: monthsWithActivity },
+              { id: 'MENSAL' as const, label: 'Movimentação Mensal', icon: Calendar, badge: monthsWithActivity },
               { id: 'ALUNOS' as const, label: 'Fontes Pagadoras (CPF)', icon: Users, badge: irpfReportData.alunos.length },
-              { id: 'LIVRO_CAIXA' as const, label: 'Livro-Caixa & Investimentos', icon: Fuel, badge: irpfReportData.despesasPorCategoria.length },
+              { id: 'LIVRO_CAIXA' as const, label: 'Despesas e investimentos', icon: Fuel, badge: irpfReportData.despesasPorCategoria.length },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = irpfSection === tab.id;
@@ -1929,14 +1952,14 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             })}
           </div>
 
-          {/* SEÇÃO 1: APURAÇÃO MENSAL DO CARNÊ-LEÃO */}
+          {/* SEÇÃO 1: MOVIMENTAÇÃO MENSAL */}
           {irpfSection === 'MENSAL' && (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs space-y-3.5 p-4 sm:p-5">
               <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-blue-600" />
-                    Apuração Mensal do Carnê-Leão (Ano-Calendário {irpfYear})
+                    Movimentação mensal de {irpfYear}
                   </h3>
                   <p className="text-xs text-slate-500">
                     Mês a mês para preenchimento da ficha de Rendimentos do Trabalho Não-Assalariado no Carnê-Leão Web
@@ -1971,8 +1994,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <tr>
                         <th className="py-2.5 px-3">Mês</th>
                         <th className="py-2.5 px-3 text-right">Receita Bruta (R$)</th>
-                        <th className="py-2.5 px-3 text-right">Livro-Caixa Dedutível (R$)</th>
-                        <th className="py-2.5 px-3 text-right">Líquido Tributável (R$)</th>
+                        <th className="py-2.5 px-3 text-right">Despesas pagas (R$)</th>
+                        <th className="py-2.5 px-3 text-right">Resultado gerencial (R$)</th>
                         <th className="py-2.5 px-3 text-center">Alunos Pagantes</th>
                       </tr>
                     </thead>
@@ -1993,7 +2016,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                               {formatCurrencyBRL(m.receitaBrutaCentavos)}
                             </td>
                             <td className="py-2.5 px-3 text-right text-rose-700">
-                              {formatCurrencyBRL(m.despesasLivroCaixaCentavos)}
+                              {formatCurrencyBRL(m.despesasOperacionaisCentavos)}
                             </td>
                             <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
                               {formatCurrencyBRL(m.rendimentoLiquidoCentavos)}
@@ -2010,7 +2033,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                           {formatCurrencyBRL(irpfReportData.totais.receitaBrutaCentavos)}
                         </td>
                         <td className="py-3 px-3 text-right text-rose-700">
-                          {formatCurrencyBRL(irpfReportData.totais.despesasLivroCaixaCentavos)}
+                          {formatCurrencyBRL(irpfReportData.totais.despesasOperacionaisCentavos)}
                         </td>
                         <td className="py-3 px-3 text-right text-emerald-800">
                           {formatCurrencyBRL(irpfReportData.totais.rendimentoLiquidoCentavos)}
@@ -2172,10 +2195,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                       <Fuel className="w-4 h-4 text-amber-600" />
-                      Despesas Dedutíveis do Livro-Caixa ({irpfYear})
+                      Despesas operacionais pagas ({irpfYear})
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Gastos diretamente relacionados à prestação de aulas práticas do autônomo
+                      Gastos registrados no Financeiro, sem classificação fiscal automática
                     </p>
                   </div>
                 </div>
@@ -2183,9 +2206,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
-                    aria-label="Filtrar categoria do Livro-Caixa"
+                    aria-label="Filtrar categoria de despesa"
                     type="text"
-                    placeholder="Filtrar categoria dedutível..."
+                    placeholder="Filtrar categoria..."
                     value={irpfDeductionsSearch}
                     onChange={(e) => {
                       setIrpfDeductionsSearch(e.target.value);
@@ -2201,7 +2224,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <tr>
                         <th className="py-2 px-3">Categoria Operacional</th>
                         <th className="py-2 px-3 text-center">Lançamentos</th>
-                        <th className="py-2 px-3 text-right">Total Dedutível</th>
+                        <th className="py-2 px-3 text-right">Total pago</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -2221,7 +2244,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       {pagedIrpfDeductions.pageItems.length === 0 && (
                         <tr>
                           <td colSpan={3} className="py-4 text-center text-slate-400">
-                            Nenhuma despesa dedutível encontrada em {irpfYear}.
+                            Nenhuma despesa paga encontrada em {irpfYear}.
                           </td>
                         </tr>
                       )}
@@ -2308,10 +2331,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       {/* MODAL: REGISTRAR PAGAMENTO */}
       {showPaymentModal && selectedAccountForPayment && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
               <h3 className="text-base font-bold text-slate-900">Registrar Pagamento / Amortização</h3>
-              <button onClick={() => setShowPaymentModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
+              <button disabled={paymentSubmitting} onClick={() => setShowPaymentModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2409,16 +2432,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowPaymentModal(false)}
+                  disabled={paymentSubmitting} onClick={() => setShowPaymentModal(false)}
                   className="px-4 py-2 border border-slate-300 rounded-xl font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
+                  disabled={paymentSubmitting}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold cursor-pointer"
                 >
-                  Confirmar Recebimento
+                  {paymentSubmitting ? 'Confirmando…' : 'Confirmar Recebimento'}
                 </button>
               </div>
             </form>
@@ -2585,6 +2609,19 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     <option value="PENDENTE">A Pagar</option>
                   </select>
                 </div>
+                {expenseForm.status === 'PAGA' && (
+                  <label className="block min-w-0 font-semibold text-slate-700">
+                    Data do pagamento
+                    <input
+                      type="date"
+                      required
+                      max={financeDate()}
+                      value={expenseForm.dataPagamento}
+                      onChange={(event) => setExpenseForm({ ...expenseForm, dataPagamento: event.target.value })}
+                      className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2"
+                    />
+                  </label>
+                )}
               </div>
 
               <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
@@ -2906,6 +2943,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           isOpen={showReceiptModal}
           onClose={() => setShowReceiptModal(false)}
           initialData={receiptModalData}
+          paymentLocked
         />
       )}
 

@@ -16,7 +16,7 @@ try{
    localStorage.setItem('agd_accounts',JSON.stringify([{id:'qa-base-invoice',alunoId:student.id,organizacaoId:student.organizacaoId,pacoteId:offer.id,descricao:'Matrícula QA',valorTotalCentavos:95000,valorPagoCentavos:0,saldoDevedorCentavos:95000,status:'PENDENTE',dataVencimento:'2026-11-23',criadoEm:'2026-11-16T12:00:00Z'}]));
    await db.saveStudentAsync(student,teacher.id);return {studentId:student.id,offerId:offer.id};
   });
-  await page.locator('input[placeholder]').first().fill('Aluno Pacote QA');await page.getByText('Ver Ficha',{exact:true}).click();
+  await page.locator('input[placeholder]').first().fill('Aluno Pacote QA');await page.getByRole('button',{name:/^(Ver )?Ficha$/}).click();
   const history=page.getByRole('heading',{name:/Pacotes Contratados, Aulas Extras/}).locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]');
   const text=await history.innerText();assert.match(text,/950,00/);assert.ok(!text.includes('1.800,00'));assert.match(text,/Carga: 10 aula/);assert.ok(!text.includes('+10'));
   assert.equal(await page.getByLabel('Total Aulas:',{exact:true}).inputValue(),'10');
@@ -27,7 +27,7 @@ try{
   // Adding a package is a separate, explicit action and must add exactly its quantity.
   await page.evaluate(async id=>{const {db}=await import('/src/lib/storage.ts');await db.addStudentContractAsync({alunoId:id,actorId:db.getCurrentUser().id,contract:{tipo:'PACOTE_ADICIONAL',nome:'10 aulas adicionais QA',quantidadeAulas:10,valorCentavos:95000,formaPagamento:'PIX'}});},fixture.studentId);
   state=await page.evaluate(id=>JSON.parse(localStorage.getItem('agd_students')).find(item=>item.id===id),fixture.studentId);assert.equal(state.totalAulasContratadas,20);assert.deepEqual(state.contratosPacotes.map(item=>item.quantidadeAulas),[10,10]);assert.deepEqual(state.contratosPacotes.map(item=>item.valorCentavos),[95000,95000]);
-  await page.getByRole('button',{name:'Fechar',exact:true}).click();await page.getByText('Ver Ficha',{exact:true}).click();assert.equal(await page.getByLabel('Total Aulas:',{exact:true}).inputValue(),'20');
+  await page.getByRole('button',{name:'Fechar',exact:true}).click();await page.getByRole('button',{name:/^(Ver )?Ficha$/}).click();assert.equal(await page.getByLabel('Total Aulas:',{exact:true}).inputValue(),'20');
   const planSelect=page.locator('select').filter({has:page.locator('option[value="'+fixture.offerId+'"]')});await planSelect.selectOption(fixture.offerId);assert.equal(await page.getByLabel('Total Aulas:',{exact:true}).inputValue(),'20');
   await page.getByRole('button',{name:'Salvar Evolução e Plano',exact:true}).click();
   state=await page.evaluate(id=>JSON.parse(localStorage.getItem('agd_students')).find(item=>item.id===id),fixture.studentId);assert.equal(state.totalAulasContratadas,20);assert.equal(state.contratosPacotes.length,2);

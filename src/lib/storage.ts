@@ -124,6 +124,15 @@ const STORAGE_KEYS = {
 // do lançamento de aulas realizadas (manual ou automático), mesmo após sincronizações.
 const CREDITED_LESSONS_KEY = 'agd_credited_lessons';
 
+const paymentAccountsInProgress = new Set<string>();
+
+export function financeDate(value: string | Date = new Date()): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+}
+
 function notifyDataChange() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('agd:data-synced'));
@@ -4066,41 +4075,73 @@ export const db = {
     return readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS).filter((p) => p.organizacaoId === orgId);
   },
 
-  recordPayment(payment: PaymentRecord, actorId: string): { success: boolean; error?: string } {
-    const accounts = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
-    const account = accounts.find((a) => a.id === payment.contaReceberId);
-
-    if (!account) {
-      return { success: false, error: 'Conta a receber não encontrada.' };
+  async recordPayment(payment: PaymentRecord, actorId: string): Promise<{ success: boolean; error?: string }> {
+    const account = this.getAccountsReceivable(payment.organizacaoId).find((entry) => entry.id === payment.contaReceberId);
+    const student = this.getStudentById(payment.alunoId);
+    const actor = this.getUserById(actorId);
+    if (!account || account.alunoId !== payment.alunoId || student?.organizacaoId !== payment.organizacaoId) {
+      return { success: false, error: 'O aluno e a cobrança precisam pertencer à mesma organização.' };
+    }
+    if (!actor || (actor.papel !== 'SUPER_ADMIN' && (
+      actor.organizacaoId !== payment.organizacaoId ||
+      (actor.papel !== 'ADMIN_ORG' && (actor.papel !== 'INSTRUTOR' || student.instrutorId !== actor.id))
+    ))) {
+      return { success: false, error: 'Seu perfil não pode confirmar este recebimento.' };
+    }
+    if (!payment.id || !Number.isSafeInteger(payment.valorCentavos) || payment.valorCentavos <= 0) {
+      return { success: false, error: 'Informe um valor de pagamento válido em centavos.' };
     }
 
-    if (payment.valorCentavos > account.saldoDevedorCentavos) {
+    const previous = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS).find((entry) => entry.id === payment.id);
+    if (previous) {
+      const samePayment = previous.contaReceberId === payment.contaReceberId &&
+        previous.organizacaoId === payment.organizacaoId && previous.alunoId === payment.alunoId &&
+        previous.valorCentavos === payment.valorCentavos && previous.metodo === payment.metodo &&
+        previous.dataPagamento === payment.dataPagamento;
+      return samePayment ? { success: true } :
+        { success: false, error: 'Este identificador já está vinculado a outro pagamento.' };
+    }
+    if (!['PENDENTE', 'PARCIAL', 'VENCIDO'].includes(account.status) || (account.descricao || '').toUpperCase().includes('[CANCELADO')) {
+      return { success: false, error: 'Esta cobrança não aceita novos pagamentos.' };
+    }
+    if (!Number.isSafeInteger(account.saldoDevedorCentavos) || payment.valorCentavos > account.saldoDevedorCentavos) {
       return { success: false, error: 'O valor do pagamento não pode ser maior que o saldo devedor restante.' };
     }
+    if (paymentAccountsInProgress.has(account.id)) {
+      return { success: false, error: 'Já existe uma confirmação em andamento para esta cobrança.' };
+    }
 
-    // Amortizar conta
-    account.valorPagoCentavos += payment.valorCentavos;
-    account.saldoDevedorCentavos = Math.max(0, account.valorTotalCentavos - account.valorPagoCentavos);
-    account.status = account.saldoDevedorCentavos === 0 ? 'PAGO' : 'PARCIAL';
+    paymentAccountsInProgress.add(account.id);
+    let updatedAccount: AccountReceivable;
+    try {
+      const savedAccount = await supabaseAdapter.confirmPayment(payment);
+      const remaining = account.saldoDevedorCentavos - payment.valorCentavos;
+      updatedAccount = savedAccount ?? {
+        ...account,
+        valorPagoCentavos: account.valorPagoCentavos + payment.valorCentavos,
+        saldoDevedorCentavos: remaining,
+        status: remaining === 0 ? 'PAGO' : 'PARCIAL'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Não foi possível confirmar o recebimento. Tente novamente.'
+      };
+    } finally {
+      paymentAccountsInProgress.delete(account.id);
+    }
 
-    writeList(STORAGE_KEYS.ACCOUNTS, accounts);
-    supabaseAdapter.saveAccountReceivable(account).catch(console.error);
-
-    // Salvar registro de pagamento
-    const paymentList = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS);
-    paymentList.push(payment);
-    writeList(STORAGE_KEYS.PAYMENTS, paymentList);
-    supabaseAdapter.savePayment(payment).catch(console.error);
-
-    this.addAuditLog(
-      payment.organizacaoId,
-      actorId,
-      'REGISTRO_PAGAMENTO',
-      'Pagamento',
-      payment.id,
-      `Pagamento de R$ ${(payment.valorCentavos / 100).toFixed(2)} via ${payment.metodo} amortizado com sucesso.`
-    );
-
+    const accounts = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
+    writeList(STORAGE_KEYS.ACCOUNTS, accounts.map((entry) => entry.id === account.id ? updatedAccount : entry));
+    const payments = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS);
+    if (!payments.some((entry) => entry.id === payment.id)) {
+      writeList(STORAGE_KEYS.PAYMENTS, [...payments, payment]);
+      this.addAuditLog(
+        payment.organizacaoId, actorId, 'REGISTRO_PAGAMENTO', 'Pagamento', payment.id,
+        'Recebimento confirmado no valor de R$ ' + (payment.valorCentavos / 100).toFixed(2)
+      );
+    }
+    notifyDataChange();
     return { success: true };
   },
 
@@ -4134,7 +4175,7 @@ export const db = {
       dataVencimento: existing.dataVencimento,
       dataPagamento:
         expense.status === 'PAGA'
-          ? existing.dataPagamento || existing.dataVencimento
+          ? expense.dataPagamento || existing.dataPagamento || existing.dataVencimento
           : undefined,
       status: expense.status,
       comprovanteUrl: expense.comprovanteUrl ?? existing.comprovanteUrl,
