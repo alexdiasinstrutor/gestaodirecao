@@ -227,6 +227,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setSavedSuccess(false);
   };
 
+  const getAdditionalLessons = (student: Student, offers: ReturnType<typeof getInstructorPackagesForStudent>) => {
+    const { contracts } = resolveStudentPackages(student, offers, accounts);
+    return contracts
+      .filter((contract) => contract && (!contract.status || contract.status === 'ATIVO') && contract.tipo !== 'PACOTE_BASE')
+      .reduce((sum, contract) => sum + (Number(contract.quantidadeAulas) || 0), 0);
+  };
+
   const handleSelectPackageInFicha = (pkgId: string) => {
     if (!activeStudent) return;
     const availablePkgs = getInstructorPackagesForStudent(activeStudent);
@@ -240,10 +247,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setEditingPackageName(selectedPkg.nome);
     setEditingCategory(selectedPkg.categoriaCnh);
     setEditingTotalLessons(
-      selectedPkg.totalAulas +
-        (activeStudent.contratosPacotes || [])
-          .filter((contract) => (!contract.status || contract.status === 'ATIVO') && contract.tipo !== 'PACOTE_BASE')
-          .reduce((sum, contract) => sum + contract.quantidadeAulas, 0)
+      selectedPkg.totalAulas + getAdditionalLessons(activeStudent, availablePkgs)
     );
 
     // Se o parecer técnico ainda estiver com o texto automático do plano anterior, atualiza o nome do plano nele também
@@ -268,10 +272,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       setEditingPackageId(matchingPkgForCat.id);
       setEditingPackageName(matchingPkgForCat.nome);
       setEditingTotalLessons(
-        matchingPkgForCat.totalAulas +
-          (activeStudent.contratosPacotes || [])
-            .filter((contract) => (!contract.status || contract.status === 'ATIVO') && contract.tipo !== 'PACOTE_BASE')
-            .reduce((sum, contract) => sum + contract.quantidadeAulas, 0)
+        matchingPkgForCat.totalAulas + getAdditionalLessons(activeStudent, availablePkgs)
       );
       if (instructorNotes && prevPkgName && instructorNotes.includes(`"${prevPkgName}"`)) {
         setInstructorNotes(instructorNotes.replace(`"${prevPkgName}"`, `"${matchingPkgForCat.nome}"`));
@@ -901,9 +902,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           >
                             Transferir
                           </button>
-                          <span className="text-blue-600 font-bold inline-flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); handleOpenStudentModal(student); }}
+                            className="text-blue-600 font-bold inline-flex items-center gap-0.5"
+                          >
                             Ficha <ChevronRight className="w-3.5 h-3.5" />
-                          </span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1017,10 +1022,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <span>Transferir</span>
                   </button>
 
-                  <span className="text-blue-600 font-semibold flex items-center gap-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={(event) => { event.stopPropagation(); handleOpenStudentModal(student); }}
+                    className="text-blue-600 font-semibold flex items-center gap-1 text-xs"
+                  >
                     Ver Ficha
                     <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                  </span>
+                  </button>
                 </div>
               </div>
             </div>

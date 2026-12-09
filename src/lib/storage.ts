@@ -124,6 +124,15 @@ const STORAGE_KEYS = {
 // do lançamento de aulas realizadas (manual ou automático), mesmo após sincronizações.
 const CREDITED_LESSONS_KEY = 'agd_credited_lessons';
 
+const paymentAccountsInProgress = new Set<string>();
+
+export function financeDate(value: string | Date = new Date()): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+}
+
 function notifyDataChange() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('agd:data-synced'));
@@ -976,6 +985,16 @@ export async function syncFromSupabase(): Promise<{
       const existing = mergedUsersMap.get(u.id);
       mergedUsersMap.set(u.id, {
         ...u,
+        // O catálogo público sanitiza campos privados com strings vazias.
+        // Nunca deixe essa hidratação anonima apagar dados já conhecidos localmente.
+        email: u.email || existing?.email || '',
+        telefone: u.telefone || existing?.telefone || '',
+        cpfUltimos4: u.cpfUltimos4 || existing?.cpfUltimos4 || '',
+        cpfFingerprint: u.cpfFingerprint || existing?.cpfFingerprint || '',
+        cpfMascarado: u.cpfMascarado || existing?.cpfMascarado,
+        cpfCompleto: u.cpfCompleto || existing?.cpfCompleto,
+        twoFactorSecret: u.twoFactorSecret || existing?.twoFactorSecret || '',
+        senhaTemporaria: u.senhaTemporaria || existing?.senhaTemporaria || '',
         assinaturaUrl: u.assinaturaUrl || existing?.assinaturaUrl,
         assinaturaConfig: u.assinaturaConfig || existing?.assinaturaConfig
       });
@@ -2259,7 +2278,21 @@ export const db = {
         remoteOrgs.forEach((o) => this.saveOrganization(o));
       }
       if (remoteUsers && remoteUsers.length > 0) {
-        remoteUsers.forEach((u) => this.saveUser(u));
+        remoteUsers.forEach((u) => {
+          const existing = readList<User>(STORAGE_KEYS.USERS).find((local) => local.id === u.id);
+          this.saveUser({
+            ...u,
+            // O RPC público retorna dados privados vazios; preserve o perfil local.
+            email: u.email || existing?.email || '',
+            telefone: u.telefone || existing?.telefone || '',
+            cpfUltimos4: u.cpfUltimos4 || existing?.cpfUltimos4 || '',
+            cpfFingerprint: u.cpfFingerprint || existing?.cpfFingerprint || '',
+            cpfMascarado: u.cpfMascarado || existing?.cpfMascarado,
+            cpfCompleto: u.cpfCompleto || existing?.cpfCompleto,
+            twoFactorSecret: u.twoFactorSecret || existing?.twoFactorSecret || '',
+            senhaTemporaria: u.senhaTemporaria || existing?.senhaTemporaria || ''
+          });
+        });
       }
       return this.getAllInstructors();
     } catch (err) {
@@ -3863,12 +3896,21 @@ export const db = {
     modoHardware: LessonCheckinHardwareMode;
     motivoHardwareLimitado?: string;
     initialPoint?: LessonGpsPoint;
+    modoTeste?: boolean;
+    semAgendamento?: boolean;
   }): LessonCheckinRecord {
     const checkins = readList<LessonCheckinRecord>(STORAGE_KEYS.LESSON_CHECKINS);
     const existing = checkins.find((c) => c.aulaId === params.lesson.id && c.status === 'EM_ANDAMENTO');
     if (existing) {
       return existing;
     }
+
+    const isTestMode = Boolean(params.modoTeste);
+    const rawTopic = params.lesson.topico || (isTestMode ? 'Teste de Check-in GPS' : 'Aula Prática');
+    const finalTopic =
+      isTestMode && !rawTopic.startsWith('[MODO TESTE]')
+        ? `[MODO TESTE] ${rawTopic}`
+        : rawTopic;
 
     const nowIso = new Date().toISOString();
     const record: LessonCheckinRecord = {
@@ -3883,7 +3925,7 @@ export const db = {
       dataAgendamento: params.lesson.data,
       horaInicioAgendamento: params.lesson.horaInicio,
       horaFimAgendamento: params.lesson.horaFim,
-      topicoAula: params.lesson.topico,
+      topicoAula: finalTopic,
       checkinEm: nowIso,
       iniciadoPorId: params.actor.id,
       iniciadoPorPapel: params.actor.papel,
@@ -3894,6 +3936,8 @@ export const db = {
       coordenadas: params.initialPoint ? [params.initialPoint] : [],
       modoHardware: params.modoHardware,
       motivoHardwareLimitado: params.motivoHardwareLimitado,
+      modoTeste: isTestMode,
+      semAgendamento: Boolean(params.semAgendamento),
       status: 'EM_ANDAMENTO',
       criadoEm: nowIso,
       atualizadoEm: nowIso
@@ -3902,26 +3946,117 @@ export const db = {
     checkins.unshift(record);
     writeList(STORAGE_KEYS.LESSON_CHECKINS, checkins);
 
-    // Atualiza aula agendada para EM_ANDAMENTO
-    const lessons = readList<Lesson>(STORAGE_KEYS.LESSONS);
-    const lIdx = lessons.findIndex((l) => l.id === params.lesson.id);
-    if (lIdx >= 0 && lessons[lIdx].status === 'AGENDADA') {
-      lessons[lIdx] = { ...lessons[lIdx], status: 'EM_ANDAMENTO' };
-      writeList(STORAGE_KEYS.LESSONS, lessons);
-      supabaseAdapter.saveLesson(lessons[lIdx]).catch(console.error);
+    // Atualiza aula agendada para EM_ANDAMENTO (somente quando NÃO for modo teste)
+    if (!isTestMode) {
+      const lessons = readList<Lesson>(STORAGE_KEYS.LESSONS);
+      const lIdx = lessons.findIndex((l) => l.id === params.lesson.id);
+      if (lIdx >= 0 && lessons[lIdx].status === 'AGENDADA') {
+        lessons[lIdx] = { ...lessons[lIdx], status: 'EM_ANDAMENTO' };
+        writeList(STORAGE_KEYS.LESSONS, lessons);
+        supabaseAdapter.saveLesson(lessons[lIdx]).catch(console.error);
+      }
+      supabaseAdapter.saveLessonCheckin(record).catch(console.error);
     }
 
-    supabaseAdapter.saveLessonCheckin(record).catch(console.error);
     this.addAuditLog(
       record.organizacaoId,
       params.actor.id,
-      'INICIAR_CHECKIN_AULA',
+      isTestMode ? 'INICIAR_CHECKIN_TESTE' : 'INICIAR_CHECKIN_AULA',
       'LessonCheckin',
       record.id,
-      `Check-in iniciado para aluno ${record.alunoNome} (${record.dataAgendamento} ${record.horaInicioAgendamento}) por ${params.actor.nome} [Modo: ${record.modoHardware}]`
+      `Check-in${isTestMode ? ' [MODO TESTE - NÃO COMPUTA AULA]' : params.semAgendamento ? ' [SEM AGENDAMENTO]' : ''} iniciado para aluno ${record.alunoNome} (${record.dataAgendamento} ${record.horaInicioAgendamento}) por ${params.actor.nome} [Modo: ${record.modoHardware}]`
     );
     notifyDataChange();
     return record;
+  },
+
+  /**
+   * Inicia um Check-in GPS sem agendamento prévio (para Aluno ou Instrutor):
+   * - Se modoTeste = true: cria sessão efêmera de teste que NUNCA cria aula e NUNCA abate carga horária.
+   * - Se modoTeste = false: cria a aula avulsa do dia no horário informado e inicia o Check-in real.
+   */
+  startUnscheduledLessonCheckin(params: {
+    orgId: string;
+    student: Student;
+    instructor?: User;
+    actor: User;
+    horaInicio: string;
+    topico?: string;
+    modoTeste: boolean;
+    modoHardware: LessonCheckinHardwareMode;
+    motivoHardwareLimitado?: string;
+    initialPoint?: LessonGpsPoint;
+  }): { checkin: LessonCheckinRecord; lesson: Lesson } {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const safeStart = /^\d{2}:\d{2}$/.test(params.horaInicio)
+      ? params.horaInicio
+      : `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
+    const [hh, mm] = safeStart.split(':').map((n) => parseInt(n, 10) || 0);
+    const totalEndMin = Math.min(23 * 60 + 59, hh * 60 + mm + 50);
+    const horaFim = `${String(Math.floor(totalEndMin / 60)).padStart(2, '0')}:${String(totalEndMin % 60).padStart(2, '0')}`;
+    const resolvedInstructorId = params.instructor?.id || params.student.instrutorId || params.actor.id;
+    const vehicles = this.getVehicles(params.orgId);
+    const defaultVehicleId = vehicles[0]?.id || 'veh_padrao';
+
+    if (params.modoTeste) {
+      const testLesson: Lesson = {
+        id: `test_lsn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        organizacaoId: params.orgId,
+        alunoId: params.student.id,
+        instrutorId: resolvedInstructorId,
+        veiculoId: defaultVehicleId,
+        data: todayStr,
+        horaInicio: safeStart,
+        horaFim,
+        topico: `[MODO TESTE] ${(params.topico || 'Teste de Check-in GPS (sem abater aula)').trim()}`,
+        status: 'EM_ANDAMENTO',
+        criadoEm: new Date().toISOString()
+      };
+      const checkin = this.startLessonCheckin({
+        lesson: testLesson,
+        student: params.student,
+        instructor: params.instructor,
+        actor: params.actor,
+        modoHardware: params.modoHardware,
+        motivoHardwareLimitado: params.motivoHardwareLimitado,
+        initialPoint: params.initialPoint,
+        modoTeste: true,
+        semAgendamento: true
+      });
+      return { checkin, lesson: testLesson };
+    }
+
+    const unscheduledLesson: Lesson = {
+      id: `lsn_avulsa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      organizacaoId: params.orgId,
+      alunoId: params.student.id,
+      instrutorId: resolvedInstructorId,
+      veiculoId: defaultVehicleId,
+      data: todayStr,
+      horaInicio: safeStart,
+      horaFim,
+      topico: (params.topico || 'Aula Prática (Sem Agendamento)').trim(),
+      status: 'AGENDADA',
+      criadoEm: new Date().toISOString()
+    };
+
+    const list = readList<Lesson>(STORAGE_KEYS.LESSONS);
+    list.push(unscheduledLesson);
+    writeList(STORAGE_KEYS.LESSONS, list);
+    supabaseAdapter.saveLesson(unscheduledLesson).catch(console.error);
+
+    const checkin = this.startLessonCheckin({
+      lesson: unscheduledLesson,
+      student: params.student,
+      instructor: params.instructor,
+      actor: params.actor,
+      modoHardware: params.modoHardware,
+      motivoHardwareLimitado: params.motivoHardwareLimitado,
+      initialPoint: params.initialPoint,
+      modoTeste: false,
+      semAgendamento: true
+    });
+    return { checkin, lesson: unscheduledLesson };
   },
 
   updateLessonCheckinProgress(
@@ -3987,35 +4122,44 @@ export const db = {
       status: 'FINALIZADO',
       atualizadoEm: nowIso
     };
+    const isTestMode = Boolean(
+      updated.modoTeste || (updated.topicoAula || '').startsWith('[MODO TESTE]') || String(updated.aulaId || '').startsWith('test_lsn_')
+    );
     checkins[idx] = updated;
     writeList(STORAGE_KEYS.LESSON_CHECKINS, checkins);
-    supabaseAdapter.saveLessonCheckin(updated).catch(console.error);
+    if (!isTestMode) {
+      supabaseAdapter.saveLessonCheckin(updated).catch(console.error);
+    }
 
     let lessonCompleted = false;
-    const lessons = readList<Lesson>(STORAGE_KEYS.LESSONS);
-    const targetLesson = lessons.find((l) => l.id === updated.aulaId);
-    if (targetLesson) {
-      this.completeLessonWithCredit(
-        targetLesson,
-        {
-          notaAula: params.notaAula,
-          observacaoInstrutor:
-            params.observacaoInstrutor ??
-            (targetLesson.observacaoInstrutor || `Check-out concluído via GPS (${updated.distanciaKm.toFixed(2)} km).`),
-          automatica: false
-        },
-        params.actor.id
-      );
-      lessonCompleted = true;
+    if (!isTestMode) {
+      const lessons = readList<Lesson>(STORAGE_KEYS.LESSONS);
+      const targetLesson = lessons.find((l) => l.id === updated.aulaId);
+      if (targetLesson) {
+        this.completeLessonWithCredit(
+          targetLesson,
+          {
+            notaAula: params.notaAula,
+            observacaoInstrutor:
+              params.observacaoInstrutor ??
+              (targetLesson.observacaoInstrutor || `Check-out concluído via GPS (${updated.distanciaKm.toFixed(2)} km).`),
+            automatica: false
+          },
+          params.actor.id
+        );
+        lessonCompleted = true;
+      }
     }
 
     this.addAuditLog(
       updated.organizacaoId,
       params.actor.id,
-      'FINALIZAR_CHECKOUT_AULA',
+      isTestMode ? 'FINALIZAR_CHECKOUT_TESTE' : 'FINALIZAR_CHECKOUT_AULA',
       'LessonCheckin',
       updated.id,
-      `Check-out realizado para ${updated.alunoNome}: ${updated.tempoTotalSegundos}s totais, ${updated.distanciaKm.toFixed(2)} km`
+      isTestMode
+        ? `Check-out em MODO TESTE para ${updated.alunoNome}: ${updated.tempoTotalSegundos}s, ${updated.distanciaKm.toFixed(2)} km (aula NÃO computada nem abatida)`
+        : `Check-out realizado para ${updated.alunoNome}: ${updated.tempoTotalSegundos}s totais, ${updated.distanciaKm.toFixed(2)} km`
     );
     notifyDataChange();
     return { checkin: updated, lessonCompleted };
@@ -4066,41 +4210,73 @@ export const db = {
     return readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS).filter((p) => p.organizacaoId === orgId);
   },
 
-  recordPayment(payment: PaymentRecord, actorId: string): { success: boolean; error?: string } {
-    const accounts = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
-    const account = accounts.find((a) => a.id === payment.contaReceberId);
-
-    if (!account) {
-      return { success: false, error: 'Conta a receber não encontrada.' };
+  async recordPayment(payment: PaymentRecord, actorId: string): Promise<{ success: boolean; error?: string }> {
+    const account = this.getAccountsReceivable(payment.organizacaoId).find((entry) => entry.id === payment.contaReceberId);
+    const student = this.getStudentById(payment.alunoId);
+    const actor = this.getUserById(actorId);
+    if (!account || account.alunoId !== payment.alunoId || student?.organizacaoId !== payment.organizacaoId) {
+      return { success: false, error: 'O aluno e a cobrança precisam pertencer à mesma organização.' };
+    }
+    if (!actor || (actor.papel !== 'SUPER_ADMIN' && (
+      actor.organizacaoId !== payment.organizacaoId ||
+      (actor.papel !== 'ADMIN_ORG' && (actor.papel !== 'INSTRUTOR' || student.instrutorId !== actor.id))
+    ))) {
+      return { success: false, error: 'Seu perfil não pode confirmar este recebimento.' };
+    }
+    if (!payment.id || !Number.isSafeInteger(payment.valorCentavos) || payment.valorCentavos <= 0) {
+      return { success: false, error: 'Informe um valor de pagamento válido em centavos.' };
     }
 
-    if (payment.valorCentavos > account.saldoDevedorCentavos) {
+    const previous = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS).find((entry) => entry.id === payment.id);
+    if (previous) {
+      const samePayment = previous.contaReceberId === payment.contaReceberId &&
+        previous.organizacaoId === payment.organizacaoId && previous.alunoId === payment.alunoId &&
+        previous.valorCentavos === payment.valorCentavos && previous.metodo === payment.metodo &&
+        previous.dataPagamento === payment.dataPagamento;
+      return samePayment ? { success: true } :
+        { success: false, error: 'Este identificador já está vinculado a outro pagamento.' };
+    }
+    if (!['PENDENTE', 'PARCIAL', 'VENCIDO'].includes(account.status) || (account.descricao || '').toUpperCase().includes('[CANCELADO')) {
+      return { success: false, error: 'Esta cobrança não aceita novos pagamentos.' };
+    }
+    if (!Number.isSafeInteger(account.saldoDevedorCentavos) || payment.valorCentavos > account.saldoDevedorCentavos) {
       return { success: false, error: 'O valor do pagamento não pode ser maior que o saldo devedor restante.' };
     }
+    if (paymentAccountsInProgress.has(account.id)) {
+      return { success: false, error: 'Já existe uma confirmação em andamento para esta cobrança.' };
+    }
 
-    // Amortizar conta
-    account.valorPagoCentavos += payment.valorCentavos;
-    account.saldoDevedorCentavos = Math.max(0, account.valorTotalCentavos - account.valorPagoCentavos);
-    account.status = account.saldoDevedorCentavos === 0 ? 'PAGO' : 'PARCIAL';
+    paymentAccountsInProgress.add(account.id);
+    let updatedAccount: AccountReceivable;
+    try {
+      const savedAccount = await supabaseAdapter.confirmPayment(payment);
+      const remaining = account.saldoDevedorCentavos - payment.valorCentavos;
+      updatedAccount = savedAccount ?? {
+        ...account,
+        valorPagoCentavos: account.valorPagoCentavos + payment.valorCentavos,
+        saldoDevedorCentavos: remaining,
+        status: remaining === 0 ? 'PAGO' : 'PARCIAL'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Não foi possível confirmar o recebimento. Tente novamente.'
+      };
+    } finally {
+      paymentAccountsInProgress.delete(account.id);
+    }
 
-    writeList(STORAGE_KEYS.ACCOUNTS, accounts);
-    supabaseAdapter.saveAccountReceivable(account).catch(console.error);
-
-    // Salvar registro de pagamento
-    const paymentList = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS);
-    paymentList.push(payment);
-    writeList(STORAGE_KEYS.PAYMENTS, paymentList);
-    supabaseAdapter.savePayment(payment).catch(console.error);
-
-    this.addAuditLog(
-      payment.organizacaoId,
-      actorId,
-      'REGISTRO_PAGAMENTO',
-      'Pagamento',
-      payment.id,
-      `Pagamento de R$ ${(payment.valorCentavos / 100).toFixed(2)} via ${payment.metodo} amortizado com sucesso.`
-    );
-
+    const accounts = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
+    writeList(STORAGE_KEYS.ACCOUNTS, accounts.map((entry) => entry.id === account.id ? updatedAccount : entry));
+    const payments = readList<PaymentRecord>(STORAGE_KEYS.PAYMENTS);
+    if (!payments.some((entry) => entry.id === payment.id)) {
+      writeList(STORAGE_KEYS.PAYMENTS, [...payments, payment]);
+      this.addAuditLog(
+        payment.organizacaoId, actorId, 'REGISTRO_PAGAMENTO', 'Pagamento', payment.id,
+        'Recebimento confirmado no valor de R$ ' + (payment.valorCentavos / 100).toFixed(2)
+      );
+    }
+    notifyDataChange();
     return { success: true };
   },
 
@@ -4134,7 +4310,7 @@ export const db = {
       dataVencimento: existing.dataVencimento,
       dataPagamento:
         expense.status === 'PAGA'
-          ? existing.dataPagamento || existing.dataVencimento
+          ? expense.dataPagamento || existing.dataPagamento || existing.dataVencimento
           : undefined,
       status: expense.status,
       comprovanteUrl: expense.comprovanteUrl ?? existing.comprovanteUrl,

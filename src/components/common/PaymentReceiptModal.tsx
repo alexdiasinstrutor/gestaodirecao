@@ -46,6 +46,7 @@ interface PaymentReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialData: PaymentReceiptData;
+  paymentLocked?: boolean;
   onReceiptGenerated?: (data: PaymentReceiptData) => void;
 }
 
@@ -53,6 +54,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   isOpen,
   onClose,
   initialData,
+  paymentLocked = false,
   onReceiptGenerated
 }) => {
   useEscapeKey(onClose, isOpen);
@@ -336,6 +338,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                   Modalidade do Recibo
                 </label>
                 <select aria-label="Modalidade do Recibo"
+                  disabled={paymentLocked}
                   value={receiptData.tipoRecibo}
                   onChange={(e) =>
                     setReceiptData({
@@ -443,6 +446,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                     Identificação da Parcela
                   </label>
                   <input aria-label="Identificação da Parcela"
+                  disabled={paymentLocked}
                     type="text"
                     value={receiptData.parcelaReferente || ''}
                     onChange={(e) =>
@@ -482,6 +486,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                   Forma de Pagamento
                 </label>
                 <select aria-label="Forma de Pagamento"
+                  disabled={paymentLocked}
                   value={receiptData.metodo}
                   onChange={(e) =>
                     setReceiptData({
@@ -965,7 +970,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                     Auto Gestão de Direção · Recibo Válido
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Emitido em {formatDateBR(receiptData.dataEmissao)} · Quitado em {formatDateBR(receiptData.dataPagamento)}
+                    Emitido em {formatDateBR(receiptData.dataEmissao)} · Recebido em {formatDateBR(receiptData.dataPagamento)}
                   </p>
                   <p className="text-[11px] font-mono font-bold text-emerald-700">
                     Autenticação: {receiptData.codigoAutenticacao}

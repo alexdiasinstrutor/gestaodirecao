@@ -593,6 +593,8 @@ export interface LessonCheckinRecord {
   coordenadas: LessonGpsPoint[];
   modoHardware: LessonCheckinHardwareMode;
   motivoHardwareLimitado?: string;
+  modoTeste?: boolean;
+  semAgendamento?: boolean;
   status: LessonCheckinStatus;
   criadoEm: string;
   atualizadoEm: string;

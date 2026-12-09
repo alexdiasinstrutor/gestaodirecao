@@ -1385,6 +1385,14 @@ export const supabaseAdapter = {
   async getPayments(orgId?: string): Promise<PaymentRecord[]> {
     return supabaseSelect('payment_records', rowToPayment, orgId ? { organizacao_id: orgId } : undefined);
   },
+  async confirmPayment(payment: PaymentRecord): Promise<AccountReceivable | null> {
+    if (!isSupabaseEnabled()) return null;
+    const { data, error } = await supabase.rpc('record_agd_payment', { p_payment: paymentToRow(payment) });
+    if (error) throw new Error(error.message || 'Não foi possível confirmar o recebimento no servidor.');
+    if (!data) throw new Error('O servidor não retornou a cobrança atualizada.');
+    return rowToAccount(data);
+  },
+
   async savePayment(payment: PaymentRecord): Promise<void> {
     await supabaseUpsert('payment_records', paymentToRow(payment));
   },

@@ -15,6 +15,7 @@
     "test:plans": "tsx tests/plans-packages-schedule-persistence.test.ts",
     "test:landing": "tsx tests/public-landing-qa.test.ts",
     "test:chatbot": "tsx tests/site-chatbot-security.test.ts",
+    "test:dashboard": "tsx tests/instructor-dashboard-regression.test.ts",
     "test:partners": "tsx tests/partner-commissions.test.ts",
     "test:all": "tsx tests/plans-packages-schedule-persistence.test.ts && tsx tests/public-landing-qa.test.ts && tsx tests/site-chatbot-security.test.ts && tsx tests/partner-commissions.test.ts && tsx tests/system-manuals-rbac.test.ts && tsx tests/lesson-attendance-receipt.test.ts && tsx tests/checkin-expenses-sorting.test.ts"
   },

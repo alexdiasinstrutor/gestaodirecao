@@ -398,7 +398,9 @@ runTest(
       'Ficha do aluno salva de forma assíncrona garantindo persistência imediata no localStorage e Supabase'
     );
     assert.equal(
-      studentsViewFile.includes('await db.updateAccountReceivableAsync(updatedAcc, currentUser.id)'),
+      studentsViewFile.includes('applyPackageChangeDecision({') &&
+      studentsViewFile.includes('await db.updateAccountReceivableAsync(result.updatedPrevAccount, currentUser.id)') &&
+      studentsViewFile.includes('await db.updateAccountReceivableAsync(result.newAccount, currentUser.id)'),
       true,
       'Mudança de plano atualiza automaticamente a fatura em aberto do aluno'
     );
@@ -616,8 +618,8 @@ runTest(
     // Validação nos arquivos do componente
     assert.equal(
       studentsViewFile.includes("val === '' ? '' : Math.max(0, parseInt(val, 10) || 0)") &&
-      studentsViewFile.includes('setEditingTotalLessons(20)') &&
-      studentsViewFile.includes('useState<number | string>(20)'),
+      studentsViewFile.includes("useState<number | string>('')") &&
+      studentsViewFile.includes('setEditingTotalLessons(activeStudent.totalAulasContratadas ?? 0)'),
       true,
       'StudentsView trata onChange permitindo esvaziamento e digitação completa sem salto para 1'
     );
@@ -1079,7 +1081,8 @@ runTest(
 
     // 5. StudentsView & AddStudentPackageModal: parsing de contratos e initialTab
     assert.equal(
-      studentsViewFile.includes('Array.isArray(activeStudent.contratosPacotes)') &&
+      studentsViewFile.includes('resolveStudentPackages(student, offers, accounts)') &&
+      studentsViewFile.includes('getAdditionalLessons(activeStudent, availablePkgs)') &&
       studentsViewFile.includes('initialTab={addPackageInitialTab}') &&
       addPackageModalFile.includes('initialTab?: ModalTab'),
       true,
