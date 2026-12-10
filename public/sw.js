@@ -1,5 +1,5 @@
 // Service Worker for Auto Gestão de Direção
-const CACHE_NAME = 'autogestao-cache-v1';
+const CACHE_NAME = 'autogestao-cache-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

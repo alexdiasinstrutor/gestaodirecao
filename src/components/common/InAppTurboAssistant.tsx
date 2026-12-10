@@ -34,16 +34,16 @@ export interface InAppTurboAssistantProps {
 type MascotMode = 'IDLE' | 'PROMPT' | 'CHAT';
 
 const IN_APP_MASCOT_GIFS = [
-  '/showcase/mascote-idle.gif',
-  '/showcase/mascote-aceno.gif',
-  '/showcase/mascote-piscadinha.gif',
-  '/showcase/mascote-turbo.gif',
-  '/showcase/mascote-pensando.gif',
+  '/showcase/mascote-idle.gif?v=20261209',
+  '/showcase/mascote-aceno.gif?v=20261209',
+  '/showcase/mascote-piscadinha.gif?v=20261209',
+  '/showcase/mascote-turbo.gif?v=20261209',
+  '/showcase/mascote-pensando.gif?v=20261209',
 ] as const;
 
-const MASCOT_THINKING_GIF = '/showcase/mascote-pensando.gif';
-const MASCOT_WELCOME_GIF = '/showcase/mascote-aceno.gif';
-const MASCOT_REPLY_GIF = '/showcase/mascote-piscadinha.gif';
+const MASCOT_THINKING_GIF = '/showcase/mascote-pensando.gif?v=20261209';
+const MASCOT_WELCOME_GIF = '/showcase/mascote-aceno.gif?v=20261209';
+const MASCOT_REPLY_GIF = '/showcase/mascote-piscadinha.gif?v=20261209';
 
 function getMascotPixelSize(): number {
   if (typeof window === 'undefined') return 104;

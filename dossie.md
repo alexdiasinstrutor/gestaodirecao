@@ -1754,3 +1754,11 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
 - Não há alteração de código de aplicação pendente no working tree; as pendências restantes são documentação/estado de ferramenta/artefatos de teste e não devem ser incluídas automaticamente em novo commit.
 - A configuração ESM do Vite passou a resolver o diretório via `import.meta.url`, e os scripts `dev`, `build` e `preview` usam `--configLoader runner`. O build final transformou 2.034 módulos; a aplicação respondeu HTTP 200 nas rotas `/` e `/site`.
 - Os testes de conexão e persistência usam Supabase simulado/offline para não alterar dados reais. Durante o servidor local, o único aviso observado foi a tentativa do Vite de criar cache em `node_modules/.vite`, bloqueada por permissão do ambiente de execução; isso não impediu o carregamento das rotas.
+
+## Diagnóstico do fluxo Master, Outbox e cache do Turbo AD — 09/12/2026
+
+- O recorder `Recording 09_12_2026 at 21_57_06.json` registra apenas navegação e cliques; não contém stack trace, erro de console ou resposta de rede. No screenshot correspondente, o Supabase aparece online, com **20/20 tabelas conectadas** e **0 erros de tabela**.
+- O alerta observado é de **4 pendências travadas na Outbox local**, relacionadas a `package_offers`; não é uma falha de conexão das tabelas. A correção trata pacote legado com `instrutor_id` apontando para instrutor removido: como o relacionamento é opcional, o retry grava o pacote com `instrutor_id = null` e libera a fila.
+- O boot passou a invalidar somente o Cache Storage quando a versão do shell muda (`src/lib/appCache.ts`), sem limpar `localStorage`, sessão, IndexedDB ou Outbox. O Service Worker recebeu nova versão (`autogestao-cache-v2`) e os GIFs do Turbo AD usam URL versionada para evitar asset branco/antigo.
+- QA pós-correção: `npm run lint` (**PASS**), `npm run test:dashboard` (**7/7 PASS**). A transformação Vite foi validada; a tentativa com nova pasta de saída foi bloqueada por `EPERM` do ambiente ao criar a pasta, não por erro de compilação.
+- Permanecem fora da publicação os artefatos locais de ferramenta/QA listados acima (`.reversa/active-requirements.json`, `supabase/.temp/`, `tests/reports/` e materiais `_reversa_forward/` não versionados).

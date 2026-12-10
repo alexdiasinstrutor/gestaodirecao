@@ -1055,6 +1055,20 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       }
       throw new Error(`[Supabase] ${table}: ${retryLesson.error.message}`);
     }
+
+    // Pacotes antigos podem manter o instrutor removido da tabela users.
+    // O vínculo é opcional no schema; preserva o pacote e deixa o instrutor
+    // ser reassociado depois, em vez de manter a Outbox travada indefinidamente.
+    if (
+      table === 'package_offers' &&
+      row.instrutor_id &&
+      (error.code === '23503' || error.message?.toLowerCase().includes('foreign key constraint'))
+    ) {
+      const packageFallback = { ...row, instrutor_id: null };
+      const retryPackage = await supabase.from(table).upsert(packageFallback, { onConflict: 'id' });
+      if (!retryPackage.error) return;
+      throw new Error(`[Supabase] ${table}: ${retryPackage.error.message}`);
+    }
     throw new Error(`[Supabase] ${table}: ${error.message}`);
   }
 }
