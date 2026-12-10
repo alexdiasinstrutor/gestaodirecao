@@ -1744,3 +1744,11 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 - O projeto não dispõe de Supabase de homologação separado. A migração `supabase/migrations/202612080001_record_agd_payment.sql` foi testada localmente e permanece pendente de aplicação no ambiente real. O registro corresponde ao QA local. A publicação depende de autorização e da execução da migração no ambiente de destino.
 
 Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
+
+## Auditoria de publicação e pendências locais — 09/12/2026
+
+- Os commits `5708ba9` e `f7d7fd8` foram publicados em `origin/main`. A correção da sincronização dos instrutores, a evolução do resumo financeiro, a suíte de regressão da Dashboard e a correção do build fazem parte do histórico remoto.
+- O arquivo `.reversa/reversa-config.json` foi mantido no modo original e seguro (`allowLegacyEdits: false`, `allowedPaths: []`); essa alteração não ficou pendente nem foi publicada como exceção de política.
+- Não foram publicados os artefatos temporários de execução: `.reversa/active-requirements.json`, `supabase/.temp/`, relatórios gerados em `tests/reports/` e os caches `qa/dist/` dos fluxos Reversa.
+- Também permaneceram fora da publicação os materiais de trabalho do fluxo `_reversa_forward/001-checkin-sem-agendamento/` e os scripts/logs auxiliares ainda não versionados de `_reversa_forward/002-fluxo-caixa-instrutor/`. Eles são evidências locais de QA, não código necessário para executar o sistema.
+- Não há alteração de código de aplicação pendente no working tree; as pendências restantes são documentação/estado de ferramenta/artefatos de teste e não devem ser incluídas automaticamente em novo commit.
