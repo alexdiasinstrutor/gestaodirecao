@@ -1740,8 +1740,7 @@ Validação automatizada aprovada em 1440×900 e 390×844 nos quatro campos, inc
 - A confirmação do pagamento e a baixa da cobrança foram validadas na mesma transação em PostgreSQL isolado. Os testes cobriram reenvio, quitação parcial e integral, permissões e reversão em caso de falha.
 - No Chrome desktop e celular, passaram o fechamento mensal e anual, as pendências, o recibo parcial com segunda via estável, a edição de aulas e a troca de pacote com dados legados.
 - A ficha de aluno preservou as aulas adicionais e o histórico financeiro na mudança de pacote. O relatório de apoio ao IRPF passou a usar datas civis e a mostrar despesas operacionais sem presumir deduções. Os PDFs do relatório e do recibo foram testados.
-- Lint, build, 56 testes das suítes principais, 27 de regressão ampliada, 13 de integridade financeira, 8 de contratos e 19 verificações de migração de contratos foram aprovados localmente.
-- O projeto não dispõe de Supabase de homologação separado. A migração `supabase/migrations/202612080001_record_agd_payment.sql` passou pela prévia com rollback e foi aplicada no Supabase de produção. A consulta após a aplicação confirmou a função instalada, execução autenticada permitida e execução anônima bloqueada.
-- A Vercel confirmou o deploy de produção do commit `77a2561`, publicado na branch `main`. As rotas `/` e `/site` retornaram HTTP 200 com o novo bundle do Financeiro conectado ao Supabase correto. O fluxo de pagamento foi revalidado em PostgreSQL isolado com dados fictícios.
+- Lint, build, 50 testes da suíte principal, 13 de integridade financeira e 7 da regressão da Dashboard do Instrutor foram aprovados localmente.
+- O projeto não dispõe de Supabase de homologação separado. A migração `supabase/migrations/202612080001_record_agd_payment.sql` foi testada localmente e permanece pendente de aplicação no ambiente real. O registro corresponde ao QA local. A publicação depende de autorização e da execução da migração no ambiente de destino.
 
 Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
