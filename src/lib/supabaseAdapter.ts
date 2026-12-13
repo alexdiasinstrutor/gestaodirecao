@@ -796,6 +796,29 @@ function enqueueVaultOp(table: string, task: () => Promise<void>): Promise<void>
   return next;
 }
 
+// Cache em memória das leituras de cofre (reduz egress: cada sync fazia dezenas de downloads
+// do mesmo blob JSON). Leituras para gravação (read-modify-write) sempre buscam versão fresca.
+const VAULT_CACHE_TTL_MS = 120_000;
+const vaultRowsCache = new Map<string, { at: number; promise: Promise<any[]> }>();
+const vaultDeletedCache = new Map<string, { at: number; promise: Promise<Set<string>> }>();
+
+export function clearVaultReadCache(): void {
+  vaultRowsCache.clear();
+  vaultDeletedCache.clear();
+}
+
+function readVaultRowsCached(table: string): Promise<any[]> {
+  if (!supabase || !VAULT_TABLES.has(table)) return Promise.resolve([]);
+  const hit = vaultRowsCache.get(table);
+  if (hit && Date.now() - hit.at < VAULT_CACHE_TTL_MS) return hit.promise;
+  const promise = readVaultRows(table);
+  vaultRowsCache.set(table, { at: Date.now(), promise });
+  promise.catch(() => {
+    if (vaultRowsCache.get(table)?.promise === promise) vaultRowsCache.delete(table);
+  });
+  return promise;
+}
+
 async function readVaultRows(table: string): Promise<any[]> {
   if (!supabase || !VAULT_TABLES.has(table)) return [];
   try {
@@ -834,6 +857,7 @@ async function writeVaultRows(table: string, rows: any[]): Promise<void> {
   };
   const { error } = await supabase.from('organizations').upsert(payload, { onConflict: 'id' });
   if (error) throw new Error(`[Supabase] Falha ao gravar cofre: ${error.message}`);
+  vaultRowsCache.set(table, { at: Date.now(), promise: Promise.resolve(cappedRows) });
 }
 
 async function upsertVaultRowsBatch(table: string, newRows: Record<string, any>[]): Promise<void> {
@@ -887,9 +911,19 @@ async function recordVaultDeletedIds(table: string, ids: string[]): Promise<void
     };
     const { error } = await supabase.from('organizations').upsert(payload, { onConflict: 'id' });
     if (error) throw new Error(error.message);
+    vaultDeletedCache.delete(table);
   } catch (err) {
     throw err;
   }
+}
+
+function readVaultDeletedIdsCached(table: string): Promise<Set<string>> {
+  if (!supabase) return Promise.resolve(new Set());
+  const hit = vaultDeletedCache.get(table);
+  if (hit && Date.now() - hit.at < VAULT_CACHE_TTL_MS) return hit.promise;
+  const promise = readVaultDeletedIds(table);
+  vaultDeletedCache.set(table, { at: Date.now(), promise });
+  return promise;
 }
 
 async function readVaultDeletedIds(table: string): Promise<Set<string>> {
@@ -926,6 +960,7 @@ async function unmarkVaultDeletedIds(table: string, ids: string[]): Promise<void
       const filtered = raw.filter((id) => !idSet.has(String(id)));
       if (filtered.length !== raw.length) {
         await supabase.from('organizations').update({ modulos_customizados: filtered }).eq('id', vaultId);
+        vaultDeletedCache.delete(table);
       }
     }
   } catch {
@@ -971,7 +1006,9 @@ async function supabaseDelete(table: string, id: string): Promise<void> {
 async function performSupabaseUpsert(table: string, row: Record<string, any>): Promise<void> {
   if (!supabase) return;
   let vaultWriteOk = false;
-  if (VAULT_TABLES.has(table)) {
+  // audit_logs grava direto na tabela nativa; o cofre só é usado como fallback se a nativa recusar.
+  // Antes, cada log baixava e regravava o blob inteiro do cofre (principal fonte de egress).
+  if (VAULT_TABLES.has(table) && table !== 'audit_logs') {
     try {
       await upsertVaultRowsBatch(table, [row]);
       vaultWriteOk = true;
@@ -980,6 +1017,14 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
     }
   }
   const { error } = await supabase.from(table).upsert(row, { onConflict: 'id' });
+  if (error && table === 'audit_logs' && isVaultSafeError(table, error)) {
+    try {
+      await upsertVaultRowsBatch(table, [row]);
+      return;
+    } catch (vaultErr) {
+      console.warn('[SupabaseVault] Aviso ao gravar cofre de "audit_logs":', vaultErr);
+    }
+  }
   if (error) {
     // 1. Tratamento para violação de unicidade (ex: email já existente em users ou CNPJ/CPF em organizations)
     if (error.code === '23505' || (error.message && error.message.toLowerCase().includes('unique'))) {
@@ -1137,6 +1182,10 @@ async function supabaseSelect<T>(
 ): Promise<T[]> {
   if (!supabase) return [];
   let q = supabase.from(table).select('*');
+  // Não baixa os blobs dos cofres junto com as organizações reais (eram descartados no cliente).
+  if (table === 'organizations' && !filters && typeof (q as any).not === 'function') {
+    q = (q as any).not('id', 'like', `${VAULT_PREFIX}%`);
+  }
   if (filters) {
     for (const [col, val] of Object.entries(filters)) {
       q = q.eq(col, val);
@@ -1144,8 +1193,8 @@ async function supabaseSelect<T>(
   }
   const [{ data, error }, vaultRows, vaultDeletedIds] = await Promise.all([
     q,
-    VAULT_TABLES.has(table) ? readVaultRows(table) : Promise.resolve([]),
-    VAULT_TABLES.has(table) ? readVaultDeletedIds(table) : Promise.resolve(new Set<string>()),
+    VAULT_TABLES.has(table) ? readVaultRowsCached(table) : Promise.resolve([]),
+    VAULT_TABLES.has(table) ? readVaultDeletedIdsCached(table) : Promise.resolve(new Set<string>()),
   ]);
 
   if (error && !VAULT_TABLES.has(table)) {
@@ -1478,7 +1527,7 @@ export const supabaseAdapter = {
     for (const id of ids) await supabaseDelete('vehicles', id);
   },
   async getDeletedVehicleIds(): Promise<string[]> {
-    const set = await readVaultDeletedIds('vehicles');
+    const set = await readVaultDeletedIdsCached('vehicles');
     return Array.from(set);
   },
 
@@ -1506,7 +1555,7 @@ export const supabaseAdapter = {
       from += pageSize;
       if (from >= 15000) break; // safety cap
     }
-    const vaultRows = await readVaultRows('available_slots');
+    const vaultRows = await readVaultRowsCached('available_slots');
     const mergedMap = new Map<string, any>();
     for (const r of allRows) {
       if (r && r.id) mergedMap.set(String(r.id), r);

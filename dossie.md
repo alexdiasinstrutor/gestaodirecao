@@ -1780,3 +1780,14 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - **Aluno**: Exibe alerta destacando o botão **Modo Teste (Não Abater Aula)**, permitindo iniciar e encerrar o teste sem descontar saldo nem gravar aula ou poluir relatórios oficiais.
   - **Instrutor / Gestor**: Listbox de alunos em ordem alfabética (A–Z), campo de horário `HH:MM`, tópico opcional e modo teste opcional, com bloqueio automático de conflito de agenda.
 
+
+## Redução de Egress do Supabase e Correção de Falsos Alertas do Validador — 13/12/2026
+
+- **Contexto**: o projeto Supabase (plano Free) ultrapassou a cota de egress (6,92 GB de 5 GB no ciclo 30/11–30/12). O validador Master exibia 5 cards "ATENÇÃO", com 0 erros reais de conexão.
+- **Causa do egress (`supabaseAdapter.ts`)**: cada `supabaseSelect` de tabela com Cloud Vault baixava o blob JSON completo do cofre (`organizations.modulos_customizados`); o cofre `audit_logs` (até 600 registros com `DataCheckpoint`) era baixado em ~12 consultas por sincronização e lido/regravado a cada novo log; `getOrganizations()` baixava junto todos os blobs de cofre para descartá-los no cliente.
+- **Correções**:
+  - Cache em memória (TTL 120 s, com deduplicação de requisições simultâneas) para leituras de cofre e de IDs excluídos; gravações (read-modify-write) continuam lendo versão fresca e atualizam o cache.
+  - `getOrganizations()` exclui os registros `__agd_vault_*` diretamente na consulta PostgreSQL.
+  - `audit_logs` passou a gravar direto na tabela nativa; o cofre é usado apenas como fallback quando a tabela nativa recusa (RLS/schema). Registros antigos do cofre continuam legíveis.
+- **Validador (`SupabaseFlowTester.tsx`)**: colunas esperadas das tabelas jurídicas alinhadas ao schema real (`code/version/content`, `template_code/template_version/content_sha256`, `accepted_at`), eliminando o falso "coluna ausente"; contador "tabelas conectadas" inclui tabelas com aviso; cards com pendência na Outbox exibem o motivo real retornado pelo banco.
+- Nenhum dado foi apagado ou migrado; não há nova migração SQL.

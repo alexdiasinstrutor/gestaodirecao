@@ -190,21 +190,21 @@ const TABLE_SPECS: TableProbeSpec[] = [
     label: 'Templates de Contratos',
     category: 'JURIDICO',
     isLegal: true,
-    expectedColumns: ['id', 'tipo', 'titulo']
+    expectedColumns: ['code', 'version', 'content']
   },
   {
     table: 'legal_contract_versions',
     label: 'Versões de Contratos',
     category: 'JURIDICO',
     isLegal: true,
-    expectedColumns: ['id', 'template_id', 'versao']
+    expectedColumns: ['id', 'template_code', 'template_version', 'content_sha256']
   },
   {
     table: 'legal_acceptances',
     label: 'Aceites Jurídicos',
     category: 'JURIDICO',
     isLegal: true,
-    expectedColumns: ['id', 'contract_version_id', 'aceito_em']
+    expectedColumns: ['id', 'contract_version_id', 'accepted_at']
   }
 ];
 
@@ -287,6 +287,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
   const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() => getPendingWrites().length);
   const [outboxErrors, setOutboxErrors] = useState<string[]>([]);
   const hasAutoRunRef = useRef<boolean>(false);
+  const outboxErrorsRef = useRef<string[]>([]);
 
   const [gatewayNode, setGatewayNode] = useState<CoreNodeState>({
     status: 'IDLE',
@@ -314,6 +315,10 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
     const res = await supabaseAdapter.validateSingleTable(spec.table, spec.expectedColumns || []);
     if (res.ok) {
       const hasWarning = res.outboxPendingCount > 0 || res.missingColumns.length > 0;
+      const outboxReason =
+        res.outboxPendingCount > 0
+          ? outboxErrorsRef.current.find((e) => e.startsWith(`${spec.table}:`))
+          : undefined;
       return {
         ...spec,
         status: hasWarning ? 'WARNING' : 'OK',
@@ -322,7 +327,9 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
         localCount,
         outboxPendingCount: res.outboxPendingCount,
         missingColumns: res.missingColumns,
-        message: res.message
+        message: outboxReason
+          ? `${res.message} Motivo do banco: ${outboxReason.slice(spec.table.length + 1).trim()}`
+          : res.message
       };
     }
     return {
@@ -408,6 +415,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
       const pending = getPendingWrites().length;
       setPendingOutboxCount(pending);
       setOutboxErrors(flushRes.errors || []);
+      outboxErrorsRef.current = flushRes.errors || [];
       setSyncNode({
         status: pending > 0 ? 'WARNING' : 'OK',
         latencyMs: syncLatency,
@@ -485,7 +493,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
   }, [autoRun, runFullFlow]);
 
   const summary = useMemo(() => {
-    const okCount = tableNodes.filter((n) => n.status === 'OK').length;
+    const okCount = tableNodes.filter((n) => n.status === 'OK' || n.status === 'WARNING').length;
     const rlsCount = tableNodes.filter((n) => n.status === 'RLS').length;
     const errorCount = tableNodes.filter((n) => n.status === 'ERROR').length;
     const latencies = tableNodes
