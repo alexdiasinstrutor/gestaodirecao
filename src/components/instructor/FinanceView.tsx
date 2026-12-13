@@ -130,6 +130,20 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [showEditInvestmentModal, setShowEditInvestmentModal] = useState<boolean>(false);
   const [editingInvestment, setEditingInvestment] = useState<Investment | null>(null);
   const [showNewAccountModal, setShowNewAccountModal] = useState<boolean>(false);
+  const [editingAccount, setEditingAccount] = useState<AccountReceivable | null>(null);
+  const [editAccountForm, setEditAccountForm] = useState<{
+    descricao: string;
+    valorTotalReais: string;
+    dataVencimento: string;
+    parcelasTotal: number | string;
+  }>({
+    descricao: '',
+    valorTotalReais: '',
+    dataVencimento: '',
+    parcelasTotal: 1
+  });
+  const [accountFeedback, setAccountFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isSavingAccount, setIsSavingAccount] = useState<boolean>(false);
   const [showPixConfigModal, setShowPixConfigModal] = useState<boolean>(false);
   const [selectedAccountForQrModal, setSelectedAccountForQrModal] = useState<AccountReceivable | null>(null);
   const [selectedAccountForDiscount, setSelectedAccountForDiscount] = useState<AccountReceivable | null>(null);
@@ -142,7 +156,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setShowNewInvestmentModal(false);
     setShowEditInvestmentModal(false);
     setShowNewAccountModal(false);
-  }, showPaymentModal || showNewExpenseModal || showNewInvestmentModal || showEditInvestmentModal || showNewAccountModal);
+    setEditingAccount(null);
+  }, showPaymentModal || showNewExpenseModal || showNewInvestmentModal || showEditInvestmentModal || showNewAccountModal || Boolean(editingAccount));
   const [financeVersion, setFinanceVersion] = useState<number>(0);
 
   const [pixConfig, setPixConfig] = useState(() => db.getEffectivePixConfig(currentOrg, currentUser));
@@ -597,6 +612,74 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
     db.createAccountReceivable(newAccount, currentUser.id);
     setShowNewAccountModal(false);
+    setAccountFeedback({ type: 'success', text: `Cobrança "${newAccount.descricao}" lançada com sucesso.` });
+    setTimeout(() => setAccountFeedback(null), 4000);
+  };
+
+  const handleOpenEditAccount = (acc: AccountReceivable) => {
+    setAccountFeedback(null);
+    setEditingAccount(acc);
+    setEditAccountForm({
+      descricao: acc.descricao || '',
+      valorTotalReais: (acc.valorTotalCentavos / 100).toFixed(2),
+      dataVencimento: acc.dataVencimento || new Date().toISOString().slice(0, 10),
+      parcelasTotal: acc.parcelasTotal || 1
+    });
+  };
+
+  const handleSaveEditAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAccount || isSavingAccount) return;
+    const valorCentavos = Math.round(parseFloat(String(editAccountForm.valorTotalReais).replace(',', '.') || '0') * 100);
+    if (!Number.isSafeInteger(valorCentavos) || valorCentavos <= 0) {
+      setAccountFeedback({ type: 'error', text: 'Informe um valor total válido maior que zero.' });
+      return;
+    }
+    const parcelas = editAccountForm.parcelasTotal === '' ? 1 : Math.max(1, Math.round(Number(editAccountForm.parcelasTotal) || 1));
+    setIsSavingAccount(true);
+    setAccountFeedback(null);
+    try {
+      const updated = await db.editAccountReceivableAsync({
+        accountId: editingAccount.id,
+        organizacaoId: orgId,
+        descricao: editAccountForm.descricao,
+        valorTotalCentavos: valorCentavos,
+        dataVencimento: editAccountForm.dataVencimento,
+        parcelasTotal: parcelas,
+        actorId: currentUser.id
+      });
+      setEditingAccount(null);
+      setFinanceVersion((v) => v + 1);
+      setAccountFeedback({ type: 'success', text: `Cobrança "${updated.descricao}" atualizada e sincronizada.` });
+      setTimeout(() => setAccountFeedback(null), 4000);
+    } catch (err: any) {
+      setAccountFeedback({ type: 'error', text: err?.message || 'Não foi possível atualizar a cobrança.' });
+    } finally {
+      setIsSavingAccount(false);
+    }
+  };
+
+  const handleDeleteAccount = async (acc: AccountReceivable) => {
+    const linkedPayments = payments.filter((p) => p.contaReceberId === acc.id);
+    if ((acc.valorPagoCentavos || 0) > 0 || linkedPayments.length > 0) {
+      setAccountFeedback({
+        type: 'error',
+        text: 'Esta cobrança já possui pagamento registrado e não pode ser excluída para preservar os recibos. Use "Editar" para ajustar o valor.'
+      });
+      return;
+    }
+    const studentName = students.find((s) => s.id === acc.alunoId)?.nome || 'Aluno';
+    if (!window.confirm(`Deseja realmente excluir a cobrança "${acc.descricao}" de ${studentName} (${formatCurrencyBRL(acc.valorTotalCentavos)})?`)) {
+      return;
+    }
+    try {
+      await db.deleteAccountReceivableAsync(acc.id, orgId, currentUser.id);
+      setFinanceVersion((v) => v + 1);
+      setAccountFeedback({ type: 'success', text: `Cobrança "${acc.descricao}" excluída com sucesso.` });
+      setTimeout(() => setAccountFeedback(null), 4000);
+    } catch (err: any) {
+      setAccountFeedback({ type: 'error', text: err?.message || 'Não foi possível excluir a cobrança.' });
+    }
   };
 
   const handleEmitReceipt = (payment: PaymentRecord) => {
@@ -797,6 +880,22 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </div>
           </div>
 
+          {accountFeedback && (
+            <div
+              role={accountFeedback.type === 'error' ? 'alert' : 'status'}
+              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                accountFeedback.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              <span className="font-semibold">{accountFeedback.text}</span>
+              <button type="button" onClick={() => setAccountFeedback(null)} className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Barra de Filtros de Cobranças */}
           <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
             <div className="relative flex-1 min-w-0">
@@ -906,6 +1005,32 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2 flex-wrap">
+                    {acc.status !== 'CANCELADO' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditAccount(acc)}
+                          className="px-2.5 py-2 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1"
+                          title="Editar descrição, valor ou vencimento da cobrança"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteAccount(acc)}
+                          className={`px-2.5 py-2 border font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1 ${
+                            acc.valorPagoCentavos > 0
+                              ? 'bg-slate-50 text-slate-400 border-slate-200'
+                              : 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200'
+                          }`}
+                          title={acc.valorPagoCentavos > 0 ? 'Cobrança com pagamento registrado não pode ser excluída' : 'Excluir cobrança'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Excluir</span>
+                        </button>
+                      </>
+                    )}
                     {acc.saldoDevedorCentavos > 0 ? (
                       <>
                         <button
@@ -999,42 +1124,70 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
-                          {acc.saldoDevedorCentavos > 0 ? (
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedAccountForDiscount(acc);
-                                  setShowDiscountModal(true);
-                                }}
-                                className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
-                                title="Aplicar cupom ou desconto no saldo deste aluno"
-                              >
-                                <Ticket className="w-3 h-3 text-purple-600" />
-                                <span>Cupom</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedAccountForQrModal(acc)}
-                                className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
-                                title="Visualizar QR Code e Copia e Cola PIX"
-                              >
-                                <QrCode className="w-3 h-3 text-emerald-600" />
-                                <span>PIX</span>
-                              </button>
-                              <button
-                                onClick={() => handleOpenPayment(acc)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer"
-                              >
-                                Registrar Pagamento
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-emerald-700 font-medium flex items-center justify-end gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Quitado
-                            </span>
-                          )}
+                          <div className="flex items-center justify-end gap-1.5">
+                            {acc.status !== 'CANCELADO' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditAccount(acc)}
+                                  className="p-1.5 bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                                  title="Editar cobrança"
+                                  aria-label="Editar cobrança"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteAccount(acc)}
+                                  className={`p-1.5 border rounded-lg transition-colors cursor-pointer ${
+                                    acc.valorPagoCentavos > 0
+                                      ? 'bg-slate-50 text-slate-300 border-slate-200'
+                                      : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-200'
+                                  }`}
+                                  title={acc.valorPagoCentavos > 0 ? 'Cobrança com pagamento registrado não pode ser excluída' : 'Excluir cobrança'}
+                                  aria-label="Excluir cobrança"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                            {acc.saldoDevedorCentavos > 0 ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAccountForDiscount(acc);
+                                    setShowDiscountModal(true);
+                                  }}
+                                  className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
+                                  title="Aplicar cupom ou desconto no saldo deste aluno"
+                                >
+                                  <Ticket className="w-3 h-3 text-purple-600" />
+                                  <span>Cupom</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedAccountForQrModal(acc)}
+                                  className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1"
+                                  title="Visualizar QR Code e Copia e Cola PIX"
+                                >
+                                  <QrCode className="w-3 h-3 text-emerald-600" />
+                                  <span>PIX</span>
+                                </button>
+                                <button
+                                  onClick={() => handleOpenPayment(acc)}
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer"
+                                >
+                                  Registrar Pagamento
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-xs text-emerald-700 font-medium flex items-center justify-end gap-1 pl-1">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Quitado
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -2874,7 +3027,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   onChange={(e) => setAccountForm({ ...accountForm, alunoId: e.target.value })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
                 >
-                  {students.map((s) => (
+                  {[...students]
+                    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+                    .map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.nome} (CNH {s.categoriaCnh})
                     </option>
@@ -2930,6 +3085,138 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold cursor-pointer w-full sm:w-auto"
                 >
                   Gerar Cobrança
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDITAR COBRANÇA */}
+      {editingAccount && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="p-5 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Editar Plano / Cobrança</h3>
+                <p className="text-xs text-slate-500">
+                  Aluno: <strong className="text-slate-800">{students.find((s) => s.id === editingAccount.alunoId)?.nome || 'Aluno'}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingAccount(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                aria-label="Fechar modal de edição de cobrança"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleSaveEditAccount(e)} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="p-5 space-y-3.5 text-xs min-h-0 flex-1 overflow-y-auto">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Descrição do Plano / Serviço *</label>
+                  <input
+                    aria-label="Descrição do Plano / Serviço *"
+                    type="text"
+                    required
+                    value={editAccountForm.descricao}
+                    onChange={(e) => setEditAccountForm({ ...editAccountForm, descricao: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Valor Total (R$) *</label>
+                    <input
+                      aria-label="Valor Total da Cobrança (R$)"
+                      type="number"
+                      step="0.01"
+                      min={editingAccount.valorPagoCentavos > 0 ? (editingAccount.valorPagoCentavos / 100).toFixed(2) : '0.01'}
+                      required
+                      value={editAccountForm.valorTotalReais}
+                      onChange={(e) => setEditAccountForm({ ...editAccountForm, valorTotalReais: e.target.value })}
+                      onBlur={() => {
+                        if (editAccountForm.valorTotalReais === '') {
+                          setEditAccountForm({ ...editAccountForm, valorTotalReais: (editingAccount.valorTotalCentavos / 100).toFixed(2) });
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                    {editingAccount.valorPagoCentavos > 0 && (
+                      <span className="text-[11px] text-slate-500 mt-1 block">
+                        Mínimo já pago: {formatCurrencyBRL(editingAccount.valorPagoCentavos)}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Data Vencimento *</label>
+                    <input
+                      aria-label="Data Vencimento da Cobrança"
+                      type="date"
+                      required
+                      value={editAccountForm.dataVencimento}
+                      onChange={(e) => setEditAccountForm({ ...editAccountForm, dataVencimento: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Quantidade de Parcelas</label>
+                  <input
+                    aria-label="Quantidade de Parcelas"
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={editAccountForm.parcelasTotal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditAccountForm({ ...editAccountForm, parcelasTotal: val === '' ? '' : Math.max(1, parseInt(val, 10) || 1) });
+                    }}
+                    onBlur={() => {
+                      if (editAccountForm.parcelasTotal === '' || Number(editAccountForm.parcelasTotal) < 1) {
+                        setEditAccountForm({ ...editAccountForm, parcelasTotal: 1 });
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+
+                {(() => {
+                  const previewCents = Math.round(parseFloat(String(editAccountForm.valorTotalReais).replace(',', '.') || '0') * 100);
+                  const newBalance = Number.isFinite(previewCents) ? Math.max(0, previewCents - (editingAccount.valorPagoCentavos || 0)) : 0;
+                  return (
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Já Pago:</span>
+                        <span className="font-mono font-bold text-emerald-700">{formatCurrencyBRL(editingAccount.valorPagoCentavos || 0)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-700 font-semibold">Novo Saldo Devedor:</span>
+                        <span className="font-mono font-extrabold text-slate-900">{formatCurrencyBRL(newBalance)}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setEditingAccount(null)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingAccount}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  {isSavingAccount ? 'Salvando...' : 'Salvar Alterações'}
                 </button>
               </div>
             </form>

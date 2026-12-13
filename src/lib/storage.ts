@@ -6,6 +6,7 @@ import {
   Organization,
   User,
   Student,
+  CnhCategory,
   Vehicle,
   Lesson,
   AvailableSlot,
@@ -112,6 +113,7 @@ const STORAGE_KEYS = {
   VEHICLES_BACKUP: 'agd_vehicles_backup',
   DELETED_VEHICLES: 'agd_deleted_vehicles',
   PENDING_VEHICLES: 'agd_pending_vehicles',
+  DELETED_ACCOUNTS: 'agd_deleted_accounts',
   STUDENT_NOTIFICATIONS: 'agd_student_notifications',
   INSTRUCTOR_COVERAGE: 'agd_instructor_coverage',
   STUDENT_LEADS: 'agd_student_leads',
@@ -1480,12 +1482,27 @@ export async function syncFromSupabase(): Promise<{
       Array.from(receiptMap.values()).sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''))
     );
 
+    const deletedAccountIds = new Set(readList<string>(STORAGE_KEYS.DELETED_ACCOUNTS));
+    if (deletedAccountIds.size > 0) {
+      await Promise.allSettled(
+        Array.from(deletedAccountIds).map((id) => supabaseAdapter.deleteAccountReceivable(id))
+      );
+    }
+
     if (accounts && accounts.length > 0) {
       const localAccounts = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
       const mergedAccountsMap = new Map<string, AccountReceivable>();
-      localAccounts.forEach((a) => mergedAccountsMap.set(a.id, a));
-      accounts.forEach((a) => mergedAccountsMap.set(a.id, a));
+      localAccounts.forEach((a) => {
+        if (!deletedAccountIds.has(a.id)) mergedAccountsMap.set(a.id, a);
+      });
+      accounts.forEach((a) => {
+        if (!deletedAccountIds.has(a.id)) mergedAccountsMap.set(a.id, a);
+      });
       hydrateList(STORAGE_KEYS.ACCOUNTS, Array.from(mergedAccountsMap.values()));
+
+      const remoteAccountIds = new Set(accounts.map((a) => a.id));
+      const remainingDeletedAcc = Array.from(deletedAccountIds).filter((id) => remoteAccountIds.has(id));
+      hydrateList(STORAGE_KEYS.DELETED_ACCOUNTS, remainingDeletedAcc);
     }
     if (payments && payments.length > 0) {
       const mergedPay = new Map<string, PaymentRecord>();
@@ -2682,6 +2699,230 @@ export const db = {
       contract: finalContract,
       account: createdAccount
     };
+  },
+
+  async updateStudentContractAsync(params: {
+    alunoId: string;
+    contractId: string;
+    updates: {
+      nome: string;
+      categoriaCnh?: CnhCategory;
+      quantidadeAulas: number;
+      valorAulasCentavos: number;
+      locacaoExameContratada?: boolean;
+      valorLocacaoExameCentavos?: number;
+      formaPagamento?: string;
+      observacoes?: string;
+      duracaoAulaMinutos?: number;
+      diasAvisoExame?: number;
+      prazoValidadeDias?: number;
+      percentualMulta?: number;
+    };
+    syncLinkedAccount?: boolean;
+    dataVencimento?: string;
+    actorId: string;
+    actorNome?: string;
+  }): Promise<{ student: Student; contract: StudentPackageContract; updatedAccount?: AccountReceivable }> {
+    const list = readList<Student>(STORAGE_KEYS.STUDENTS);
+    const index = list.findIndex((s) => s.id === params.alunoId);
+    if (index < 0) {
+      throw new Error(`Aluno com ID ${params.alunoId} não encontrado.`);
+    }
+
+    const currentStudent = { ...list[index] };
+    const contratos =
+      Array.isArray(currentStudent.contratosPacotes) && currentStudent.contratosPacotes.length > 0
+        ? currentStudent.contratosPacotes.map((c) => ({ ...c }))
+        : resolveStudentPackages(
+            currentStudent,
+            this.getPackages(currentStudent.organizacaoId, currentStudent.instrutorId),
+            this.getAccountsReceivable(currentStudent.organizacaoId)
+          ).contracts.map((c) => ({ ...c }));
+
+    const cIdx = contratos.findIndex((c) => c.id === params.contractId && (c.status || 'ATIVO') !== 'CANCELADO');
+    if (cIdx < 0) {
+      throw new Error('Contrato do aluno não encontrado.');
+    }
+
+    const trimmedName = (params.updates.nome || '').trim();
+    if (!trimmedName) {
+      throw new Error('Informe o nome/descrição do plano.');
+    }
+
+    const quantidadeAulas = Math.round(Number(params.updates.quantidadeAulas));
+    if (!Number.isInteger(quantidadeAulas) || quantidadeAulas < 1) {
+      throw new Error('Informe uma quantidade de aulas válida (mínimo 1).');
+    }
+
+    const valorAulasCentavos = Math.round(Number(params.updates.valorAulasCentavos) || 0);
+    const locacaoExameContratada = Boolean(params.updates.locacaoExameContratada);
+    const rental = locacaoExameContratada ? Math.max(0, Math.round(Number(params.updates.valorLocacaoExameCentavos) || 0)) : 0;
+    if (!Number.isSafeInteger(valorAulasCentavos) || valorAulasCentavos < 0 || !Number.isSafeInteger(rental) || rental < 0) {
+      throw new Error('Informe valores válidos para o plano.');
+    }
+    const valorTotal = valorAulasCentavos + rental;
+
+    const prevContract = contratos[cIdx];
+    const deltaAulas = quantidadeAulas - (prevContract.quantidadeAulas || 0);
+    const novoTotalAulas = Math.max(1, (currentStudent.totalAulasContratadas || 0) + deltaAulas);
+    if (novoTotalAulas < (currentStudent.aulasCumpridas || 0)) {
+      throw new Error(
+        `O total de aulas contratadas (${novoTotalAulas}) não pode ficar menor que as aulas já cumpridas pelo aluno (${currentStudent.aulasCumpridas}).`
+      );
+    }
+
+    let updatedAccount: AccountReceivable | undefined;
+    if (params.syncLinkedAccount !== false && prevContract.contaReceberId) {
+      const linkedAcc = this.getAccountsReceivable(currentStudent.organizacaoId).find(
+        (a) => a.id === prevContract.contaReceberId && a.status !== 'CANCELADO'
+      );
+      if (linkedAcc) {
+        const linkedPayments = this.getPayments(currentStudent.organizacaoId).filter((p) => p.contaReceberId === linkedAcc.id);
+        const paidCents = Math.max(
+          linkedAcc.valorPagoCentavos || 0,
+          linkedPayments.reduce((acc, p) => acc + (p.valorCentavos || 0), 0)
+        );
+        if (valorTotal < paidCents) {
+          throw new Error('O novo valor total do plano não pode ser menor que o valor já pago na cobrança vinculada.');
+        }
+        if (valorTotal > 0) {
+          updatedAccount = await this.editAccountReceivableAsync({
+            accountId: linkedAcc.id,
+            organizacaoId: currentStudent.organizacaoId,
+            descricao: trimmedName,
+            valorTotalCentavos: valorTotal,
+            dataVencimento: params.dataVencimento || linkedAcc.dataVencimento,
+            parcelasTotal: linkedAcc.parcelasTotal,
+            actorId: params.actorId
+          });
+        }
+      }
+    }
+
+    const updatedContract: StudentPackageContract = {
+      ...prevContract,
+      nome: trimmedName,
+      categoriaCnh: params.updates.categoriaCnh || prevContract.categoriaCnh || currentStudent.categoriaCnh,
+      quantidadeAulas,
+      valorCentavos: valorTotal,
+      valorAulasCentavos,
+      locacaoExameContratada,
+      valorLocacaoExameCentavos: rental,
+      formaPagamento: params.updates.formaPagamento !== undefined ? params.updates.formaPagamento : prevContract.formaPagamento,
+      observacoes: params.updates.observacoes !== undefined ? params.updates.observacoes : prevContract.observacoes,
+      duracaoAulaMinutos: params.updates.duracaoAulaMinutos ?? prevContract.duracaoAulaMinutos,
+      diasAvisoExame: params.updates.diasAvisoExame ?? prevContract.diasAvisoExame,
+      prazoValidadeDias: params.updates.prazoValidadeDias ?? prevContract.prazoValidadeDias,
+      percentualMulta: params.updates.percentualMulta ?? prevContract.percentualMulta,
+    };
+
+    contratos[cIdx] = updatedContract;
+    const activeContractsCount = contratos.filter((c) => (c.status || 'ATIVO') === 'ATIVO').length;
+    if (prevContract.tipo === 'PACOTE_BASE' || activeContractsCount === 1) {
+      currentStudent.pacoteNome = updatedContract.nome;
+      if (updatedContract.categoriaCnh) {
+        currentStudent.categoriaCnh = updatedContract.categoriaCnh;
+      }
+    }
+
+    currentStudent.totalAulasContratadas = novoTotalAulas;
+    currentStudent.contratosPacotes = contratos;
+    if (currentStudent.status === 'CONCLUIDO' && currentStudent.aulasCumpridas < novoTotalAulas) {
+      currentStudent.status = 'EM_ANDAMENTO';
+    }
+
+    list[index] = currentStudent;
+    writeList(STORAGE_KEYS.STUDENTS, list);
+    notifyDataChange();
+
+    await Promise.all([
+      supabaseAdapter.saveStudent(currentStudent),
+      this.persistStudentMetaToCloud(currentStudent, params.actorId)
+    ]);
+
+    this.addAuditLog(
+      currentStudent.organizacaoId,
+      params.actorId,
+      'EDITAR_PACOTE_ALUNO',
+      'Aluno',
+      currentStudent.id,
+      `Plano "${updatedContract.nome}" atualizado para ${currentStudent.nome} (${updatedContract.quantidadeAulas} aulas, R$ ${(updatedContract.valorCentavos / 100).toFixed(2)}). Total: ${novoTotalAulas} aulas.`
+    );
+
+    return { student: currentStudent, contract: updatedContract, updatedAccount };
+  },
+
+  async deleteStudentContractAsync(params: {
+    alunoId: string;
+    contractId: string;
+    deleteLinkedAccount?: boolean;
+    actorId: string;
+  }): Promise<{ student: Student }> {
+    const list = readList<Student>(STORAGE_KEYS.STUDENTS);
+    const index = list.findIndex((s) => s.id === params.alunoId);
+    if (index < 0) {
+      throw new Error(`Aluno com ID ${params.alunoId} não encontrado.`);
+    }
+
+    const currentStudent = { ...list[index] };
+    const contratos =
+      Array.isArray(currentStudent.contratosPacotes) && currentStudent.contratosPacotes.length > 0
+        ? currentStudent.contratosPacotes.map((c) => ({ ...c }))
+        : resolveStudentPackages(
+            currentStudent,
+            this.getPackages(currentStudent.organizacaoId, currentStudent.instrutorId),
+            this.getAccountsReceivable(currentStudent.organizacaoId)
+          ).contracts.map((c) => ({ ...c }));
+
+    const target = contratos.find((c) => c.id === params.contractId && (c.status || 'ATIVO') !== 'CANCELADO');
+    if (!target) {
+      throw new Error('Contrato do aluno não encontrado.');
+    }
+
+    const activeCount = contratos.filter((c) => (c.status || 'ATIVO') === 'ATIVO').length;
+    if (target.tipo === 'PACOTE_BASE' && activeCount <= 1) {
+      throw new Error('O pacote base da matrícula não pode ser excluído; utilize "Editar Plano" para ajustá-lo.');
+    }
+
+    const novoTotalAulas = (currentStudent.totalAulasContratadas || 0) - (target.quantidadeAulas || 0);
+    if (novoTotalAulas < Math.max(1, currentStudent.aulasCumpridas || 0)) {
+      throw new Error(
+        `Não é possível excluir este plano porque o saldo de aulas ficaria abaixo das aulas já realizadas (${currentStudent.aulasCumpridas}).`
+      );
+    }
+
+    if (params.deleteLinkedAccount !== false && target.contaReceberId) {
+      const linkedAcc = this.getAccountsReceivable(currentStudent.organizacaoId).find(
+        (a) => a.id === target.contaReceberId && a.status !== 'CANCELADO'
+      );
+      if (linkedAcc) {
+        await this.deleteAccountReceivableAsync(linkedAcc.id, currentStudent.organizacaoId, params.actorId);
+      }
+    }
+
+    const remaining = contratos.filter((c) => c.id !== params.contractId);
+    currentStudent.totalAulasContratadas = novoTotalAulas;
+    currentStudent.contratosPacotes = remaining;
+
+    list[index] = currentStudent;
+    writeList(STORAGE_KEYS.STUDENTS, list);
+    notifyDataChange();
+
+    await Promise.all([
+      supabaseAdapter.saveStudent(currentStudent),
+      this.persistStudentMetaToCloud(currentStudent, params.actorId)
+    ]);
+
+    this.addAuditLog(
+      currentStudent.organizacaoId,
+      params.actorId,
+      'EXCLUIR_PACOTE_ALUNO',
+      'Aluno',
+      currentStudent.id,
+      `Plano "${target.nome}" (${target.quantidadeAulas} aulas) removido da ficha de ${currentStudent.nome}. Novo total: ${novoTotalAulas} aulas.`
+    );
+
+    return { student: currentStudent };
   },
 
   async saveStudentAsync(student: Student, actorId: string): Promise<void> {
@@ -4290,6 +4531,127 @@ export const db = {
     notifyDataChange();
     await supabaseAdapter.saveAccountReceivable(account);
     this.addAuditLog(account.organizacaoId, actorId, 'ATUALIZAR_CONTA_RECEBER', 'ContaReceber', account.id, `${account.descricao} - Saldo: R$ ${(account.saldoDevedorCentavos / 100).toFixed(2)} (${account.status})`);
+  },
+
+  async editAccountReceivableAsync(params: {
+    accountId: string;
+    organizacaoId: string;
+    descricao: string;
+    valorTotalCentavos: number;
+    dataVencimento: string;
+    parcelasTotal?: number;
+    actorId: string;
+  }): Promise<AccountReceivable> {
+    const list = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
+    const existing = list.find((a) => a.id === params.accountId && a.organizacaoId === params.organizacaoId);
+    if (!existing || existing.status === 'CANCELADO') {
+      throw new Error('Cobrança não encontrada ou já cancelada.');
+    }
+
+    const trimmedDesc = (params.descricao || '').trim();
+    if (!trimmedDesc) {
+      throw new Error('Informe a descrição da cobrança.');
+    }
+    if (!Number.isSafeInteger(params.valorTotalCentavos) || params.valorTotalCentavos <= 0) {
+      throw new Error('Informe um valor total válido maior que zero.');
+    }
+    if (!params.dataVencimento) {
+      throw new Error('Informe a data de vencimento da cobrança.');
+    }
+
+    const linkedPayments = this.getPayments(params.organizacaoId).filter((p) => p.contaReceberId === existing.id);
+    const paidCents = Math.max(
+      existing.valorPagoCentavos || 0,
+      linkedPayments.reduce((acc, p) => acc + (p.valorCentavos || 0), 0)
+    );
+    if (params.valorTotalCentavos < paidCents) {
+      throw new Error('O novo valor total da cobrança não pode ser menor que o valor já pago pelo aluno.');
+    }
+
+    const saldoDevedorCentavos = Math.max(0, params.valorTotalCentavos - paidCents);
+    const today = new Date().toISOString().slice(0, 10);
+    const nextStatus: AccountReceivable['status'] =
+      saldoDevedorCentavos === 0 ? 'PAGO' : params.dataVencimento < today ? 'VENCIDO' : 'PENDENTE';
+    const balanceChanged = saldoDevedorCentavos !== existing.saldoDevedorCentavos;
+
+    const updated: AccountReceivable = {
+      ...existing,
+      descricao: trimmedDesc,
+      valorTotalCentavos: params.valorTotalCentavos,
+      valorPagoCentavos: paidCents,
+      saldoDevedorCentavos,
+      dataVencimento: params.dataVencimento,
+      status: nextStatus,
+      parcelasTotal: Math.max(1, Math.round(Number(params.parcelasTotal) || existing.parcelasTotal || 1)),
+      ...(balanceChanged ? { pixPayload: undefined, pixQrCodeUrl: undefined } : {}),
+    };
+
+    await this.updateAccountReceivableAsync(updated, params.actorId);
+    this.addAuditLog(
+      updated.organizacaoId,
+      params.actorId,
+      'EDITAR_CONTA_RECEBER',
+      'ContaReceber',
+      updated.id,
+      `Cobrança "${updated.descricao}" editada: Total R$ ${(updated.valorTotalCentavos / 100).toFixed(2)}, Venc. ${updated.dataVencimento}, Saldo R$ ${(updated.saldoDevedorCentavos / 100).toFixed(2)}`
+    );
+    return updated;
+  },
+
+  async deleteAccountReceivableAsync(accountId: string, orgId: string, actorId: string): Promise<void> {
+    const list = readList<AccountReceivable>(STORAGE_KEYS.ACCOUNTS);
+    const existing = list.find((a) => a.id === accountId && a.organizacaoId === orgId);
+    if (!existing) return;
+
+    const linkedPayments = this.getPayments(orgId).filter((p) => p.contaReceberId === accountId);
+    if ((existing.valorPagoCentavos || 0) > 0 || linkedPayments.length > 0) {
+      throw new Error('Não é possível excluir uma cobrança que já possui pagamento registrado. Edite o valor total para igualar ao valor pago.');
+    }
+
+    const filtered = list.filter((a) => a.id !== accountId);
+    writeList(STORAGE_KEYS.ACCOUNTS, filtered);
+
+    const deletedIds = new Set(readList<string>(STORAGE_KEYS.DELETED_ACCOUNTS));
+    deletedIds.add(accountId);
+    writeList(STORAGE_KEYS.DELETED_ACCOUNTS, Array.from(deletedIds));
+
+    // Desvincula contaReceberId em contratos do aluno que apontem para a cobrança excluída
+    const studentsList = readList<Student>(STORAGE_KEYS.STUDENTS);
+    let studentsChanged = false;
+    const updatedStudents: Student[] = [];
+    for (const st of studentsList) {
+      if (st.organizacaoId === orgId && Array.isArray(st.contratosPacotes) && st.contratosPacotes.some((c) => c.contaReceberId === accountId)) {
+        const nextContracts = st.contratosPacotes.map((c) =>
+          c.contaReceberId === accountId ? { ...c, contaReceberId: undefined } : c
+        );
+        const nextStudent = { ...st, contratosPacotes: nextContracts };
+        updatedStudents.push(nextStudent);
+        studentsChanged = true;
+        supabaseAdapter.saveStudent(nextStudent).catch(() => { });
+        this.persistStudentMetaToCloud(nextStudent, actorId).catch(() => { });
+      } else {
+        updatedStudents.push(st);
+      }
+    }
+    if (studentsChanged) {
+      writeList(STORAGE_KEYS.STUDENTS, updatedStudents);
+    }
+
+    notifyDataChange();
+    await supabaseAdapter.deleteAccountReceivable(accountId);
+    writeList(
+      STORAGE_KEYS.DELETED_ACCOUNTS,
+      readList<string>(STORAGE_KEYS.DELETED_ACCOUNTS).filter((id) => id !== accountId)
+    );
+
+    this.addAuditLog(
+      orgId,
+      actorId,
+      'EXCLUIR_CONTA_RECEBER',
+      'ContaReceber',
+      accountId,
+      `Cobrança "${existing.descricao}" (R$ ${(existing.valorTotalCentavos / 100).toFixed(2)}) excluída.`
+    );
   },
 
   // Payments & Amortization

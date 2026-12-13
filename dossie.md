@@ -1800,3 +1800,12 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - `src/lib/supabaseAdapter.ts`: normalização de tipos/datas antes do upsert nativo (`normalizeRowForNativeUpsert`), remoção cirúrgica coluna-a-coluna em erros `PGRST204`/`42703` preservando colunas válidas, descarte/resolução segura de FK `23503` e restrições com Cloud Vault em `vehicles` e `package_offers` (`tryResolveFkOrVaultConstraint`), resiliência por item nos batches e descarte na `flushPendingWrites`.
   - `src/lib/storage.ts`: `await` explícito nos pushes/exclusões do `syncFromSupabase`, filtro por `validOrgIds` e remoção da condição `|| !isGenericSeedPackage(pk)`.
   - `src/components/admin/SupabaseFlowTester.tsx`: limpeza conjunta das flags locais (`agd_pending_vehicles`, `agd_pending_packages`, `agd_pending_new_slots`), segundo flush após `syncFromSupabase()` e contagem de conectadas incluindo `RLS`.
+
+## Edição de Plano do Aluno e Edição/Exclusão de Cobranças — 13/12/2026
+
+- **Edição e Exclusão de Plano Contratado do Aluno (`StudentsView.tsx` e `storage.ts`)**:
+  - Adicionados `updateStudentContractAsync` e `deleteStudentContractAsync` no `storage.ts`, permitindo ao instrutor editar nome/descrição, categoria CNH, quantidade de aulas, valor das aulas, locação de veículo para exame, forma de pagamento e observações diretamente na ficha do aluno, com recálculo automático de `totalAulasContratadas`, bloqueio abaixo de `aulasCumpridas` e sincronização opcional da cobrança vinculada.
+  - Planos adicionais sem aulas consumidas podem ser excluídos com remoção automática da cobrança vinculada (desde que não possua pagamentos registrados).
+- **Edição e Exclusão de Planos/Títulos de Cobrança (`FinanceView.tsx`, `StudentsView.tsx`, `storage.ts` e `supabaseAdapter.ts`)**:
+  - Adicionados `editAccountReceivableAsync`, `deleteAccountReceivableAsync` (com persistência de exclusão offline via `agd_deleted_accounts`) e `supabaseAdapter.deleteAccountReceivable`.
+  - Disponibilizados botões **Editar** e **Excluir** tanto na aba **Cobranças & Contas a Receber** (desktop e mobile) quanto na ficha financeira do aluno, preservando a integridade fiscal ao bloquear redução abaixo do valor já pago e exclusão de títulos com pagamentos/recibos registrados.

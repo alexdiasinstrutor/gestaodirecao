@@ -213,6 +213,156 @@ async function run() {
   const adminSrc = fs.readFileSync(path.join(root, 'src/components/admin/AdminMasterPanel.tsx'), 'utf8');
   assert.ok(adminSrc.includes('Instrutores ({organizations.length})'), 'AdminMasterPanel deve usar rótulo Instrutores');
 
+  // 4. Edição/Exclusão de Plano Contratado do Aluno e Edição/Exclusão de Cobrança (mock offline de supabaseAdapter)
+  (supabaseAdapter as any).saveAccountReceivable = async () => {};
+  (supabaseAdapter as any).deleteAccountReceivable = async () => {};
+  (supabaseAdapter as any).saveStudent = async () => {};
+  (supabaseAdapter as any).addAuditLog = async () => {};
+
+  const addedContractRes = await db.addStudentContractAsync({
+    alunoId: studentA.id,
+    contract: {
+      tipo: 'PACOTE_PERSONALIZADO',
+      nome: 'Pacote Reforço Inicial',
+      categoriaCnh: 'B',
+      quantidadeAulas: 5,
+      valorCentavos: 45000,
+      valorAulasCentavos: 45000,
+      locacaoExameContratada: false,
+      valorLocacaoExameCentavos: 0,
+      formaPagamento: 'PIX',
+    },
+    actorId: instructor.id,
+    actorNome: instructor.nome,
+    createAccountReceivable: true,
+    dataVencimento: '2026-12-28',
+  });
+  assert.equal(addedContractRes.student.totalAulasContratadas, 25, 'Adição de pacote deve somar 5 aulas (20 -> 25)');
+  assert.ok(addedContractRes.account, 'Deve gerar cobrança vinculada ao pacote');
+
+  const editedContractRes = await db.updateStudentContractAsync({
+    alunoId: studentA.id,
+    contractId: addedContractRes.contract.id,
+    updates: {
+      nome: 'Pacote Reforço Ajustado',
+      categoriaCnh: 'B',
+      quantidadeAulas: 8,
+      valorAulasCentavos: 64000,
+      locacaoExameContratada: true,
+      valorLocacaoExameCentavos: 16000,
+      formaPagamento: 'CARTAO_CREDITO',
+      observacoes: 'Ajustado pelo instrutor',
+    },
+    syncLinkedAccount: true,
+    dataVencimento: '2026-12-30',
+    actorId: instructor.id,
+    actorNome: instructor.nome,
+  });
+  assert.equal(editedContractRes.student.totalAulasContratadas, 28, 'Edição do contrato deve recalcular totalAulasContratadas (25 -> 28)');
+  assert.equal(editedContractRes.contract.valorCentavos, 80000, 'Valor total deve somar aulas + locação (R$ 800,00)');
+  assert.equal(editedContractRes.updatedAccount?.valorTotalCentavos, 80000, 'Cobrança vinculada deve sincronizar novo valor');
+  assert.equal(editedContractRes.updatedAccount?.descricao, 'Pacote Reforço Ajustado', 'Cobrança vinculada deve sincronizar descrição');
+
+  db.saveStudent({ ...editedContractRes.student, aulasCumpridas: 22 }, instructor.id);
+  await assert.rejects(
+    () =>
+      db.updateStudentContractAsync({
+        alunoId: studentA.id,
+        contractId: editedContractRes.contract.id,
+        updates: {
+          nome: 'Inválido abaixo cumpridas',
+          categoriaCnh: 'B',
+          quantidadeAulas: 1,
+          valorAulasCentavos: 10000,
+        },
+        actorId: instructor.id,
+      }),
+    /não pode ficar menor/,
+    'Edição não pode reduzir total de aulas abaixo de aulasCumpridas'
+  );
+  db.saveStudent({ ...editedContractRes.student, aulasCumpridas: 4 }, instructor.id);
+
+  // Edição e exclusão direta de cobrança avulsa
+  const standaloneAcc = {
+    id: `rec_qa_${suffix}`,
+    organizacaoId: org.id,
+    alunoId: studentA.id,
+    descricao: 'Taxa Simulado Extra',
+    valorTotalCentavos: 12000,
+    valorPagoCentavos: 0,
+    saldoDevedorCentavos: 12000,
+    dataVencimento: '2026-12-25',
+    status: 'PENDENTE' as const,
+    criadoEm: new Date().toISOString(),
+  };
+  db.createAccountReceivable(standaloneAcc, instructor.id);
+  const editedStandalone = await db.editAccountReceivableAsync({
+    accountId: standaloneAcc.id,
+    organizacaoId: org.id,
+    descricao: 'Taxa Simulado Revisada',
+    valorTotalCentavos: 15000,
+    dataVencimento: '2026-12-29',
+    parcelasTotal: 2,
+    actorId: instructor.id,
+  });
+  assert.equal(editedStandalone.valorTotalCentavos, 15000);
+  assert.equal(editedStandalone.saldoDevedorCentavos, 15000);
+  assert.equal(editedStandalone.parcelasTotal, 2);
+
+  await db.deleteAccountReceivableAsync(standaloneAcc.id, org.id, instructor.id);
+  assert.equal(
+    db.getAccountsReceivable(org.id).some((a) => a.id === standaloneAcc.id),
+    false,
+    'Cobrança sem pagamentos deve ser removida após exclusão'
+  );
+
+  // Exclusão de plano adicional do aluno deve remover também a cobrança não paga vinculada
+  const afterDeleteContract = await db.deleteStudentContractAsync({
+    alunoId: studentA.id,
+    contractId: editedContractRes.contract.id,
+    deleteLinkedAccount: true,
+    actorId: instructor.id,
+  });
+  assert.equal(afterDeleteContract.student.totalAulasContratadas, 20, 'Exclusão do pacote adicional deve restaurar totalAulasContratadas para 20');
+  assert.equal(
+    db.getAccountsReceivable(org.id).some((a) => a.id === addedContractRes.account!.id),
+    false,
+    'Exclusão do pacote adicional deve excluir cobrança não paga vinculada'
+  );
+
+  // Cobrança com pagamento registrado não pode ser excluída nem reduzida abaixo do pago
+  const paidAcc = {
+    id: `rec_qa_paid_${suffix}`,
+    organizacaoId: org.id,
+    alunoId: studentA.id,
+    descricao: 'Pacote Parcialmente Pago',
+    valorTotalCentavos: 50000,
+    valorPagoCentavos: 20000,
+    saldoDevedorCentavos: 30000,
+    dataVencimento: '2026-12-29',
+    status: 'PENDENTE' as const,
+    criadoEm: new Date().toISOString(),
+  };
+  db.createAccountReceivable(paidAcc, instructor.id);
+  await assert.rejects(
+    () => db.deleteAccountReceivableAsync(paidAcc.id, org.id, instructor.id),
+    /possui pagamento registrado/,
+    'Cobrança com pagamento registrado não pode ser excluída'
+  );
+  await assert.rejects(
+    () =>
+      db.editAccountReceivableAsync({
+        accountId: paidAcc.id,
+        organizacaoId: org.id,
+        descricao: 'Redução inválida',
+        valorTotalCentavos: 10000,
+        dataVencimento: '2026-12-29',
+        actorId: instructor.id,
+      }),
+    /menor que o valor já pago/,
+    'Valor total não pode ser reduzido abaixo do valor já pago'
+  );
+
   console.log('ALL_STABILIZATION_QA_PASSED');
 }
 

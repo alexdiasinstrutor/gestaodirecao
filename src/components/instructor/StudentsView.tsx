@@ -34,7 +34,9 @@ import {
   Layers,
   ShoppingBag,
   AlertCircle,
-  FileCheck2
+  FileCheck2,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { ListPaginationBar } from '../common/ListPaginationBar';
 import { db } from '../../lib/storage';
@@ -147,6 +149,52 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [addPackageInitialTab, setAddPackageInitialTab] = useState<'CATALOG_PACKAGE' | 'SINGLE_CLASSES' | 'CUSTOM_PACKAGE'>('CATALOG_PACKAGE');
   const [packageToast, setPackageToast] = useState<string>('');
   const [pendingPackageChange, setPendingPackageChange] = useState<PendingPackageChangeInfo | null>(null);
+
+  // Edit / Delete Contract & Account inside Student Ficha
+  const [editingContract, setEditingContract] = useState<StudentPackageContract | null>(null);
+  const [contractEditForm, setContractEditForm] = useState<{
+    nome: string;
+    categoriaCnh: CnhCategory;
+    quantidadeAulas: number | string;
+    valorAulasReais: string;
+    locacaoExameContratada: boolean;
+    valorLocacaoReais: string;
+    formaPagamento: string;
+    observacoes: string;
+    syncLinkedAccount: boolean;
+    dataVencimento: string;
+  }>({
+    nome: '',
+    categoriaCnh: 'B',
+    quantidadeAulas: 20,
+    valorAulasReais: '0.00',
+    locacaoExameContratada: false,
+    valorLocacaoReais: '0.00',
+    formaPagamento: 'PIX',
+    observacoes: '',
+    syncLinkedAccount: true,
+    dataVencimento: ''
+  });
+  const [contractEditError, setContractEditError] = useState<string>('');
+  const [isSavingContractEdit, setIsSavingContractEdit] = useState<boolean>(false);
+
+  const [editingStudentAccount, setEditingStudentAccount] = useState<AccountReceivable | null>(null);
+  const [studentAccountForm, setStudentAccountForm] = useState<{
+    descricao: string;
+    valorTotalReais: string;
+    dataVencimento: string;
+    parcelasTotal: number | string;
+  }>({
+    descricao: '',
+    valorTotalReais: '0.00',
+    dataVencimento: '',
+    parcelasTotal: 1
+  });
+  const [studentAccountError, setStudentAccountError] = useState<string>('');
+  const [isSavingStudentAccount, setIsSavingStudentAccount] = useState<boolean>(false);
+
+  useEscapeKey(() => setEditingContract(null), Boolean(editingContract));
+  useEscapeKey(() => setEditingStudentAccount(null), Boolean(editingStudentAccount));
 
   React.useEffect(() => {
     const onDataChanged = () => setStudentsVersion((v) => v + 1);
@@ -1492,7 +1540,76 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="shrink-0 flex items-center gap-2">
+                            <div className="shrink-0 flex items-center gap-1.5 flex-wrap">
+                              {contractStatus === 'ATIVO' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!activeStudent) return;
+                                      const linkedAcc = contrato.contaReceberId
+                                        ? accounts.find((a) => a.id === contrato.contaReceberId && a.status !== 'CANCELADO')
+                                        : undefined;
+                                      const rentalCents = contrato.valorLocacaoExameCentavos || 0;
+                                      const lessonCents =
+                                        contrato.valorAulasCentavos !== undefined
+                                          ? contrato.valorAulasCentavos
+                                          : Math.max(0, (contrato.valorCentavos || 0) - rentalCents);
+                                      setContractEditError('');
+                                      setEditingContract(contrato);
+                                      setContractEditForm({
+                                        nome: contrato.nome || '',
+                                        categoriaCnh: contrato.categoriaCnh || activeStudent.categoriaCnh,
+                                        quantidadeAulas: contrato.quantidadeAulas || 1,
+                                        valorAulasReais: (lessonCents / 100).toFixed(2),
+                                        locacaoExameContratada: Boolean(contrato.locacaoExameContratada || rentalCents > 0),
+                                        valorLocacaoReais: (rentalCents / 100).toFixed(2),
+                                        formaPagamento: contrato.formaPagamento || 'PIX',
+                                        observacoes: contrato.observacoes || '',
+                                        syncLinkedAccount: Boolean(linkedAcc),
+                                        dataVencimento: linkedAcc?.dataVencimento || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                    title="Editar nome, aulas, valor ou condições deste plano do aluno"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    <span>Editar Plano</span>
+                                  </button>
+                                  {!isBase && (
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        if (!activeStudent) return;
+                                        if (!window.confirm(`Deseja realmente excluir o plano "${contrato.nome}" (${contrato.quantidadeAulas} aulas)?`)) {
+                                          return;
+                                        }
+                                        setFichaError('');
+                                        try {
+                                          const res = await db.deleteStudentContractAsync({
+                                            alunoId: activeStudent.id,
+                                            contractId: contrato.id,
+                                            deleteLinkedAccount: true,
+                                            actorId: currentUser.id
+                                          });
+                                          setActiveStudent(res.student);
+                                          setEditingTotalLessons(res.student.totalAulasContratadas);
+                                          setStudentsVersion((v) => v + 1);
+                                          setPackageToast(`Plano "${contrato.nome}" excluído com sucesso.`);
+                                          setTimeout(() => setPackageToast(''), 4000);
+                                        } catch (err: any) {
+                                          setFichaError(err?.message || 'Não foi possível excluir o plano do aluno.');
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                      title="Excluir plano adicional do aluno"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Excluir</span>
+                                    </button>
+                                  )}
+                                </>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleEmitReceiptForContract(contrato, activeStudent)}
@@ -1623,7 +1740,61 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                   </strong>
                                 </p>
                               </div>
-                              <div className="shrink-0 flex items-center gap-2">
+                              <div className="shrink-0 flex items-center gap-1.5 flex-wrap">
+                                {acc.status !== 'CANCELADO' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStudentAccountError('');
+                                        setEditingStudentAccount(acc);
+                                        setStudentAccountForm({
+                                          descricao: acc.descricao || '',
+                                          valorTotalReais: (acc.valorTotalCentavos / 100).toFixed(2),
+                                          dataVencimento: acc.dataVencimento || new Date().toISOString().slice(0, 10),
+                                          parcelasTotal: acc.parcelasTotal || 1
+                                        });
+                                      }}
+                                      className="px-2.5 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 rounded-xl font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                                      title="Editar descrição, valor ou vencimento desta cobrança"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                      <span>Editar</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        if ((acc.valorPagoCentavos || 0) > 0) {
+                                          setFichaError('Esta cobrança já possui pagamento registrado e não pode ser excluída. Use "Editar" para ajustar o valor.');
+                                          return;
+                                        }
+                                        if (!window.confirm(`Deseja realmente excluir a cobrança "${acc.descricao}" (${formatCurrencyBRL(acc.valorTotalCentavos)})?`)) {
+                                          return;
+                                        }
+                                        setFichaError('');
+                                        try {
+                                          await db.deleteAccountReceivableAsync(acc.id, orgId, currentUser.id);
+                                          const refreshed = db.getStudentById(activeStudent.id);
+                                          if (refreshed) setActiveStudent(refreshed);
+                                          setStudentsVersion((v) => v + 1);
+                                          setPackageToast(`Cobrança "${acc.descricao}" excluída com sucesso.`);
+                                          setTimeout(() => setPackageToast(''), 4000);
+                                        } catch (err: any) {
+                                          setFichaError(err?.message || 'Não foi possível excluir a cobrança.');
+                                        }
+                                      }}
+                                      className={`px-2.5 py-1.5 border rounded-xl font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer ${
+                                        (acc.valorPagoCentavos || 0) > 0
+                                          ? 'bg-slate-50 text-slate-400 border-slate-200'
+                                          : 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200'
+                                      }`}
+                                      title={(acc.valorPagoCentavos || 0) > 0 ? 'Cobrança com pagamento registrado não pode ser excluída' : 'Excluir cobrança'}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Excluir</span>
+                                    </button>
+                                  </>
+                                )}
                                 {acc.status === 'CANCELADO' ? (
                                   <span className="text-xs font-bold text-red-700 bg-red-50 px-2.5 py-0.5 rounded border border-red-200">
                                     Cancelado (Auditoria)
@@ -2109,6 +2280,413 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             handleEmitReceiptForContract(contract, std);
           }}
         />
+      )}
+
+      {/* MODAL: EDITAR PLANO CONTRATADO DO ALUNO */}
+      {editingContract && activeStudent && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
+          <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold">Editar Plano do Aluno</h3>
+                <p className="text-[11px] text-slate-300">
+                  Aluno: <strong className="text-white">{activeStudent.nome}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingContract(null)}
+                className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+                aria-label="Fechar modal de edição de plano"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (isSavingContractEdit) return;
+                setContractEditError('');
+                const qtdAulas = contractEditForm.quantidadeAulas === '' ? 0 : Math.round(Number(contractEditForm.quantidadeAulas) || 0);
+                if (!Number.isInteger(qtdAulas) || qtdAulas < 1) {
+                  setContractEditError('Informe uma quantidade válida de aulas (mínimo 1).');
+                  return;
+                }
+                const valorAulasCentavos = Math.round(parseFloat(String(contractEditForm.valorAulasReais).replace(',', '.') || '0') * 100);
+                const valorLocacaoExameCentavos = contractEditForm.locacaoExameContratada
+                  ? Math.round(parseFloat(String(contractEditForm.valorLocacaoReais).replace(',', '.') || '0') * 100)
+                  : 0;
+                if (!Number.isSafeInteger(valorAulasCentavos) || valorAulasCentavos < 0 || !Number.isSafeInteger(valorLocacaoExameCentavos) || valorLocacaoExameCentavos < 0) {
+                  setContractEditError('Informe valores válidos para aulas e locação.');
+                  return;
+                }
+                setIsSavingContractEdit(true);
+                try {
+                  const res = await db.updateStudentContractAsync({
+                    alunoId: activeStudent.id,
+                    contractId: editingContract.id,
+                    updates: {
+                      nome: contractEditForm.nome,
+                      categoriaCnh: contractEditForm.categoriaCnh,
+                      quantidadeAulas: qtdAulas,
+                      valorAulasCentavos,
+                      locacaoExameContratada: contractEditForm.locacaoExameContratada,
+                      valorLocacaoExameCentavos,
+                      formaPagamento: contractEditForm.formaPagamento,
+                      observacoes: contractEditForm.observacoes
+                    },
+                    syncLinkedAccount: contractEditForm.syncLinkedAccount,
+                    dataVencimento: contractEditForm.dataVencimento || undefined,
+                    actorId: currentUser.id,
+                    actorNome: currentUser.nome
+                  });
+                  setActiveStudent(res.student);
+                  setEditingTotalLessons(res.student.totalAulasContratadas);
+                  setEditingCategory(res.student.categoriaCnh);
+                  setEditingPackageName(res.student.pacoteNome || '');
+                  setStudentsVersion((v) => v + 1);
+                  setEditingContract(null);
+                  setPackageToast(`Plano "${res.contract.nome}" atualizado e sincronizado com sucesso!`);
+                  setTimeout(() => setPackageToast(''), 4000);
+                } catch (err: any) {
+                  setContractEditError(err?.message || 'Não foi possível salvar as alterações do plano.');
+                } finally {
+                  setIsSavingContractEdit(false);
+                }
+              }}
+              className="flex-1 min-h-0 flex flex-col overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 space-y-3.5 text-xs min-h-0 flex-1 overflow-y-auto">
+                {contractEditError && (
+                  <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 font-semibold">
+                    {contractEditError}
+                  </p>
+                )}
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nome / Descrição do Plano *</label>
+                  <input
+                    aria-label="Nome / Descrição do Plano *"
+                    type="text"
+                    required
+                    value={contractEditForm.nome}
+                    onChange={(e) => setContractEditForm({ ...contractEditForm, nome: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Categoria CNH</label>
+                    <select
+                      aria-label="Categoria CNH do plano"
+                      value={contractEditForm.categoriaCnh}
+                      onChange={(e) => setContractEditForm({ ...contractEditForm, categoriaCnh: e.target.value as CnhCategory })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    >
+                      {CNH_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          CNH {c.value}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Quantidade de Aulas *</label>
+                    <input
+                      aria-label="Quantidade de Aulas do plano"
+                      type="number"
+                      min={1}
+                      max={200}
+                      required
+                      value={contractEditForm.quantidadeAulas}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setContractEditForm({
+                          ...contractEditForm,
+                          quantidadeAulas: val === '' ? '' : Math.max(0, parseInt(val, 10) || 0)
+                        });
+                      }}
+                      onBlur={() => {
+                        if (contractEditForm.quantidadeAulas === '' || Number(contractEditForm.quantidadeAulas) < 1) {
+                          setContractEditForm({ ...contractEditForm, quantidadeAulas: editingContract.quantidadeAulas || 1 });
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Valor das Aulas (R$) *</label>
+                    <input
+                      aria-label="Valor das Aulas (R$)"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      required
+                      value={contractEditForm.valorAulasReais}
+                      onChange={(e) => setContractEditForm({ ...contractEditForm, valorAulasReais: e.target.value })}
+                      onBlur={() => {
+                        if (contractEditForm.valorAulasReais === '') {
+                          setContractEditForm({ ...contractEditForm, valorAulasReais: '0.00' });
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                  <label className="flex items-center gap-2 font-semibold text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={contractEditForm.locacaoExameContratada}
+                      onChange={(e) =>
+                        setContractEditForm({ ...contractEditForm, locacaoExameContratada: e.target.checked })
+                      }
+                      className="rounded border-slate-300 text-blue-600"
+                    />
+                    <span>Incluir cessão / locação de veículo para exame prático</span>
+                  </label>
+                  {contractEditForm.locacaoExameContratada && (
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Valor da Locação para Exame (R$)</label>
+                      <input
+                        aria-label="Valor da Locação para Exame (R$)"
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        value={contractEditForm.valorLocacaoReais}
+                        onChange={(e) => setContractEditForm({ ...contractEditForm, valorLocacaoReais: e.target.value })}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold bg-white"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Forma de Pagamento</label>
+                    <select
+                      aria-label="Forma de Pagamento do plano"
+                      value={contractEditForm.formaPagamento}
+                      onChange={(e) => setContractEditForm({ ...contractEditForm, formaPagamento: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    >
+                      <option value="PIX">PIX</option>
+                      <option value="DINHEIRO">Dinheiro</option>
+                      <option value="CARTAO_CREDITO">Cartão de Crédito</option>
+                      <option value="CARTAO_DEBITO">Cartão de Débito</option>
+                      <option value="TRANSFERENCIA">Transferência</option>
+                      <option value="NEGOCIADO">Negociado</option>
+                    </select>
+                  </div>
+                  {editingContract.contaReceberId && (
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Vencimento da Cobrança</label>
+                      <input
+                        aria-label="Vencimento da Cobrança vinculada"
+                        type="date"
+                        value={contractEditForm.dataVencimento}
+                        onChange={(e) => setContractEditForm({ ...contractEditForm, dataVencimento: e.target.value })}
+                        disabled={!contractEditForm.syncLinkedAccount}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {editingContract.contaReceberId && (
+                  <label className="flex items-center gap-2 font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-xl p-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={contractEditForm.syncLinkedAccount}
+                      onChange={(e) => setContractEditForm({ ...contractEditForm, syncLinkedAccount: e.target.checked })}
+                      className="rounded border-blue-300 text-blue-600"
+                    />
+                    <span>Atualizar também a descrição, valor e vencimento da cobrança vinculada</span>
+                  </label>
+                )}
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Observações</label>
+                  <textarea
+                    rows={2}
+                    value={contractEditForm.observacoes}
+                    onChange={(e) => setContractEditForm({ ...contractEditForm, observacoes: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl resize-none"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setEditingContract(null)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingContractEdit}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  {isSavingContractEdit ? 'Salvando...' : 'Salvar Alterações do Plano'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDITAR COBRANÇA DENTRO DA FICHA DO ALUNO */}
+      {editingStudentAccount && activeStudent && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold">Editar Cobrança do Aluno</h3>
+                <p className="text-[11px] text-slate-300">
+                  Aluno: <strong className="text-white">{activeStudent.nome}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudentAccount(null)}
+                className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+                aria-label="Fechar modal de edição de cobrança do aluno"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (isSavingStudentAccount) return;
+                setStudentAccountError('');
+                const valorCentavos = Math.round(parseFloat(String(studentAccountForm.valorTotalReais).replace(',', '.') || '0') * 100);
+                if (!Number.isSafeInteger(valorCentavos) || valorCentavos <= 0) {
+                  setStudentAccountError('Informe um valor total válido maior que zero.');
+                  return;
+                }
+                const parcelas = studentAccountForm.parcelasTotal === '' ? 1 : Math.max(1, Math.round(Number(studentAccountForm.parcelasTotal) || 1));
+                setIsSavingStudentAccount(true);
+                try {
+                  await db.editAccountReceivableAsync({
+                    accountId: editingStudentAccount.id,
+                    organizacaoId: orgId,
+                    descricao: studentAccountForm.descricao,
+                    valorTotalCentavos: valorCentavos,
+                    dataVencimento: studentAccountForm.dataVencimento,
+                    parcelasTotal: parcelas,
+                    actorId: currentUser.id
+                  });
+                  setStudentsVersion((v) => v + 1);
+                  setEditingStudentAccount(null);
+                  setPackageToast('Cobrança atualizada com sucesso!');
+                  setTimeout(() => setPackageToast(''), 4000);
+                } catch (err: any) {
+                  setStudentAccountError(err?.message || 'Não foi possível atualizar a cobrança.');
+                } finally {
+                  setIsSavingStudentAccount(false);
+                }
+              }}
+              className="flex-1 min-h-0 flex flex-col overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 space-y-3.5 text-xs min-h-0 flex-1 overflow-y-auto">
+                {studentAccountError && (
+                  <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 font-semibold">
+                    {studentAccountError}
+                  </p>
+                )}
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Descrição *</label>
+                  <input
+                    aria-label="Descrição da cobrança do aluno"
+                    type="text"
+                    required
+                    value={studentAccountForm.descricao}
+                    onChange={(e) => setStudentAccountForm({ ...studentAccountForm, descricao: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Valor Total (R$) *</label>
+                    <input
+                      aria-label="Valor Total da cobrança do aluno"
+                      type="number"
+                      step="0.01"
+                      min={editingStudentAccount.valorPagoCentavos > 0 ? (editingStudentAccount.valorPagoCentavos / 100).toFixed(2) : '0.01'}
+                      required
+                      value={studentAccountForm.valorTotalReais}
+                      onChange={(e) => setStudentAccountForm({ ...studentAccountForm, valorTotalReais: e.target.value })}
+                      onBlur={() => {
+                        if (studentAccountForm.valorTotalReais === '') {
+                          setStudentAccountForm({ ...studentAccountForm, valorTotalReais: (editingStudentAccount.valorTotalCentavos / 100).toFixed(2) });
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Data Vencimento *</label>
+                    <input
+                      aria-label="Vencimento da cobrança do aluno"
+                      type="date"
+                      required
+                      value={studentAccountForm.dataVencimento}
+                      onChange={(e) => setStudentAccountForm({ ...studentAccountForm, dataVencimento: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Quantidade de Parcelas</label>
+                  <input
+                    aria-label="Parcelas da cobrança do aluno"
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={studentAccountForm.parcelasTotal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStudentAccountForm({ ...studentAccountForm, parcelasTotal: val === '' ? '' : Math.max(1, parseInt(val, 10) || 1) });
+                    }}
+                    onBlur={() => {
+                      if (studentAccountForm.parcelasTotal === '' || Number(studentAccountForm.parcelasTotal) < 1) {
+                        setStudentAccountForm({ ...studentAccountForm, parcelasTotal: 1 });
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudentAccount(null)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingStudentAccount}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-semibold cursor-pointer w-full sm:w-auto text-xs"
+                >
+                  {isSavingStudentAccount ? 'Salvando...' : 'Salvar Alterações'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* MODAL INTERATIVO: CONFIRMAÇÃO DE TROCA DE PACOTE (PAGO OU EM ABERTO) */}

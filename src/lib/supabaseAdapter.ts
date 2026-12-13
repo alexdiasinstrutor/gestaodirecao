@@ -1741,6 +1741,9 @@ export const supabaseAdapter = {
   async saveAccountReceivable(account: AccountReceivable): Promise<void> {
     await supabaseUpsert('accounts_receivable', accountToRow(account));
   },
+  async deleteAccountReceivable(id: string): Promise<void> {
+    await supabaseDelete('accounts_receivable', id);
+  },
 
   // Pagamentos
   async getPayments(orgId?: string): Promise<PaymentRecord[]> {
