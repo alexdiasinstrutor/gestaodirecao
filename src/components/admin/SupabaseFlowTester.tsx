@@ -208,6 +208,23 @@ const TABLE_SPECS: TableProbeSpec[] = [
   }
 ];
 
+function clearLocalPendingFlags(tableName?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!tableName || tableName === 'vehicles') {
+      window.localStorage.removeItem('agd_pending_vehicles');
+    }
+    if (!tableName || tableName === 'package_offers') {
+      window.localStorage.removeItem('agd_pending_packages');
+    }
+    if (!tableName || tableName === 'available_slots') {
+      window.localStorage.removeItem('agd_pending_new_slots');
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function getLocalListCount(localKey?: string): number | null {
   if (!localKey || typeof window === 'undefined') return null;
   try {
@@ -369,6 +386,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
   const handleDiscardTableOutbox = useCallback(
     async (tableName: string) => {
       const discarded = supabaseAdapter.discardOutboxEntriesForTable(tableName);
+      clearLocalPendingFlags(tableName);
       setPendingOutboxCount(getPendingWrites().length);
       if (discarded > 0) {
         await runSingleTableTest(tableName);
@@ -409,21 +427,24 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
     setSyncNode({ status: 'RUNNING', detail: 'Reprocessando fila Outbox e sincronizando com Supabase...' });
     const syncStart = performance.now();
     try {
-      const flushRes = await supabaseAdapter.flushPendingWrites();
+      const flush1 = await supabaseAdapter.flushPendingWrites();
       await syncFromSupabase();
+      const flush2 = await supabaseAdapter.flushPendingWrites();
       const syncLatency = Math.round(performance.now() - syncStart);
       const pending = getPendingWrites().length;
+      const totalFlushed = flush1.flushed + flush2.flushed;
+      const combinedErrors = flush2.errors.length > 0 ? flush2.errors : flush1.errors;
       setPendingOutboxCount(pending);
-      setOutboxErrors(flushRes.errors || []);
-      outboxErrorsRef.current = flushRes.errors || [];
+      setOutboxErrors(combinedErrors);
+      outboxErrorsRef.current = combinedErrors;
       setSyncNode({
         status: pending > 0 ? 'WARNING' : 'OK',
         latencyMs: syncLatency,
         detail:
           pending > 0
-            ? `${flushRes.flushed} enviada(s) · ${pending} pendência(s) travada(s) na fila local (clique abaixo para limpar).`
-            : flushRes.flushed > 0
-            ? `${flushRes.flushed} pendência(s) sincronizada(s) com sucesso · Fila Outbox zerada.`
+            ? `${totalFlushed} enviada(s) · ${pending} pendência(s) travada(s) na fila local (clique abaixo para limpar).`
+            : totalFlushed > 0
+            ? `${totalFlushed} pendência(s) sincronizada(s) com sucesso · Fila Outbox zerada.`
             : 'Sincronismo bidirecional em dia · Fila Outbox zerada.',
         metric: `${pending} pendente(s)`
       });
@@ -493,7 +514,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
   }, [autoRun, runFullFlow]);
 
   const summary = useMemo(() => {
-    const okCount = tableNodes.filter((n) => n.status === 'OK' || n.status === 'WARNING').length;
+    const okCount = tableNodes.filter((n) => n.status === 'OK' || n.status === 'WARNING' || n.status === 'RLS').length;
     const rlsCount = tableNodes.filter((n) => n.status === 'RLS').length;
     const errorCount = tableNodes.filter((n) => n.status === 'ERROR').length;
     const latencies = tableNodes
@@ -513,8 +534,10 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
 
   const handleClearStuckOutbox = () => {
     const cleared = clearPendingWrites();
+    clearLocalPendingFlags();
     setPendingOutboxCount(0);
     setOutboxErrors([]);
+    outboxErrorsRef.current = [];
     setSyncNode({
       status: 'OK',
       latencyMs: 0,

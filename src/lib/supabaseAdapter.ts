@@ -1003,8 +1003,76 @@ async function supabaseDelete(table: string, id: string): Promise<void> {
 
 // ─── Helper genérico de upsert no Supabase ──────────────────────────────────
 
-async function performSupabaseUpsert(table: string, row: Record<string, any>): Promise<void> {
+function normalizeRowForNativeUpsert(table: string, rawRow: Record<string, any>): Record<string, any> {
+  const row = { ...rawRow };
+  if (typeof row.criado_em === 'string' && Number.isNaN(Date.parse(row.criado_em))) {
+    row.criado_em = new Date().toISOString();
+  }
+  if (typeof row.atualizado_em === 'string' && Number.isNaN(Date.parse(row.atualizado_em))) {
+    row.atualizado_em = new Date().toISOString();
+  }
+  if (table === 'package_offers') {
+    row.quantidade_aulas = Math.max(1, Math.round(Number(row.quantidade_aulas) || 20));
+    row.valor_centavos = Math.max(0, Math.round(Number(row.valor_centavos) || 0));
+    row.maximo_parcelas_cartao = Math.max(1, Math.round(Number(row.maximo_parcelas_cartao) || 12));
+    row.desconto_a_vista_percentual = Math.max(0, Math.round(Number(row.desconto_a_vista_percentual) || 0));
+    if (Array.isArray(row.formas_pagamento_permitidas)) {
+      row.formas_pagamento_permitidas = row.formas_pagamento_permitidas.join(',').slice(0, 50);
+    } else if (typeof row.formas_pagamento_permitidas === 'string') {
+      row.formas_pagamento_permitidas = row.formas_pagamento_permitidas.slice(0, 50);
+    }
+    if (typeof row.categoria_cnh === 'string') {
+      row.categoria_cnh = row.categoria_cnh.slice(0, 10);
+    }
+  } else if (table === 'vehicles') {
+    row.ano = Math.round(Number(row.ano) || new Date().getFullYear());
+    row.km_atual = Math.max(0, Math.round(Number(row.km_atual) || 0));
+    row.proxima_revisao_km = Math.max(0, Math.round(Number(row.proxima_revisao_km) || 10000));
+  }
+  return row;
+}
+
+async function tryResolveFkOrVaultConstraint(
+  table: string,
+  candidateRow: Record<string, any>,
+  err: { code?: string; message?: string } | null | undefined,
+  vaultWriteOk: boolean
+): Promise<boolean> {
+  if (!supabase || !err) return false;
+  const code = String(err.code || '');
+  const msgLower = String(err.message || '').toLowerCase();
+  if (code === '23503' || msgLower.includes('foreign key constraint')) {
+    if (table === 'vehicles' || table === 'package_offers') {
+      if (candidateRow.instrutor_id) {
+        const noInstRow = { ...candidateRow, instrutor_id: null };
+        const retryNoInst = await supabase.from(table).upsert(noInstRow, { onConflict: 'id' });
+        if (!retryNoInst.error) return true;
+        const rCode = String(retryNoInst.error.code || '');
+        const rMsg = String(retryNoInst.error.message || '').toLowerCase();
+        if (rCode === '23503' || rCode === '23502' || rMsg.includes('foreign key constraint')) {
+          console.warn(`[Supabase] ${table} órfão descartado da Outbox:`, candidateRow.id, retryNoInst.error.message);
+          return true;
+        }
+      } else {
+        console.warn(`[Supabase] ${table} com organização órfã descartado da Outbox:`, candidateRow.id, err.message);
+        return true;
+      }
+    }
+  }
+  if (
+    vaultWriteOk &&
+    (table === 'vehicles' || table === 'package_offers') &&
+    ['23502', '23514', '22P02', '22001', '22007', '22008'].includes(code)
+  ) {
+    console.warn(`[Supabase] ${table} preservado no Cloud Vault após restrição (${code}):`, candidateRow.id, err.message);
+    return true;
+  }
+  return false;
+}
+
+async function performSupabaseUpsert(table: string, rawRow: Record<string, any>): Promise<void> {
   if (!supabase) return;
+  const row = normalizeRowForNativeUpsert(table, rawRow);
   let vaultWriteOk = false;
   // audit_logs grava direto na tabela nativa; o cofre só é usado como fallback se a nativa recusar.
   // Antes, cada log baixava e regravava o blob inteiro do cofre (principal fonte de egress).
@@ -1046,6 +1114,32 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       errMsgLower.includes('column') ||
       errMsgLower.includes('schema cache')
     ) {
+      // Remoção cirúrgica coluna-a-coluna para preservar colunas válidas (ex: instrutor_id)
+      const surgicalRow = { ...row };
+      let lastColMsg = String(error.message || '');
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const match =
+          lastColMsg.match(/Could not find the '([^']+)' column/i) ||
+          lastColMsg.match(/column "([^"]+)"/i);
+        const missingCol = match?.[1];
+        if (!missingCol || missingCol === 'id' || !(missingCol in surgicalRow)) break;
+        delete surgicalRow[missingCol];
+        const stepRes = await supabase.from(table).upsert(surgicalRow, { onConflict: 'id' });
+        if (!stepRes.error) return;
+        const stepMsg = String(stepRes.error.message || '');
+        const stepLower = stepMsg.toLowerCase();
+        if (
+          stepRes.error.code !== 'PGRST204' &&
+          stepRes.error.code !== '42703' &&
+          !stepLower.includes('column') &&
+          !stepLower.includes('schema cache')
+        ) {
+          if (await tryResolveFkOrVaultConstraint(table, surgicalRow, stepRes.error, vaultWriteOk)) return;
+          break;
+        }
+        lastColMsg = stepMsg;
+      }
+
       const fallbackRow = { ...row };
       delete fallbackRow.cep;
       delete fallbackRow.logradouro;
@@ -1089,6 +1183,7 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
         const retryPkg2 = await supabase.from(table).upsert(fallbackRow, { onConflict: 'id' });
         if (!retryPkg2.error) return;
         if (vaultWriteOk && isVaultSafeError(table, retryPkg2.error)) return;
+        if (await tryResolveFkOrVaultConstraint(table, fallbackRow, retryPkg2.error, vaultWriteOk)) return;
         throw new Error(`[Supabase] ${table}: ${retryPkg2.error.message}`);
       }
       if (table === 'students' && (retry.error.message?.includes('column') || retry.error.code === 'PGRST204')) {
@@ -1103,6 +1198,9 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       if (vaultWriteOk && isVaultSafeError(table, retry.error)) {
         return;
       }
+      if (await tryResolveFkOrVaultConstraint(table, fallbackRow, retry.error, vaultWriteOk)) {
+        return;
+      }
       if (
         table === 'package_offers' &&
         (retry.error.code === '23503' || String(retry.error.message || '').toLowerCase().includes('foreign key constraint'))
@@ -1115,6 +1213,10 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
 
     // Se a tabela possui RLS restritivo ou ainda não foi migrada no PostgreSQL e o Cloud Vault gravou com sucesso:
     if (vaultWriteOk && isVaultSafeError(table, error)) {
+      return;
+    }
+
+    if (await tryResolveFkOrVaultConstraint(table, row, error, vaultWriteOk)) {
       return;
     }
 
@@ -1170,7 +1272,12 @@ async function performSupabaseDelete(table: string, id: string): Promise<void> {
     }
   }
   const { error } = await supabase.from(table).delete().eq('id', id);
-  if (error && !(vaultDeleteOk && isVaultSafeError(table, error))) {
+  if (error) {
+    if (vaultDeleteOk && isVaultSafeError(table, error)) return;
+    if (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key constraint')) {
+      console.warn(`[Supabase] Remoção de "${table}" bloqueada por FK; mantida apenas no cofre:`, id, error.message);
+      return;
+    }
     throw new Error(`[Supabase] ${table}: ${error.message}`);
   }
 }
@@ -1274,12 +1381,12 @@ export const supabaseAdapter = {
         flushed++;
       } catch (err: any) {
         const msg = err instanceof Error ? err.message : String(err);
-        // Logs de auditoria órfãos (ex: FK 23503 em org de teste) não devem travar a fila de sincronização
+        // Logs de auditoria e itens órfãos de veículos/pacotes (FK 23503) não devem travar a fila
         if (
-          entry.table === 'audit_logs' &&
+          (entry.table === 'audit_logs' || entry.table === 'vehicles' || entry.table === 'package_offers') &&
           (msg.includes('23503') || msg.toLowerCase().includes('foreign key constraint'))
         ) {
-          console.warn('[CloudOutbox] Descartando log de auditoria órfão:', entry.key, msg);
+          console.warn('[CloudOutbox] Descartando registro órfão:', entry.key, msg);
           acknowledgeCloudWrite(entry);
           continue;
         }
@@ -1517,7 +1624,15 @@ export const supabaseAdapter = {
   },
   async saveVehiclesBatch(vehicles: Vehicle[]): Promise<void> {
     if (!supabase || vehicles.length === 0) return;
-    for (const vehicle of vehicles) await supabaseUpsert('vehicles', vehicleToRow(vehicle));
+    let lastErr: unknown = null;
+    for (const vehicle of vehicles) {
+      try {
+        await supabaseUpsert('vehicles', vehicleToRow(vehicle));
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (lastErr) throw lastErr;
   },
   async deleteVehicle(id: string): Promise<void> {
     await supabaseDelete('vehicles', id);
@@ -1674,7 +1789,15 @@ export const supabaseAdapter = {
   },
   async savePackagesBatch(pkgs: PackageOffer[]): Promise<void> {
     if (!supabase || pkgs.length === 0) return;
-    for (const pkg of pkgs) await supabaseUpsert('package_offers', packageToRow(pkg));
+    let lastErr: unknown = null;
+    for (const pkg of pkgs) {
+      try {
+        await supabaseUpsert('package_offers', packageToRow(pkg));
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (lastErr) throw lastErr;
   },
   async deletePackage(id: string): Promise<void> {
     await supabaseDelete('package_offers', id);

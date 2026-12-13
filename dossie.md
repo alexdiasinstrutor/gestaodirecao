@@ -1791,3 +1791,12 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - `audit_logs` passou a gravar direto na tabela nativa; o cofre é usado apenas como fallback quando a tabela nativa recusa (RLS/schema). Registros antigos do cofre continuam legíveis.
 - **Validador (`SupabaseFlowTester.tsx`)**: colunas esperadas das tabelas jurídicas alinhadas ao schema real (`code/version/content`, `template_code/template_version/content_sha256`, `accepted_at`), eliminando o falso "coluna ausente"; contador "tabelas conectadas" inclui tabelas com aviso; cards com pendência na Outbox exibem o motivo real retornado pelo banco.
 - Nenhum dado foi apagado ou migrado; não há nova migração SQL.
+
+## Eliminação da Recriação de Pendências Outbox e Cache PWA v3 — 13/12/2026
+
+- **Causa da persistência de pendências no validador**: `syncFromSupabase()` (`src/lib/storage.ts`) disparava `saveVehiclesBatch` e `savePackagesBatch` sem `await` (e reenviava pacotes não-seed mesmo já sincronizados), recriando itens na Outbox durante a execução do pipeline após a limpeza manual; além disso, `vehicles` ainda não possuía descarte seguro de FK `23503` órfã e o Service Worker (`v2`) podia servir o bundle anterior em navegação.
+- **Correções aplicadas**:
+  - `src/lib/appCache.ts` e `public/sw.js`: bump para `2026-12-13-cache-v3` / `autogestao-cache-v3`, atualização explícita de registros do Service Worker e navegação network-first (`cache: 'no-cache'`).
+  - `src/lib/supabaseAdapter.ts`: normalização de tipos/datas antes do upsert nativo (`normalizeRowForNativeUpsert`), remoção cirúrgica coluna-a-coluna em erros `PGRST204`/`42703` preservando colunas válidas, descarte/resolução segura de FK `23503` e restrições com Cloud Vault em `vehicles` e `package_offers` (`tryResolveFkOrVaultConstraint`), resiliência por item nos batches e descarte na `flushPendingWrites`.
+  - `src/lib/storage.ts`: `await` explícito nos pushes/exclusões do `syncFromSupabase`, filtro por `validOrgIds` e remoção da condição `|| !isGenericSeedPackage(pk)`.
+  - `src/components/admin/SupabaseFlowTester.tsx`: limpeza conjunta das flags locais (`agd_pending_vehicles`, `agd_pending_packages`, `agd_pending_new_slots`), segundo flush após `syncFromSupabase()` e contagem de conectadas incluindo `RLS`.

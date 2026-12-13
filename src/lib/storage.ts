@@ -977,6 +977,7 @@ export async function syncFromSupabase(): Promise<{
       });
     });
     hydrateList(STORAGE_KEYS.ORGANIZATIONS, Array.from(mergedOrgsMap.values()));
+    const validOrgIds = new Set(Array.from(mergedOrgsMap.keys()).filter((id) => !id.startsWith('__agd_vault_')));
 
     const localUsers = readList<User>(STORAGE_KEYS.USERS);
     const mergedUsersMap = new Map<string, User>();
@@ -1210,10 +1211,11 @@ export async function syncFromSupabase(): Promise<{
       hydrateList(STORAGE_KEYS.STUDENTS, finalStudents);
 
       // Envia para a nuvem quaisquer alunos locais/reconstruídos que ainda não estavam no banco remoto
-      for (const st of finalStudents) {
-        if (!remoteStudentIds.has(st.id)) {
-          supabaseAdapter.saveStudent(st).catch(() => { });
-        }
+      const studentsToPush = finalStudents.filter(
+        (st) => !remoteStudentIds.has(st.id) && (!validOrgIds.size || validOrgIds.has(st.organizacaoId))
+      );
+      if (studentsToPush.length > 0) {
+        await Promise.allSettled(studentsToPush.map((st) => supabaseAdapter.saveStudent(st)));
       }
     }
 
@@ -1230,7 +1232,7 @@ export async function syncFromSupabase(): Promise<{
       hydrateList(STORAGE_KEYS.DELETED_VEHICLES, Array.from(deletedVehicleIds));
 
       if (deletedVehicleIds.size > 0) {
-        supabaseAdapter.deleteVehiclesBatch(Array.from(deletedVehicleIds)).catch(() => { });
+        await supabaseAdapter.deleteVehiclesBatch(Array.from(deletedVehicleIds)).catch(() => { });
       }
       const pendingVehicleIds = new Set(readList<string>(STORAGE_KEYS.PENDING_VEHICLES));
       const localVehicles = readList<Vehicle>(STORAGE_KEYS.VEHICLES);
@@ -1288,16 +1290,35 @@ export async function syncFromSupabase(): Promise<{
       hydrateList(STORAGE_KEYS.VEHICLES_BACKUP, finalVehicles);
 
       // Envia para o Supabase quaisquer veículos locais ou pendentes que ainda não estavam sincronizados
+      const validVehiclesById = new Map(finalVehicles.map((v) => [v.id, v]));
       const vehiclesToPush = finalVehicles.filter(
-        (v) => !remoteVehicleIds.has(v.id) || pendingVehicleIds.has(v.id)
+        (v) =>
+          (!validOrgIds.size || validOrgIds.has(v.organizacaoId)) &&
+          (!remoteVehicleIds.has(v.id) || pendingVehicleIds.has(v.id))
       );
       if (vehiclesToPush.length > 0) {
-        supabaseAdapter
-          .saveVehiclesBatch(vehiclesToPush)
-          .then(() => {
-            hydrateList(STORAGE_KEYS.PENDING_VEHICLES, []);
+        try {
+          await supabaseAdapter.saveVehiclesBatch(vehiclesToPush);
+          const sentIds = new Set(vehiclesToPush.map((v) => v.id));
+          hydrateList(
+            STORAGE_KEYS.PENDING_VEHICLES,
+            Array.from(pendingVehicleIds).filter((id) => {
+              if (sentIds.has(id)) return false;
+              const veh = validVehiclesById.get(id);
+              return Boolean(veh && (!validOrgIds.size || validOrgIds.has(veh.organizacaoId)));
+            })
+          );
+        } catch {
+          // Mantém pendências apenas para veículos com organização válida
+        }
+      } else if (pendingVehicleIds.size > 0) {
+        hydrateList(
+          STORAGE_KEYS.PENDING_VEHICLES,
+          Array.from(pendingVehicleIds).filter((id) => {
+            const veh = validVehiclesById.get(id);
+            return Boolean(veh && (!validOrgIds.size || validOrgIds.has(veh.organizacaoId)));
           })
-          .catch(() => { });
+        );
       }
     }
 
@@ -1326,17 +1347,18 @@ export async function syncFromSupabase(): Promise<{
       const finalLessons = Array.from(mergedLessonsMap.values());
       hydrateList(STORAGE_KEYS.LESSONS, finalLessons);
 
-      for (const ls of finalLessons) {
-        if (!remoteLessonIds.has(ls.id)) {
-          supabaseAdapter.saveLesson(ls).catch(() => { });
-        }
+      const lessonsToPush = finalLessons.filter(
+        (ls) => !remoteLessonIds.has(ls.id) && (!validOrgIds.size || validOrgIds.has(ls.organizacaoId))
+      );
+      if (lessonsToPush.length > 0) {
+        await Promise.allSettled(lessonsToPush.map((ls) => supabaseAdapter.saveLesson(ls)));
       }
     }
 
     // Gestão segura e bidirecional de slots (agenda de horários disponíveis)
     const deletedSlotIds = new Set(readList<string>(STORAGE_KEYS.DELETED_SLOTS));
     if (deletedSlotIds.size > 0) {
-      supabaseAdapter.deleteSlotsBatch(Array.from(deletedSlotIds)).catch(() => { });
+      await supabaseAdapter.deleteSlotsBatch(Array.from(deletedSlotIds)).catch(() => { });
     }
 
     if (slots) {
@@ -1350,7 +1372,7 @@ export async function syncFromSupabase(): Promise<{
       if (cleanRemote.length === 0 && deletedSlotIds.size === 0 && localSlots.length > 0) {
         // Caso o banco remoto ainda não tenha recebido a carga inicial de slots
         localSlots.forEach((s) => mergedSlotsMap.set(s.id, s));
-        supabaseAdapter.saveSlotsBatch(localSlots).catch(console.error);
+        await supabaseAdapter.saveSlotsBatch(localSlots).catch(console.error);
       } else {
         // Preserva apenas slots recém-criados localmente que ainda estão em trânsito (PENDING_NEW_SLOTS)
         localSlots
@@ -1487,7 +1509,7 @@ export async function syncFromSupabase(): Promise<{
     {
       const deletedPkgIds = new Set(readList<string>(STORAGE_KEYS.DELETED_PACKAGES));
       if (deletedPkgIds.size > 0) {
-        supabaseAdapter.deletePackagesBatch(Array.from(deletedPkgIds)).catch(() => { });
+        await supabaseAdapter.deletePackagesBatch(Array.from(deletedPkgIds)).catch(() => { });
       }
       const pendingPkgIds = new Set(readList<string>(STORAGE_KEYS.PENDING_PACKAGES));
       const localPkgs = readList<PackageOffer>(STORAGE_KEYS.PACKAGES);
@@ -1586,22 +1608,39 @@ export async function syncFromSupabase(): Promise<{
       hydrateList(STORAGE_KEYS.PACKAGES_BACKUP, finalPackages);
       db.sanitizePackages();
 
-      // 4. Envia para o Supabase todos os pacotes locais, customizados ou pendentes para blindar contra perda
+      // 4. Envia para o Supabase apenas pacotes locais ausentes na nuvem ou pendentes de envio
       const sanitizedPackages = readList<PackageOffer>(STORAGE_KEYS.PACKAGES);
       hydrateList(STORAGE_KEYS.PACKAGES_BACKUP, sanitizedPackages);
+      const validPackagesById = new Map(sanitizedPackages.map((pk) => [pk.id, pk]));
       const pkgsToPush = sanitizedPackages.filter(
-        (pk) => !remotePkgIds.has(pk.id) || pendingPkgIds.has(pk.id) || !isGenericSeedPackage(pk)
+        (pk) =>
+          (!validOrgIds.size || validOrgIds.has(pk.organizacaoId)) &&
+          (!remotePkgIds.has(pk.id) || pendingPkgIds.has(pk.id))
       );
       if (pkgsToPush.length > 0) {
-        supabaseAdapter
-          .savePackagesBatch(pkgsToPush)
-          .then(() => {
-            const sent = new Map(pkgsToPush.map(p => [p.id, p.atualizadoEm]));
-            const current = readList<PackageOffer>(STORAGE_KEYS.PACKAGES);
-            hydrateList(STORAGE_KEYS.PENDING_PACKAGES, readList<string>(STORAGE_KEYS.PENDING_PACKAGES).filter(id =>
-              !sent.has(id) || current.find(p => p.id === id)?.atualizadoEm !== sent.get(id)));
+        try {
+          await supabaseAdapter.savePackagesBatch(pkgsToPush);
+          const sent = new Map(pkgsToPush.map((p) => [p.id, p.atualizadoEm]));
+          const current = readList<PackageOffer>(STORAGE_KEYS.PACKAGES);
+          hydrateList(
+            STORAGE_KEYS.PENDING_PACKAGES,
+            readList<string>(STORAGE_KEYS.PENDING_PACKAGES).filter((id) => {
+              const pkg = validPackagesById.get(id);
+              if (!pkg || (validOrgIds.size && !validOrgIds.has(pkg.organizacaoId))) return false;
+              return !sent.has(id) || current.find((p) => p.id === id)?.atualizadoEm !== sent.get(id);
+            })
+          );
+        } catch {
+          // Mantém pendências apenas para pacotes com organização válida
+        }
+      } else if (pendingPkgIds.size > 0) {
+        hydrateList(
+          STORAGE_KEYS.PENDING_PACKAGES,
+          readList<string>(STORAGE_KEYS.PENDING_PACKAGES).filter((id) => {
+            const pkg = validPackagesById.get(id);
+            return Boolean(pkg && (!validOrgIds.size || validOrgIds.has(pkg.organizacaoId)));
           })
-          .catch(() => { });
+        );
       }
 
       const remainingDeletedPkgs = Array.from(deletedPkgIds).filter((id) => remotePkgIds.has(id));
