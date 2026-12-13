@@ -970,16 +970,17 @@ async function supabaseDelete(table: string, id: string): Promise<void> {
 
 async function performSupabaseUpsert(table: string, row: Record<string, any>): Promise<void> {
   if (!supabase) return;
+  let vaultWriteOk = false;
   if (VAULT_TABLES.has(table)) {
-    await upsertVaultRowsBatch(table, [row]);
+    try {
+      await upsertVaultRowsBatch(table, [row]);
+      vaultWriteOk = true;
+    } catch (vaultErr) {
+      console.warn(`[SupabaseVault] Aviso ao gravar cofre de "${table}":`, vaultErr);
+    }
   }
   const { error } = await supabase.from(table).upsert(row, { onConflict: 'id' });
   if (error) {
-    // Se a tabela possui RLS restritivo ou ainda não foi migrada no PostgreSQL, o dado já está persistido com segurança no Cloud Vault
-    if (isVaultSafeError(table, error)) {
-      return;
-    }
-
     // 1. Tratamento para violação de unicidade (ex: email já existente em users ou CNPJ/CPF em organizations)
     if (error.code === '23505' || (error.message && error.message.toLowerCase().includes('unique'))) {
       if (table === 'users' && row.email) {
@@ -991,9 +992,15 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       }
     }
 
-    // 2. Se a tabela remota no Supabase ainda não executou o ALTER TABLE com os campos extras de endereço,
-    // faz fallback automático removendo apenas as colunas de endereço estendidas para não perder a gravação.
-    if (error.message && (error.message.includes('column') || error.code === 'PGRST204')) {
+    // 2. Fallback de colunas ausentes (PGRST204 / 42703 / schema cache) ANTES do retorno de Vault,
+    // garantindo que o registro também seja gravado na tabela nativa do PostgreSQL.
+    const errMsgLower = String(error.message || '').toLowerCase();
+    if (
+      error.code === 'PGRST204' ||
+      error.code === '42703' ||
+      errMsgLower.includes('column') ||
+      errMsgLower.includes('schema cache')
+    ) {
       const fallbackRow = { ...row };
       delete fallbackRow.cep;
       delete fallbackRow.logradouro;
@@ -1008,6 +1015,7 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
         delete fallbackRow.instrutor_id;
         delete fallbackRow.instrutor_nome;
         delete fallbackRow.atualizado_em;
+        delete fallbackRow.condicoes_contratuais;
       }
       if (table === 'students') {
         delete fallbackRow.contratos_pacotes;
@@ -1023,22 +1031,45 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
         delete fallbackRow.atualizado_em;
       }
       const retry = await supabase.from(table).upsert(fallbackRow, { onConflict: 'id' });
-      if (retry.error) {
-        if (VAULT_TABLES.has(table) && (retry.error.code === '42501' || retry.error.message?.includes('row-level security'))) {
-          return;
-        }
-        if (table === 'students' && (retry.error.message?.includes('column') || retry.error.code === 'PGRST204')) {
-          delete fallbackRow.pacote_id;
-          delete fallbackRow.pacote_nome;
-          delete fallbackRow.historico_transferencias;
-          const retry2 = await supabase.from(table).upsert(fallbackRow, { onConflict: 'id' });
-          if (retry2.error && retry2.error.code !== '42501') {
-            throw new Error(`[Supabase] ${table}: ${retry2.error.message}`);
-          }
-          return;
-        }
-        throw new Error(`[Supabase] ${table}: ${retry.error.message}`);
+      if (!retry.error) {
+        return;
       }
+      const retryMsgLower = String(retry.error.message || '').toLowerCase();
+      if (
+        table === 'package_offers' &&
+        (retry.error.code === 'PGRST204' || retry.error.code === '42703' || retryMsgLower.includes('column') || retryMsgLower.includes('schema cache'))
+      ) {
+        delete fallbackRow.desconto_a_vista_percentual;
+        delete fallbackRow.maximo_parcelas_cartao;
+        const retryPkg2 = await supabase.from(table).upsert(fallbackRow, { onConflict: 'id' });
+        if (!retryPkg2.error) return;
+        if (vaultWriteOk && isVaultSafeError(table, retryPkg2.error)) return;
+        throw new Error(`[Supabase] ${table}: ${retryPkg2.error.message}`);
+      }
+      if (table === 'students' && (retry.error.message?.includes('column') || retry.error.code === 'PGRST204')) {
+        delete fallbackRow.pacote_id;
+        delete fallbackRow.pacote_nome;
+        delete fallbackRow.historico_transferencias;
+        const retry2 = await supabase.from(table).upsert(fallbackRow, { onConflict: 'id' });
+        if (!retry2.error) return;
+        if (vaultWriteOk && isVaultSafeError(table, retry2.error)) return;
+        throw new Error(`[Supabase] ${table}: ${retry2.error.message}`);
+      }
+      if (vaultWriteOk && isVaultSafeError(table, retry.error)) {
+        return;
+      }
+      if (
+        table === 'package_offers' &&
+        (retry.error.code === '23503' || String(retry.error.message || '').toLowerCase().includes('foreign key constraint'))
+      ) {
+        console.warn('[Supabase] Pacote órfão de organização na fila Outbox ignorado:', row.id, retry.error.message);
+        return;
+      }
+      throw new Error(`[Supabase] ${table}: ${retry.error.message}`);
+    }
+
+    // Se a tabela possui RLS restritivo ou ainda não foi migrada no PostgreSQL e o Cloud Vault gravou com sucesso:
+    if (vaultWriteOk && isVaultSafeError(table, error)) {
       return;
     }
 
@@ -1056,18 +1087,27 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
       throw new Error(`[Supabase] ${table}: ${retryLesson.error.message}`);
     }
 
-    // Pacotes antigos podem manter o instrutor removido da tabela users.
-    // O vínculo é opcional no schema; preserva o pacote e deixa o instrutor
-    // ser reassociado depois, em vez de manter a Outbox travada indefinidamente.
+    // Pacotes antigos podem manter instrutor ou organização removidos.
+    // O vínculo de instrutor é opcional; e se a organização não existir mais na nuvem, destrava a Outbox.
     if (
       table === 'package_offers' &&
-      row.instrutor_id &&
       (error.code === '23503' || error.message?.toLowerCase().includes('foreign key constraint'))
     ) {
-      const packageFallback = { ...row, instrutor_id: null };
-      const retryPackage = await supabase.from(table).upsert(packageFallback, { onConflict: 'id' });
-      if (!retryPackage.error) return;
-      throw new Error(`[Supabase] ${table}: ${retryPackage.error.message}`);
+      if (row.instrutor_id) {
+        const packageFallback = { ...row, instrutor_id: null };
+        const retryPackage = await supabase.from(table).upsert(packageFallback, { onConflict: 'id' });
+        if (!retryPackage.error) return;
+        if (
+          retryPackage.error.code === '23503' ||
+          String(retryPackage.error.message || '').toLowerCase().includes('foreign key constraint')
+        ) {
+          console.warn('[Supabase] Pacote com organização órfã na Outbox descartado:', row.id, retryPackage.error.message);
+          return;
+        }
+        throw new Error(`[Supabase] ${table}: ${retryPackage.error.message}`);
+      }
+      console.warn('[Supabase] Pacote com organização órfã na Outbox descartado:', row.id, error.message);
+      return;
     }
     throw new Error(`[Supabase] ${table}: ${error.message}`);
   }
@@ -1075,11 +1115,17 @@ async function performSupabaseUpsert(table: string, row: Record<string, any>): P
 
 async function performSupabaseDelete(table: string, id: string): Promise<void> {
   if (!supabase) return;
+  let vaultDeleteOk = false;
   if (VAULT_TABLES.has(table)) {
-    await deleteVaultRowsBatch(table, [id]);
+    try {
+      await deleteVaultRowsBatch(table, [id]);
+      vaultDeleteOk = true;
+    } catch (vaultErr) {
+      console.warn(`[SupabaseVault] Aviso ao remover do cofre de "${table}":`, vaultErr);
+    }
   }
   const { error } = await supabase.from(table).delete().eq('id', id);
-  if (error && !isVaultSafeError(table, error)) {
+  if (error && !(vaultDeleteOk && isVaultSafeError(table, error))) {
     throw new Error(`[Supabase] ${table}: ${error.message}`);
   }
 }
@@ -1194,6 +1240,135 @@ export const supabaseAdapter = {
     }
 
     return { flushed, failed, errors };
+  },
+  getOutboxDiagnostics(): {
+    total: number;
+    byTable: Record<string, number>;
+    items: PendingWrite[];
+  } {
+    const items = getPendingWrites();
+    const byTable: Record<string, number> = {};
+    for (const item of items) {
+      byTable[item.table] = (byTable[item.table] || 0) + 1;
+    }
+    return { total: items.length, byTable, items };
+  },
+  discardOutboxEntriesForTable(table: string): number {
+    const items = getPendingWrites();
+    const toDiscard = items.filter((item) => item.table === table);
+    for (const item of toDiscard) {
+      acknowledgeCloudWrite(item);
+    }
+    return toDiscard.length;
+  },
+  async validateSingleTable(
+    tableName: string,
+    expectedColumns: string[] = []
+  ): Promise<{
+    ok: boolean;
+    rlsProtected: boolean;
+    missingTable: boolean;
+    latencyMs: number;
+    remoteCount: number | null;
+    missingColumns: string[];
+    outboxPendingCount: number;
+    message: string;
+  }> {
+    const outboxPendingCount = getPendingWrites().filter((p) => p.table === tableName).length;
+    if (!supabase) {
+      return {
+        ok: false,
+        rlsProtected: false,
+        missingTable: false,
+        latencyMs: 0,
+        remoteCount: null,
+        missingColumns: [],
+        outboxPendingCount,
+        message: 'Supabase não configurado nas variáveis de ambiente.'
+      };
+    }
+
+    const start = performance.now();
+    try {
+      const { count, error, status } = await supabase
+        .from(tableName)
+        .select('*', { count: 'exact' })
+        .limit(0);
+      const latencyMs = Math.round(performance.now() - start);
+
+      if (error) {
+        const rawMsg = error.message || error.details || error.hint || error.code || `HTTP ${status || 'erro'}`;
+        const lower = rawMsg.toLowerCase();
+        const missingTable =
+          status === 404 ||
+          error.code === '42P01' ||
+          error.code === 'PGRST205' ||
+          lower.includes('could not find the table') ||
+          lower.includes('does not exist');
+        const rlsProtected =
+          !missingTable &&
+          (status === 401 ||
+            status === 403 ||
+            error.code === '42501' ||
+            lower.includes('row-level security') ||
+            lower.includes('permission denied') ||
+            lower.includes('jwt'));
+        return {
+          ok: false,
+          rlsProtected,
+          missingTable,
+          latencyMs,
+          remoteCount: null,
+          missingColumns: [],
+          outboxPendingCount,
+          message: rlsProtected
+            ? `Política RLS ativa: ${rawMsg}`
+            : missingTable
+            ? `Tabela ausente no Supabase (${error.code || status}).`
+            : `[${error.code || status || 'ERR'}] ${rawMsg}`
+        };
+      }
+
+      const missingColumns: string[] = [];
+      if (expectedColumns.length > 0) {
+        const colProbe = await supabase.from(tableName).select(expectedColumns.join(',')).limit(1);
+        if (colProbe.error) {
+          for (const col of expectedColumns) {
+            const singleProbe = await supabase.from(tableName).select(col).limit(1);
+            if (singleProbe.error) {
+              missingColumns.push(col);
+            }
+          }
+        }
+      }
+
+      return {
+        ok: true,
+        rlsProtected: false,
+        missingTable: false,
+        latencyMs,
+        remoteCount: typeof count === 'number' ? count : 0,
+        missingColumns,
+        outboxPendingCount,
+        message:
+          missingColumns.length > 0
+            ? `Tabela conectada com fallback ativo. Coluna(s) opcional(is) ausente(s) no PostgreSQL: ${missingColumns.join(', ')}`
+            : outboxPendingCount > 0
+            ? `Tabela conectada, porém há ${outboxPendingCount} pendência(s) na fila Outbox local.`
+            : 'Tabela e colunas validadas com sucesso'
+      };
+    } catch (err: any) {
+      return {
+        ok: false,
+        rlsProtected: false,
+        missingTable: false,
+        latencyMs: Math.round(performance.now() - start),
+        remoteCount: null,
+        missingColumns: [],
+        outboxPendingCount,
+        message: err?.message || 'Erro de rede ao consultar tabela'
+      };
+    }
   },
   get enabled(): boolean {
     return isSupabaseEnabled();
@@ -1350,7 +1525,11 @@ export const supabaseAdapter = {
   async saveSlotsBatch(slots: AvailableSlot[]): Promise<void> {
     if (!supabase || slots.length === 0) return;
     const rows = slots.map(slotToRow);
-    await upsertVaultRowsBatch('available_slots', rows);
+    try {
+      await upsertVaultRowsBatch('available_slots', rows);
+    } catch (vaultErr) {
+      console.warn('[SupabaseVault] Aviso em saveSlotsBatch:', vaultErr);
+    }
     const chunkSize = 400;
     for (let i = 0; i < rows.length; i += chunkSize) {
       const chunk = rows.slice(i, i + chunkSize);
@@ -1365,7 +1544,11 @@ export const supabaseAdapter = {
   },
   async deleteSlotsBatch(ids: string[]): Promise<void> {
     if (!supabase || ids.length === 0) return;
-    await deleteVaultRowsBatch('available_slots', ids);
+    try {
+      await deleteVaultRowsBatch('available_slots', ids);
+    } catch (vaultErr) {
+      console.warn('[SupabaseVault] Aviso em deleteSlotsBatch:', vaultErr);
+    }
     const chunkSize = 200;
     for (let i = 0; i < ids.length; i += chunkSize) {
       const chunk = ids.slice(i, i + chunkSize);

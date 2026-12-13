@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
 import { authService } from './lib/authService';
-import { isSupabaseEnabled } from './lib/supabaseClient';
+import { isSupabaseEnabled, supabase } from './lib/supabaseClient';
 import { User, Organization, SaaSPlanType } from './types';
 import { Header } from './components/common/Header';
 import { InAppTurboAssistant } from './components/common/InAppTurboAssistant';
@@ -55,6 +55,8 @@ import { AdminMasterPanel } from './components/admin/AdminMasterPanel';
 import { SecurityAgentsModal } from './components/common/SecurityAgentsModal';
 import { PixConfigModal } from './components/common/PixConfigModal';
 import { InstructorEditModal } from './components/common/InstructorEditModal';
+import { ResetPasswordFromLinkModal } from './components/auth/ResetPasswordFromLinkModal';
+import { ChangeMyPasswordModal } from './components/common/ChangeMyPasswordModal';
 import { SmartScrollNav } from './components/common/SmartScrollNav';
 import { LessonCheckinView } from './components/common/LessonCheckinView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -182,6 +184,10 @@ export default function App() {
   const [showSecurityAgentsModal, setShowSecurityAgentsModal] = useState<boolean>(false);
   const [showPixConfigModal, setShowPixConfigModal] = useState<boolean>(false);
   const [showEditProfileModal, setShowEditProfileModal] = useState<boolean>(false);
+  const [showChangeMyPasswordModal, setShowChangeMyPasswordModal] = useState<boolean>(false);
+  const [passwordRecoverySession, setPasswordRecoverySession] = useState<{ open: boolean; email?: string }>({
+    open: false
+  });
 
   // Parâmetros de link de convite (Deep link / URL Query)
   const [inviteParams, setInviteParams] = useState<{
@@ -331,6 +337,30 @@ export default function App() {
       clearInterval(checkInterval);
     };
   }, [currentUser, handleLogout]);
+
+  // Escuta evento PASSWORD_RECOVERY do Supabase Auth quando usuário clica no link de redefinição do e-mail
+  useEffect(() => {
+    if (!isSupabaseEnabled() || !supabase) return;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const hash = window.location.hash || '';
+      if (params.get('recovery') === '1' || hash.includes('type=recovery')) {
+        supabase.auth.getSession().then(({ data }) => {
+          if (data?.session) {
+            setPasswordRecoverySession({ open: true, email: data.session.user?.email });
+          }
+        }).catch(() => {});
+      }
+    }
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoverySession({ open: true, email: session?.user?.email });
+      }
+    });
+    return () => {
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
 
   // Detecção de Link de Convite na URL ao iniciar
   useEffect(() => {
@@ -485,6 +515,17 @@ export default function App() {
             }}
           />
         )}
+
+        {passwordRecoverySession.open && (
+          <ResetPasswordFromLinkModal
+            recoveryEmail={passwordRecoverySession.email}
+            onClose={() => setPasswordRecoverySession({ open: false })}
+            onCompleted={() => {
+              setPasswordRecoverySession({ open: false });
+              setPublicView('LOGIN');
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -535,6 +576,7 @@ export default function App() {
           onOpenDossieAndAgents={() => setShowSecurityAgentsModal(true)}
           onOpenPixConfig={() => setShowPixConfigModal(true)}
           onOpenEditProfile={() => setShowEditProfileModal(true)}
+          onOpenChangePassword={() => setShowChangeMyPasswordModal(true)}
           onNavigate={(tab) => setActiveTab(tab)}
         />
       </div>
@@ -937,6 +979,27 @@ export default function App() {
         <InAppTurboAssistant
           currentUser={currentUser}
           onNavigateTab={(tab) => setActiveTab(tab as any)}
+        />
+      )}
+
+      {showChangeMyPasswordModal && currentUser && (
+        <ChangeMyPasswordModal
+          currentUser={currentUser}
+          onClose={() => setShowChangeMyPasswordModal(false)}
+          onPasswordUpdated={(updated) => {
+            setCurrentUser({ ...updated });
+          }}
+        />
+      )}
+
+      {passwordRecoverySession.open && (
+        <ResetPasswordFromLinkModal
+          recoveryEmail={passwordRecoverySession.email}
+          onClose={() => setPasswordRecoverySession({ open: false })}
+          onCompleted={() => {
+            setPasswordRecoverySession({ open: false });
+            handleLogout();
+          }}
         />
       )}
     </div>

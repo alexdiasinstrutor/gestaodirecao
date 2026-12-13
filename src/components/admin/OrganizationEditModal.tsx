@@ -144,7 +144,7 @@ export const OrganizationEditModal: React.FC<OrganizationEditModalProps> = ({
               <Building className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Editar Instituição & Assinatura</h2>
+              <h2 className="text-base font-bold text-white">Editar Instrutor & Assinatura</h2>
               <p className="text-xs text-slate-600 font-medium">Configure plano, vigência e permissões granulares de menus</p>
             </div>
           </div>

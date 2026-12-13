@@ -126,6 +126,15 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
   const [checkoutGrade, setCheckoutGrade] = useState<number>(9);
   const [checkoutNote, setCheckoutNote] = useState<string>('');
 
+  // Check-in sem agendamento (Aluno com Modo Teste + Instrutor com Listbox A-Z e Horário)
+  const [unscheduledStudentId, setUnscheduledStudentId] = useState<string>('');
+  const [unscheduledStartTime, setUnscheduledStartTime] = useState<string>(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
+  const [unscheduledTopic, setUnscheduledTopic] = useState<string>('');
+  const [instructorTestMode, setInstructorTestMode] = useState<boolean>(false);
+
   // Live clock seconds when check-in is active
   const [liveElapsedSec, setLiveElapsedSec] = useState<number>(0);
   const watchIdRef = useRef<number | null>(null);
@@ -266,6 +275,17 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
       return `${a.data}_${a.horaInicio}`.localeCompare(`${b.data}_${b.horaInicio}`);
     });
   }, [allLessons, checkins, isStudent, loggedStudent, isMaster, currentUser.papel, currentUser.id]);
+
+  // Mantém o listbox de alunos A-Z sincronizado para check-in sem agendamento
+  useEffect(() => {
+    if (visibleStudents.length === 0) {
+      if (unscheduledStudentId) setUnscheduledStudentId('');
+      return;
+    }
+    if (!unscheduledStudentId || !visibleStudents.some((s) => s.id === unscheduledStudentId)) {
+      setUnscheduledStudentId(visibleStudents[0].id);
+    }
+  }, [visibleStudents, unscheduledStudentId]);
 
   // Active in-progress check-in for current actor
   const activeCheckin = useMemo(() => {
@@ -585,20 +605,10 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
       ? `${selectedLesson.horaInicio} - ${selectedLesson.horaFim}`
       : '--:--';
 
-  const requestGpsAndStartCheckin = async () => {
-    if (!selectedLesson || !selectedLessonStudent) {
-      setStatusFeedback({
-        text: 'Selecione uma aula agendada futura para iniciar o check-in.',
-        type: 'error'
-      });
-      return;
-    }
-
+  const captureInitialGpsPoint = async (studentName: string): Promise<LessonGpsPoint | undefined> => {
     setLastCompletedCheckin(null);
     setGeoPermissionState('REQUESTING');
-
-    // Start Wake Lock & silent background audio inside user gesture so browser keeps GPS alive in background
-    void mobileGpsKeepAlive.start(selectedLessonStudent.nome);
+    void mobileGpsKeepAlive.start(studentName);
 
     let initialPoint: LessonGpsPoint | undefined;
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -616,7 +626,7 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
         try {
           pos = await readPos(true, 6000);
         } catch (err: any) {
-          if (err?.code === 1) throw err; // PERMISSION_DENIED
+          if (err?.code === 1) throw err;
           pos = await readPos(false, 5000);
         }
         setGeoPermissionState('GRANTED');
@@ -646,7 +656,19 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
     } else {
       setGeoPermissionState('UNSUPPORTED');
     }
+    return initialPoint;
+  };
 
+  const requestGpsAndStartCheckin = async () => {
+    if (!selectedLesson || !selectedLessonStudent) {
+      setStatusFeedback({
+        text: 'Selecione uma aula agendada futura para iniciar o check-in.',
+        type: 'error'
+      });
+      return;
+    }
+
+    const initialPoint = await captureInitialGpsPoint(selectedLessonStudent.nome);
     const record = db.startLessonCheckin({
       lesson: selectedLesson,
       student: selectedLessonStudent,
@@ -662,6 +684,69 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
       type: 'success'
     });
     setDataVersion((v) => v + 1);
+  };
+
+  const requestGpsAndStartUnscheduledCheckin = async (modoTeste: boolean) => {
+    const targetStudent = isStudent
+      ? loggedStudent
+      : visibleStudents.find((s) => s.id === unscheduledStudentId);
+
+    if (!targetStudent) {
+      setStatusFeedback({
+        text: isStudent
+          ? 'Cadastro de aluno não encontrado para iniciar o check-in.'
+          : 'Selecione um aluno no listbox antes de iniciar o check-in sem agendamento.',
+        type: 'error'
+      });
+      return;
+    }
+
+    const timeToUse = isStudent
+      ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+      : unscheduledStartTime.trim();
+
+    if (!isStudent && !/^([01]\d|2[0-3]):[0-5]\d$/.test(timeToUse)) {
+      setStatusFeedback({
+        text: 'Informe um horário válido no formato HH:MM (ex: 09:00) para iniciar o check-in.',
+        type: 'error'
+      });
+      return;
+    }
+
+    const targetInstructor =
+      (targetStudent.instrutorId ? allUsers.find((u) => u.id === targetStudent.instrutorId) : undefined) ||
+      (!isStudent ? currentUser : undefined);
+
+    const initialPoint = await captureInitialGpsPoint(targetStudent.nome);
+    try {
+      const { checkin } = db.startUnscheduledLessonCheckin({
+        orgId,
+        student: targetStudent,
+        instructor: targetInstructor,
+        actor: currentUser,
+        horaInicio: timeToUse,
+        topico: unscheduledTopic.trim() || undefined,
+        modoTeste,
+        modoHardware: hardwareCheck.canRunLiveMap ? 'LIVE_MAP' : 'LOW_SPEC_DEFERRED_MAP',
+        motivoHardwareLimitado: hardwareCheck.reason,
+        initialPoint
+      });
+
+      setStatusFeedback({
+        text: modoTeste
+          ? `Modo Teste iniciado às ${new Date(checkin.checkinEm).toLocaleTimeString('pt-BR')} para ${targetStudent.nome}. Esta sessão NÃO abaterá nem computará aula no saldo!`
+          : `Check-in sem agendamento iniciado para ${targetStudent.nome} às ${checkin.horaInicioAgendamento}!`,
+        type: modoTeste ? 'info' : 'success'
+      });
+      setUnscheduledTopic('');
+      setDataVersion((v) => v + 1);
+    } catch (err: any) {
+      void mobileGpsKeepAlive.stop();
+      setStatusFeedback({
+        text: err?.message || 'Não foi possível iniciar o check-in sem agendamento.',
+        type: 'error'
+      });
+    }
   };
 
   const handleCheckoutLesson = () => {
@@ -681,15 +766,25 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
       observacaoInstrutor: !isStudent && checkoutNote.trim() ? checkoutNote.trim() : undefined
     });
 
-    if (res.checkin) {
+    const isTestSession = Boolean(
+      res.checkin?.modoTeste ||
+        activeCheckin.modoTeste ||
+        (activeCheckin.topicoAula || '').startsWith('[MODO TESTE]') ||
+        String(activeCheckin.aulaId || '').startsWith('test_lsn_')
+    );
+    if (res.checkin && !isTestSession) {
       setLastCompletedCheckin(res.checkin);
     }
     setCheckoutNote('');
     setStatusFeedback({
-      text: `Check-out concluído! Aula de ${displayStudentName} computada e creditada no plano (${formatDurationHMS(
-        telemetry.totalSeconds
-      )} · ${telemetry.distanceKm.toFixed(2)} km).`,
-      type: 'success'
+      text: isTestSession
+        ? `Sessão em Modo Teste encerrada (${formatDurationHMS(
+            telemetry.totalSeconds
+          )} · ${telemetry.distanceKm.toFixed(2)} km). Nenhuma aula foi abatida ou computada!`
+        : `Check-out concluído! Aula de ${displayStudentName} computada e creditada no plano (${formatDurationHMS(
+            telemetry.totalSeconds
+          )} · ${telemetry.distanceKm.toFixed(2)} km).`,
+      type: isTestSession ? 'info' : 'success'
     });
     setDataVersion((v) => v + 1);
   };
@@ -847,6 +942,9 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
 
   const filteredReportCheckins = useMemo(() => {
     return checkins.filter((c) => {
+      if (c.modoTeste || (c.topicoAula || '').startsWith('[MODO TESTE]') || String(c.aulaId || '').startsWith('test_lsn_')) {
+        return false;
+      }
       if (isStudent) {
         return loggedStudent ? c.alunoId === loggedStudent.id : false;
       }
@@ -1165,32 +1263,171 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
           {/* Barra Fixa e Responsiva de Dados da Aula (Sempre Visível em Qualquer Hardware) */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
             {!activeCheckin && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  Selecione a Aula Agendada (Próximas Aulas) para Iniciar o Check-in:
-                </label>
-                {candidateLessons.length === 0 ? (
-                  <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs text-slate-600">
-                    Nenhuma aula futura agendada disponível para check-in. Aulas cujo horário já encerrou ficam registradas na aba{' '}
-                    <strong>Relatório de Percursos</strong> (e continuam sendo computadas automaticamente na Agenda).
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Selecione a Aula Agendada (Próximas Aulas) para Iniciar o Check-in:
+                  </label>
+                  {candidateLessons.length === 0 ? (
+                    <div className="p-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs text-slate-600">
+                      Nenhuma aula futura agendada disponível para check-in. Você pode iniciar um <strong>Check-in Sem Agendamento</strong> logo abaixo ou consultar aulas encerradas na aba{' '}
+                      <strong>Relatório de Percursos</strong>.
+                    </div>
+                  ) : (
+                    <select
+                      aria-label="Selecionar aula agendada para check-in"
+                      value={selectedLesson?.id || ''}
+                      onChange={(e) => setSelectedLessonId(e.target.value)}
+                      className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-900"
+                    >
+                      {candidateLessons.map((l) => {
+                        const st = allStudents.find((s) => s.id === l.alunoId);
+                        return (
+                          <option key={l.id} value={l.id}>
+                            {st?.nome || 'Aluno'} — {formatDateBR(l.data)} ({l.horaInicio} - {l.horaFim}) · {l.topico}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+
+                {/* CHECK-IN SEM AGENDAMENTO PRÉVIO (ALUNO COM ALERTA TESTE + INSTRUTOR COM LISTBOX E HORÁRIO) */}
+                <div className="p-4 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Navigation className="w-4 h-4 text-indigo-600 shrink-0" />
+                      <h3 className="text-xs sm:text-sm font-extrabold text-indigo-950">
+                        Check-in Sem Agendamento Prévio
+                      </h3>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold uppercase">
+                      Início Imediato / Avulso
+                    </span>
                   </div>
-                ) : (
-                  <select
-                    aria-label="Selecionar aula agendada para check-in"
-                    value={selectedLesson?.id || ''}
-                    onChange={(e) => setSelectedLessonId(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white text-xs font-semibold text-slate-900"
-                  >
-                    {candidateLessons.map((l) => {
-                      const st = allStudents.find((s) => s.id === l.alunoId);
-                      return (
-                        <option key={l.id} value={l.id}>
-                          {st?.nome || 'Aluno'} — {formatDateBR(l.data)} ({l.horaInicio} - {l.horaFim}) · {l.topico}
-                        </option>
-                      );
-                    })}
-                  </select>
-                )}
+
+                  {isStudent ? (
+                    <div className="space-y-3">
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-extrabold">Atenção antes de iniciar sem agendamento:</p>
+                          <p className="leading-relaxed">
+                            Se você estiver apenas <strong>testando</strong> o GPS e o cronômetro, clique no botão{' '}
+                            <strong>Modo Teste (Não Abater Aula)</strong> para não descontar nem computar esta sessão no seu pacote.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button
+                          type="button"
+                          disabled={!loggedStudent || geoPermissionState === 'REQUESTING'}
+                          onClick={() => requestGpsAndStartUnscheduledCheckin(true)}
+                          className="flex-1 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 rounded-xl text-xs font-extrabold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          <span>Modo Teste (Não Abater Aula)</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!loggedStudent || geoPermissionState === 'REQUESTING'}
+                          onClick={() => requestGpsAndStartUnscheduledCheckin(false)}
+                          className="flex-1 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Play className="w-4 h-4 fill-current" />
+                          <span>Iniciar Aula Real (Sem Agendamento)</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div className="sm:col-span-5">
+                          <label className="block font-bold text-slate-700 mb-1">
+                            Aluno (Ordem Alfabética) *
+                          </label>
+                          <select
+                            aria-label="Selecionar aluno para check-in sem agendamento"
+                            value={unscheduledStudentId}
+                            onChange={(e) => setUnscheduledStudentId(e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold text-slate-900"
+                          >
+                            {visibleStudents.length === 0 ? (
+                              <option value="">Nenhum aluno cadastrado</option>
+                            ) : (
+                              visibleStudents.map((st) => (
+                                <option key={st.id} value={st.id}>
+                                  {st.nome} (CNH {st.categoriaCnh} · {st.aulasCumpridas || 0}/{st.totalAulasContratadas || 20})
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="block font-bold text-slate-700 mb-1">
+                            Horário da Aula *
+                          </label>
+                          <input
+                            aria-label="Horário da aula sem agendamento"
+                            type="time"
+                            value={unscheduledStartTime}
+                            onChange={(e) => setUnscheduledStartTime(e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-4">
+                          <label className="block font-bold text-slate-700 mb-1">
+                            Conteúdo / Tópico (opcional)
+                          </label>
+                          <input
+                            aria-label="Tópico da aula sem agendamento"
+                            type="text"
+                            value={unscheduledTopic}
+                            onChange={(e) => setUnscheduledTopic(e.target.value)}
+                            placeholder="Ex: Baliza, Rampa, Trânsito..."
+                            className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-900"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                        <label className="inline-flex items-center gap-2 font-semibold text-amber-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={instructorTestMode}
+                            onChange={(e) => setInstructorTestMode(e.target.checked)}
+                            className="w-4 h-4 accent-amber-600"
+                          />
+                          <span>Iniciar em Modo Teste (não abater/computar aula)</span>
+                        </label>
+
+                        <button
+                          type="button"
+                          disabled={!unscheduledStudentId || visibleStudents.length === 0 || geoPermissionState === 'REQUESTING'}
+                          onClick={() => requestGpsAndStartUnscheduledCheckin(instructorTestMode)}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-extrabold shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 ${
+                            instructorTestMode
+                              ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+                              : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                          }`}
+                        >
+                          <Play className="w-4 h-4 fill-current" />
+                          <span>
+                            {instructorTestMode
+                              ? 'Iniciar Modo Teste (Sem Abater)'
+                              : 'Iniciar Check-in Sem Agendamento'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1256,6 +1493,11 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse" />
                       <span>Aula em Andamento · Check-in ativo</span>
                     </span>
+                    {activeCheckin.modoTeste && (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300 font-extrabold">
+                        MODO TESTE — NÃO ABATE AULA
+                      </span>
+                    )}
                     <span
                       className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-bold flex items-center gap-1"
                       title="Proteção ativa contra suspensão de tela e perda de GPS no celular"
@@ -1269,9 +1511,20 @@ export const LessonCheckinView: React.FC<LessonCheckinViewProps> = ({
                   </div>
 
                   {isStudent && !isMaster ? (
-                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold">
-                      Rastreamento ativo. Ao término da aula, o instrutor realizará o Check-out para finalizar (ou o sistema dará baixa automática após o horário).
-                    </div>
+                    activeCheckin.modoTeste ? (
+                      <button
+                        type="button"
+                        onClick={handleCheckoutLesson}
+                        className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-2xl text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all shrink-0"
+                      >
+                        <Square className="w-4 h-4 fill-current" />
+                        <span>Encerrar Modo Teste (Sem Abater Aula)</span>
+                      </button>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold">
+                        Rastreamento ativo. Ao término da aula, o instrutor realizará o Check-out para finalizar (ou o sistema dará baixa automática após o horário).
+                      </div>
+                    )
                   ) : (
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">

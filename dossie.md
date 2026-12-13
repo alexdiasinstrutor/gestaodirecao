@@ -1762,3 +1762,21 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
 - O boot passou a invalidar somente o Cache Storage quando a versão do shell muda (`src/lib/appCache.ts`), sem limpar `localStorage`, sessão, IndexedDB ou Outbox. O Service Worker recebeu nova versão (`autogestao-cache-v2`) e os GIFs do Turbo AD usam URL versionada para evitar asset branco/antigo.
 - QA pós-correção: `npm run lint` (**PASS**), `npm run test:dashboard` (**7/7 PASS**). A transformação Vite foi validada; a tentativa com nova pasta de saída foi bloqueada por `EPERM` do ambiente ao criar a pasta, não por erro de compilação.
 - Permanecem fora da publicação os artefatos locais de ferramenta/QA listados acima (`.reversa/active-requirements.json`, `supabase/.temp/`, `tests/reports/` e materiais `_reversa_forward/` não versionados).
+
+## Estabilização Geral, Validação Individual das 20 Tabelas, Recuperação de Senha por Link, Cores da Agenda e Check-in Sem Agendamento — 13/12/2026
+
+- **Renomeação `"Instituições & CFCs"` → `"Instrutores"`**: Atualizados os títulos, abas e cabeçalhos do Console Master (`AdminMasterPanel.tsx`), `SupabaseFlowTester.tsx`, `SupabaseLiveView.tsx`, `OrganizationNewModal.tsx` e `OrganizationEditModal.tsx`.
+- **Blindagem de `package_offers` e Validação Tabela-a-Tabela (`supabaseAdapter.ts` e `SupabaseFlowTester.tsx`)**:
+  - Protegidas as gravações/remoções de Cloud Vault com `try/catch` (`vaultWriteOk`), garantindo que falhas de RLS no Vault não abortem gravações nativas.
+  - Fallback de colunas ausentes (`PGRST204`/`42703`) movido para antes de `isVaultSafeError`, incluindo `condicoes_contratuais`, `desconto_a_vista_percentual` e `maximo_parcelas_cartao` para `package_offers`, além de descarte seguro de FK `23503` órfã na Outbox.
+  - Adicionados `validateSingleTable`, `getOutboxDiagnostics` e `discardOutboxEntriesForTable`, com botão individual **"Validar Tabela"** e **"Limpar Fila"** em cada um dos 20 cards de tabela do validador Master.
+- **Recuperação de Senha por CPF + E-mail (Link Gratuito) e Troca Simples Logado**:
+  - Criada a RPC `supabase/migrations/202612130001_verify_cpf_email_recovery_rpc.sql` (`verify_user_email_and_cpf`) sem expor dados pessoais ao perfil `anon`.
+  - Reescrito `PasswordRecoveryModal.tsx` (removidas credenciais/dicas fixas do Master) para validar CPF + E-mail e enviar link gratuito via Supabase Auth (`redirectTo: origin/?recovery=1`).
+  - Criados `ResetPasswordFromLinkModal.tsx` (acionado pelo evento `PASSWORD_RECOVERY` em `App.tsx`) e `ChangeMyPasswordModal.tsx` (acessível pelo menu do usuário em `Header.tsx` para Instrutores, Alunos e Administradores).
+- **Novo Padrão de Cores da Agenda e Liberação (`ScheduleView.tsx` e `StudentPortal.tsx`)**:
+  - Aplicada legenda visual e cores estritas: **Verde (`emerald`)** = Disponível, **Vermelho (`red`)** = Não Liberado / Bloqueado e **Vermelho mais claro (`rose`)** = Já com Aluno Agendado.
+- **Check-in GPS Sem Agendamento Prévio (`LessonCheckinView.tsx` e `storage.ts`)**:
+  - **Aluno**: Exibe alerta destacando o botão **Modo Teste (Não Abater Aula)**, permitindo iniciar e encerrar o teste sem descontar saldo nem gravar aula ou poluir relatórios oficiais.
+  - **Instrutor / Gestor**: Listbox de alunos em ordem alfabética (A–Z), campo de horário `HH:MM`, tópico opcional e modo teste opcional, com bloqueio automático de conflito de agenda.
+

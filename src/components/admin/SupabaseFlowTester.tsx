@@ -31,6 +31,7 @@ interface TableProbeSpec {
   category: 'CORE' | 'OPERACAO' | 'FINANCEIRO' | 'SISTEMA' | 'JURIDICO';
   localKey?: string;
   isLegal?: boolean;
+  expectedColumns?: string[];
 }
 
 interface TableProbeState extends TableProbeSpec {
@@ -38,6 +39,8 @@ interface TableProbeState extends TableProbeSpec {
   latencyMs?: number;
   remoteCount?: number | null;
   localCount?: number | null;
+  outboxPendingCount?: number;
+  missingColumns?: string[];
   message?: string;
 }
 
@@ -49,26 +52,160 @@ interface CoreNodeState {
 }
 
 const TABLE_SPECS: TableProbeSpec[] = [
-  { table: 'organizations', label: 'Organizações / CFCs', category: 'CORE', localKey: 'agd_organizations' },
-  { table: 'users', label: 'Usuários & Instrutores', category: 'CORE', localKey: 'agd_users' },
-  { table: 'students', label: 'Alunos', category: 'CORE', localKey: 'agd_students' },
-  { table: 'vehicles', label: 'Veículos', category: 'CORE', localKey: 'agd_vehicles' },
-  { table: 'lessons', label: 'Aulas Agendadas', category: 'OPERACAO', localKey: 'agd_lessons' },
-  { table: 'lesson_checkins', label: 'Check-in / GPS Percursos', category: 'OPERACAO', localKey: 'agd_lesson_checkins' },
-  { table: 'available_slots', label: 'Horários Disponíveis', category: 'OPERACAO', localKey: 'agd_slots' },
-  { table: 'student_transfers', label: 'Transferências de Alunos', category: 'OPERACAO' },
-  { table: 'accounts_receivable', label: 'Contas a Receber', category: 'FINANCEIRO', localKey: 'agd_accounts' },
-  { table: 'payment_records', label: 'Pagamentos Recebidos', category: 'FINANCEIRO', localKey: 'agd_payments' },
-  { table: 'expenses', label: 'Despesas & Manutenção', category: 'FINANCEIRO', localKey: 'agd_expenses' },
-  { table: 'investments', label: 'Investimentos', category: 'FINANCEIRO', localKey: 'agd_investments' },
-  { table: 'package_offers', label: 'Pacotes de Aulas', category: 'FINANCEIRO', localKey: 'agd_packages' },
-  { table: 'discount_coupons', label: 'Cupons de Desconto', category: 'FINANCEIRO' },
-  { table: 'coupon_redemptions', label: 'Resgates de Cupons', category: 'FINANCEIRO' },
-  { table: 'audit_logs', label: 'Logs de Auditoria', category: 'SISTEMA', localKey: 'agd_audit' },
-  { table: 'whatsapp_logs', label: 'Logs de WhatsApp', category: 'SISTEMA', localKey: 'agd_whatsapp_logs' },
-  { table: 'legal_templates', label: 'Templates de Contratos', category: 'JURIDICO', isLegal: true },
-  { table: 'legal_contract_versions', label: 'Versões de Contratos', category: 'JURIDICO', isLegal: true },
-  { table: 'legal_acceptances', label: 'Aceites Jurídicos', category: 'JURIDICO', isLegal: true }
+  {
+    table: 'organizations',
+    label: 'Instrutores',
+    category: 'CORE',
+    localKey: 'agd_organizations',
+    expectedColumns: ['id', 'nome', 'tipo', 'cnpj_cpf', 'telefone', 'email', 'cidade', 'estado', 'status', 'plano']
+  },
+  {
+    table: 'users',
+    label: 'Usuários & Instrutores',
+    category: 'CORE',
+    localKey: 'agd_users',
+    expectedColumns: ['id', 'organizacao_id', 'nome', 'email', 'papel', 'telefone', 'cpf_mascarado']
+  },
+  {
+    table: 'students',
+    label: 'Alunos',
+    category: 'CORE',
+    localKey: 'agd_students',
+    expectedColumns: ['id', 'organizacao_id', 'instrutor_id', 'nome', 'email', 'cpf_mascarado', 'categoria_cnh', 'status', 'aulas_cumpridas', 'total_aulas_contratadas', 'contratos_pacotes']
+  },
+  {
+    table: 'vehicles',
+    label: 'Veículos',
+    category: 'CORE',
+    localKey: 'agd_vehicles',
+    expectedColumns: ['id', 'organizacao_id', 'instrutor_id', 'modelo', 'placa', 'ano', 'tipo', 'status']
+  },
+  {
+    table: 'lessons',
+    label: 'Aulas Agendadas',
+    category: 'OPERACAO',
+    localKey: 'agd_lessons',
+    expectedColumns: ['id', 'organizacao_id', 'aluno_id', 'instrutor_id', 'data', 'hora_inicio', 'hora_fim', 'status']
+  },
+  {
+    table: 'lesson_checkins',
+    label: 'Check-in / GPS Percursos',
+    category: 'OPERACAO',
+    localKey: 'agd_lesson_checkins',
+    expectedColumns: ['id', 'organizacao_id', 'aula_id', 'aluno_id', 'instrutor_id', 'checkin_em', 'status']
+  },
+  {
+    table: 'available_slots',
+    label: 'Horários Disponíveis',
+    category: 'OPERACAO',
+    localKey: 'agd_slots',
+    expectedColumns: ['id', 'organizacao_id', 'instrutor_id', 'data', 'hora_inicio', 'hora_fim', 'bloqueado']
+  },
+  {
+    table: 'student_transfers',
+    label: 'Transferências de Alunos',
+    category: 'OPERACAO',
+    expectedColumns: ['id', 'organizacao_id', 'aluno_id', 'instrutor_anterior_id', 'instrutor_novo_id', 'data_transferencia']
+  },
+  {
+    table: 'accounts_receivable',
+    label: 'Contas a Receber',
+    category: 'FINANCEIRO',
+    localKey: 'agd_accounts',
+    expectedColumns: ['id', 'organizacao_id', 'aluno_id', 'descricao', 'valor_total_centavos', 'valor_pago_centavos', 'saldo_devedor_centavos', 'status']
+  },
+  {
+    table: 'payment_records',
+    label: 'Pagamentos Recebidos',
+    category: 'FINANCEIRO',
+    localKey: 'agd_payments',
+    expectedColumns: ['id', 'organizacao_id', 'conta_receber_id', 'aluno_id', 'valor_centavos', 'metodo', 'data_pagamento']
+  },
+  {
+    table: 'expenses',
+    label: 'Despesas & Manutenção',
+    category: 'FINANCEIRO',
+    localKey: 'agd_expenses',
+    expectedColumns: ['id', 'organizacao_id', 'descricao', 'categoria', 'valor_centavos', 'data_vencimento', 'status']
+  },
+  {
+    table: 'investments',
+    label: 'Investimentos',
+    category: 'FINANCEIRO',
+    localKey: 'agd_investments',
+    expectedColumns: ['id', 'organizacao_id', 'titulo', 'categoria', 'valor_meta_centavos', 'valor_acumulado_centavos']
+  },
+  {
+    table: 'package_offers',
+    label: 'Pacotes de Aulas',
+    category: 'FINANCEIRO',
+    localKey: 'agd_packages',
+    expectedColumns: [
+      'id',
+      'organizacao_id',
+      'instrutor_id',
+      'instrutor_nome',
+      'nome',
+      'categoria_cnh',
+      'condicoes_contratuais',
+      'quantidade_aulas',
+      'valor_centavos',
+      'formas_pagamento_permitidas',
+      'maximo_parcelas_cartao',
+      'desconto_a_vista_percentual',
+      'descricao',
+      'ativo',
+      'criado_em',
+      'atualizado_em'
+    ]
+  },
+  {
+    table: 'discount_coupons',
+    label: 'Cupons de Desconto',
+    category: 'FINANCEIRO',
+    expectedColumns: ['id', 'codigo', 'escopo', 'tipo_desconto', 'ativo']
+  },
+  {
+    table: 'coupon_redemptions',
+    label: 'Resgates de Cupons',
+    category: 'FINANCEIRO',
+    expectedColumns: ['id', 'cupom_id', 'codigo', 'organizacao_id', 'valor_final_centavos']
+  },
+  {
+    table: 'audit_logs',
+    label: 'Logs de Auditoria',
+    category: 'SISTEMA',
+    localKey: 'agd_audit',
+    expectedColumns: ['id', 'organizacao_id', 'acao', 'entidade', 'timestamp']
+  },
+  {
+    table: 'whatsapp_logs',
+    label: 'Logs de WhatsApp',
+    category: 'SISTEMA',
+    localKey: 'agd_whatsapp_logs',
+    expectedColumns: ['id', 'organizacao_id', 'aluno_id', 'telefone', 'mensagem', 'status']
+  },
+  {
+    table: 'legal_templates',
+    label: 'Templates de Contratos',
+    category: 'JURIDICO',
+    isLegal: true,
+    expectedColumns: ['id', 'tipo', 'titulo']
+  },
+  {
+    table: 'legal_contract_versions',
+    label: 'Versões de Contratos',
+    category: 'JURIDICO',
+    isLegal: true,
+    expectedColumns: ['id', 'template_id', 'versao']
+  },
+  {
+    table: 'legal_acceptances',
+    label: 'Aceites Jurídicos',
+    category: 'JURIDICO',
+    isLegal: true,
+    expectedColumns: ['id', 'contract_version_id', 'aceito_em']
+  }
 ];
 
 function getLocalListCount(localKey?: string): number | null {
@@ -172,6 +309,67 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
     }))
   );
 
+  const probeSingleSpec = useCallback(async (spec: TableProbeSpec): Promise<TableProbeState> => {
+    const localCount = getLocalListCount(spec.localKey);
+    const res = await supabaseAdapter.validateSingleTable(spec.table, spec.expectedColumns || []);
+    if (res.ok) {
+      const hasWarning = res.outboxPendingCount > 0 || res.missingColumns.length > 0;
+      return {
+        ...spec,
+        status: hasWarning ? 'WARNING' : 'OK',
+        latencyMs: res.latencyMs,
+        remoteCount: res.remoteCount,
+        localCount,
+        outboxPendingCount: res.outboxPendingCount,
+        missingColumns: res.missingColumns,
+        message: res.message
+      };
+    }
+    return {
+      ...spec,
+      status: res.rlsProtected ? 'RLS' : 'ERROR',
+      latencyMs: res.latencyMs,
+      remoteCount: null,
+      localCount,
+      outboxPendingCount: res.outboxPendingCount,
+      missingColumns: res.missingColumns,
+      message:
+        res.rlsProtected && spec.isLegal
+          ? 'Proteção jurídica ativa (RLS/RPC): leitura direta via anon bloqueada por segurança.'
+          : res.missingTable
+          ? `${res.message} Execute o SQL de migração.`
+          : res.message
+    };
+  }, []);
+
+  const runSingleTableTest = useCallback(
+    async (tableName: string) => {
+      const spec = TABLE_SPECS.find((s) => s.table === tableName);
+      if (!spec) return;
+      setTableNodes((prev) =>
+        prev.map((node) =>
+          node.table === tableName ? { ...node, status: 'RUNNING', message: 'Validando tabela e colunas...' } : node
+        )
+      );
+      const result = await probeSingleSpec(spec);
+      setTableNodes((prev) => prev.map((node) => (node.table === tableName ? result : node)));
+      setPendingOutboxCount(getPendingWrites().length);
+      setLastRunAt(new Date().toLocaleTimeString('pt-BR'));
+    },
+    [probeSingleSpec]
+  );
+
+  const handleDiscardTableOutbox = useCallback(
+    async (tableName: string) => {
+      const discarded = supabaseAdapter.discardOutboxEntriesForTable(tableName);
+      setPendingOutboxCount(getPendingWrites().length);
+      if (discarded > 0) {
+        await runSingleTableTest(tableName);
+      }
+    },
+    [runSingleTableTest]
+  );
+
   const runFullFlow = useCallback(async () => {
     if (isRunning) return;
     setIsRunning(true);
@@ -269,72 +467,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
         )
       );
 
-      const results = await Promise.all(
-        batch.map(async (spec): Promise<TableProbeState> => {
-          const start = performance.now();
-          const localCount = getLocalListCount(spec.localKey);
-          try {
-            // Usa GET com limit(0) em vez de HEAD para que o PostgREST retorne o código/mensagem JSON exatos em caso de RLS ou ausência
-            const { count, error, status } = await supabase
-              .from(spec.table)
-              .select('*', { count: 'exact' })
-              .limit(0);
-            const latencyMs = Math.round(performance.now() - start);
-
-            if (error) {
-              const rawMsg = error.message || error.details || error.hint || error.code || `HTTP ${status || 'erro'}`;
-              const lower = rawMsg.toLowerCase();
-              const isMissing =
-                status === 404 ||
-                error.code === '42P01' ||
-                error.code === 'PGRST205' ||
-                lower.includes('could not find the table') ||
-                lower.includes('does not exist');
-              const isRls =
-                !isMissing &&
-                (status === 401 ||
-                  status === 403 ||
-                  error.code === '42501' ||
-                  lower.includes('row-level security') ||
-                  lower.includes('permission denied') ||
-                  lower.includes('jwt'));
-              return {
-                ...spec,
-                status: isRls ? 'RLS' : 'ERROR',
-                latencyMs,
-                remoteCount: null,
-                localCount,
-                message: isRls
-                  ? spec.isLegal
-                    ? 'Proteção jurídica ativa (RLS/RPC): leitura direta via anon bloqueada por segurança.'
-                    : `Política RLS ativa: ${rawMsg}`
-                  : isMissing
-                  ? `Tabela ausente no Supabase (${error.code || status}). Execute o SQL de migração.`
-                  : `[${error.code || status || 'ERR'}] ${rawMsg}`
-              };
-            }
-
-            return {
-              ...spec,
-              status: 'OK',
-              latencyMs,
-              remoteCount: typeof count === 'number' ? count : 0,
-              localCount,
-              message: 'Leitura REST validada com sucesso'
-            };
-          } catch (err: any) {
-            const latencyMs = Math.round(performance.now() - start);
-            return {
-              ...spec,
-              status: 'ERROR',
-              latencyMs,
-              remoteCount: null,
-              localCount,
-              message: err?.message || 'Erro de rede ao consultar tabela'
-            };
-          }
-        })
-      );
+      const results = await Promise.all(batch.map((spec) => probeSingleSpec(spec)));
 
       const resultMap = new Map(results.map((r) => [r.table, r]));
       setTableNodes((prev) => prev.map((node) => resultMap.get(node.table) || node));
@@ -670,7 +803,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
                     )}
                   </div>
 
-                  {node.message && (node.status === 'ERROR' || node.status === 'RLS') && (
+                  {node.message && (node.status === 'ERROR' || node.status === 'RLS' || node.status === 'WARNING') && (
                     <p
                       className={`mt-1.5 text-[10px] leading-snug rounded-lg px-2 py-1 border ${
                         node.status === 'ERROR'
@@ -681,12 +814,39 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
                     >
                       {node.status === 'ERROR' ? (
                         <AlertTriangle className="w-3 h-3 inline mr-1 -mt-0.5" />
+                      ) : node.status === 'WARNING' ? (
+                        <AlertTriangle className="w-3 h-3 inline mr-1 -mt-0.5 text-amber-300" />
                       ) : (
                         <Lock className="w-3 h-3 inline mr-1 -mt-0.5" />
                       )}
                       {node.message}
                     </p>
                   )}
+
+                  <div className="mt-2 pt-2 border-t border-slate-800/70 flex items-center justify-between gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isRunning || node.status === 'RUNNING'}
+                      onClick={() => runSingleTableTest(node.table)}
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 border border-slate-700 text-[10px] font-bold text-cyan-200 cursor-pointer transition-colors"
+                      title={`Validar individualmente a tabela public.${node.table}`}
+                    >
+                      <RefreshCw className={`w-3 h-3 ${node.status === 'RUNNING' ? 'animate-spin' : ''}`} />
+                      <span>Validar Tabela</span>
+                    </button>
+                    {(node.outboxPendingCount || 0) > 0 && (
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => handleDiscardTableOutbox(node.table)}
+                        className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[10px] font-bold text-amber-200 cursor-pointer transition-colors"
+                        title={`Limpar ${node.outboxPendingCount} pendência(s) órfã(s) desta tabela na fila Outbox`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Limpar Fila ({node.outboxPendingCount})</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

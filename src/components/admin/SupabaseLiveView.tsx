@@ -319,11 +319,11 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-xs font-semibold">Instituições</span>
+            <span className="text-xs font-semibold">Instrutores</span>
             <Building className="w-4 h-4 text-purple-600" />
           </div>
           <div className="text-xl font-black text-slate-900">{remoteOrgs.length}</div>
-          <p className="text-xs text-slate-500 mt-0.5">CFCs e autônomos</p>
+          <p className="text-xs text-slate-500 mt-0.5">Cadastros ativos</p>
         </div>
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
@@ -379,7 +379,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
               }`}
             >
               <Building className="w-3.5 h-3.5" />
-              <span>Organizações ({remoteOrgs.length})</span>
+              <span>Instrutores ({remoteOrgs.length})</span>
             </button>
 
             <button
@@ -520,7 +520,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="bg-slate-100/70 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-xs">
-                      <th className="p-3">Nome da Instituição</th>
+                      <th className="p-3">Nome do Instrutor</th>
                       <th className="p-3">Tipo</th>
                       <th className="p-3">CNPJ / CPF</th>
                       <th className="p-3">Plano SaaS</th>
@@ -749,7 +749,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
           activeTab === 'USERS'
             ? 'usuário(s)'
             : activeTab === 'ORGS'
-              ? 'organização(ões)'
+              ? 'instrutor(es)'
               : activeTab === 'STUDENTS'
                 ? 'aluno(s)'
                 : activeTab === 'PACKAGES'

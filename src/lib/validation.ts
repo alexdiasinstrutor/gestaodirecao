@@ -44,6 +44,18 @@ export function maskCPF(cpfRaw: string): string {
 }
 
 /**
+ * Formata CPF dinamicamente enquanto o usuário digita (000.000.000-00)
+ */
+export function formatCPF(cpfRaw: string | undefined | null): string {
+  const clean = (cpfRaw || '').replace(/\D/g, '').slice(0, 11);
+  if (!clean) return '';
+  if (clean.length <= 3) return clean;
+  if (clean.length <= 6) return `${clean.slice(0, 3)}.${clean.slice(3)}`;
+  if (clean.length <= 9) return `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6)}`;
+  return `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6, 9)}-${clean.slice(9)}`;
+}
+
+/**
  * Retorna os últimos 4 dígitos do CPF
  */
 export function getCPFLast4(cpfRaw: string): string {

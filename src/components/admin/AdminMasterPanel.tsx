@@ -337,7 +337,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
               Ambiente do Administrador Master
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Gestão centralizada da plataforma, assinaturas SaaS, controle de permissões de instituições/CFCs e verificação contínua de integridade.
+              Gestão centralizada da plataforma, assinaturas SaaS, controle de permissões de instrutores e verificação contínua de integridade.
             </p>
           </div>
 
@@ -470,7 +470,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
           }`}
         >
           <Building className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
-          <span>Instituições & CFCs ({organizations.length})</span>
+          <span>Instrutores ({organizations.length})</span>
           {pendingOrgs.length > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-xs animate-pulse">
               {pendingOrgs.length} pendente(s)
@@ -949,7 +949,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Instituições e Autoescolas Cadastradas ({filteredOrganizations.length})
+                  Instrutores Cadastrados ({filteredOrganizations.length})
                 </h2>
                 <p className="text-xs text-slate-500">
                   Gestão de planos, vigências, liberação de menus e controle de acesso
@@ -961,7 +961,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
                 className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ Cadastrar Nova Instituição / CFC</span>
+                <span>+ Cadastrar Novo Instrutor</span>
               </button>
             </div>
 
@@ -1013,7 +1013,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
               <table className="w-full text-left text-xs min-w-[850px]">
                 <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase text-xs font-bold text-slate-700">
                   <tr>
-                    <th className="py-2.5 px-3">Organização / Documento</th>
+                    <th className="py-2.5 px-3">Instrutor / Documento</th>
                     <th className="py-2.5 px-3">Modalidade</th>
                     <th className="py-2.5 px-3">Contato</th>
                     <th className="py-2.5 px-3">Plano SaaS</th>
@@ -1176,7 +1176,7 @@ export const AdminMasterPanel: React.FC<AdminMasterPanelProps> = ({
             pageSize={orgsPageSize}
             onPageChange={setOrgsPage}
             onPageSizeChange={setOrgsPageSize}
-            itemLabel="organização(ões)"
+            itemLabel="instrutor(es)"
           />
         </div>
       )}

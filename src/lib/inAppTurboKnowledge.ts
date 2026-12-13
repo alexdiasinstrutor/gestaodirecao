@@ -83,7 +83,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['agendar aula', 'remarcar aula', 'cancelar aula', 'regra 24h', 'horarios livres', 'proxima aula', 'nova dashboard'],
     keywords: ['agendar', 'agenda', 'remarcar', 'cancelar', 'horario', 'horarios', '24h', 'proxima', 'dashboard', 'paginacao'],
     text:
-      'Na nova Dashboard do Aluno, o topo já destaca sua Próxima Aula e 4 cartões de resumo.\nNa aba "Agenda & Aulas": escolha uma data liberada, selecione o horário, use os atalhos de foco do treino (Baliza, Rampa, Trânsito, Simulado) e confirme. Você também pode filtrar aulas (Agendadas/Realizadas/Desmarcadas), escolher quantos registros ver por página (10/20/50/100/Todos) e remarcar respeitando a regra de 24h.',
+      'Na nova Dashboard do Aluno, o topo já destaca sua Próxima Aula e 4 cartões de resumo.\nNa aba "Agenda & Aulas": escolha uma data liberada, observe as cores (Verde = Disponível, Vermelho Claro = Já com Aluno Agendado, Vermelho = Não Liberado), selecione o horário, use os atalhos de foco do treino (Baliza, Rampa, Trânsito, Simulado) e confirme. Você também pode filtrar aulas (Agendadas/Realizadas/Desmarcadas), escolher quantos registros ver por página (10/20/50/100/Todos) e remarcar respeitando a regra de 24h.',
     suggestions: ['Como fazer Check-in GPS?', 'Como pagar via PIX?'],
   },
   {
@@ -92,7 +92,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['check-in gps', 'checkin gps', 'validar presenca'],
     keywords: ['checkin', 'check-in', 'gps', 'presenca', 'localizacao', 'mapa'],
     text:
-      'No horário da aula prática, toque em "Check-in GPS" no seu portal e permita a localização do navegador. O sistema registra o início e o encerramento da aula com validação de presença e histórico.',
+      'No horário da aula prática, toque em "Check-in GPS" no seu portal e permita a localização do navegador. Caso inicie sem aula agendada, o sistema exibe um alerta: se estiver apenas testando, clique em "Modo Teste (Não Abater Aula)" para experimentar GPS e cronômetro sem descontar do seu saldo.',
     suggestions: ['Como baixar recibo de aula?', 'Como avaliar meu instrutor?'],
   },
   {
@@ -128,7 +128,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['instalar no celular', 'trocar senha', 'contrato', 'lgpd'],
     keywords: ['celular', 'pwa', 'instalar', 'app', 'senha', '2fa', 'contrato', 'lgpd'],
     text:
-      'Você pode instalar o Gestão AD na tela inicial do celular pelo botão "Instalar App" no topo (ou Compartilhar → Adicionar à Tela de Início no iPhone). Contratos e termos ficam acessíveis no topo do sistema.',
+      'Você pode instalar o Gestão AD na tela inicial do celular pelo botão "Instalar App" no topo (ou Compartilhar → Adicionar à Tela de Início no iPhone). Para trocar sua senha logado, abra o menu do seu perfil (topo direito) → "Alterar Minha Senha"; se esqueceu a senha na tela de login, clique em "Esqueci a senha?", informe CPF e E-mail e clique no link enviado ao seu e-mail.',
     suggestions: ['Abrir Manual do Aluno'],
   },
 
@@ -139,7 +139,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['liberar agenda', 'liberar horarios', 'remover horario', 'trava 24h', 'agendamento recorrente'],
     keywords: ['agenda', 'horario', 'horarios', 'liberar', 'remover', 'reagendar', 'recorrente', 'trava'],
     text:
-      'Em "Agenda & Horários", clique em liberar horários escolhendo período personalizado, semanal, mensal ou anual (06h às 00h). Ao remover um horário ocupado, o sistema avisa e notifica o aluno automaticamente para remarcar.',
+      'Em "Agenda & Horários", clique em liberar horários escolhendo período personalizado, semanal, mensal ou anual (06h às 00h). As cores indicam o status na hora: Verde = Disponível, Vermelho Claro = Já com Aluno Agendado e Vermelho = Não Liberado/Bloqueado. Ao remover um horário ocupado, o sistema avisa e notifica o aluno automaticamente para remarcar.',
     navTab: { label: 'Ir para Agenda', tab: 'SCHEDULE' },
     suggestions: ['Como usar o Check-in GPS?', 'Como emitir recibo em PDF?'],
   },
@@ -159,8 +159,8 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['check-in gps', 'checkin gps', 'snap to road', 'telemetria'],
     keywords: ['checkin', 'check-in', 'gps', 'rota', 'presenca', 'baixa'],
     text:
-      'No módulo "Check-in GPS", inicie a aula prática com GPS ativo para registrar o trajeto (com filtro anti-ruído e Snap-to-Road) e finalize no Check-out para dar baixa automática na carga horária do aluno.',
-    navTab: { label: 'Abrir Check-in GPS', tab: 'CHECKIN' },
+      'No módulo "Check-in GPS", inicie a aula prática agendada ou use o "Check-in Sem Agendamento Prévio" selecionando o aluno na listbox (A–Z) e informando o horário (com opção de Modo Teste sem abater aula). No Check-out, a aula real é computada automaticamente no plano do aluno.',
+    navTab: { label: 'Abrir Check-in GPS', tab: 'LESSON_CHECKIN' },
     suggestions: ['Como cadastrar veículos?', 'Abrir Manual do Instrutor'],
   },
   {
@@ -259,7 +259,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['planos saas', 'verificador de cadastros', 'equipe master', 'go-live', 'supabase live', 'dossie'],
     keywords: ['saas', 'verificador', 'integridade', 'organizacoes', 'orfa', 'master', 'supabase', 'dossie', 'agentes'],
     text:
-      'No Console Master você gerencia: Verificador de Cadastros (integridade, reatribuição e aulas órfãs), Instituições, Equipe Master & Senhas, Alunos Procurando, Planos SaaS & Módulos, Cupons, Go-Live e Supabase Live. O Dossiê Técnico e os Agentes de Segurança ficam no menu do topo.',
+      'No Console Master você gerencia: Verificador de Cadastros (integridade, reatribuição e aulas órfãs), Instrutores, Equipe Master & Senhas, Alunos Procurando, Planos SaaS & Módulos, Cupons, Go-Live e Supabase Live — com botão individual "Validar Tabela" nas 20 tabelas e limpeza de fila Outbox. O Dossiê Técnico e os Agentes de Segurança ficam no menu do topo.',
     navTab: { label: 'Abrir Console Master', tab: 'ADMIN_MASTER' },
     suggestions: ['Abrir Manuais do Sistema', 'Como auditar um perfil?'],
   },

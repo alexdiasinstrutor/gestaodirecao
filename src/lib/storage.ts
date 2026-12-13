@@ -3987,9 +3987,25 @@ export const db = {
     motivoHardwareLimitado?: string;
     initialPoint?: LessonGpsPoint;
   }): { checkin: LessonCheckinRecord; lesson: Lesson } {
+    if (params.actor.papel === 'ALUNO') {
+      if (params.student.organizacaoId !== params.orgId) {
+        throw new Error('Aluno não pertence à organização ativa.');
+      }
+    } else if (
+      params.actor.papel === 'INSTRUTOR' &&
+      params.student.instrutorId &&
+      params.student.instrutorId !== params.actor.id
+    ) {
+      throw new Error('Você só pode iniciar check-in para alunos vinculados ao seu perfil.');
+    }
+
     const todayStr = new Date().toISOString().slice(0, 10);
-    const safeStart = /^\d{2}:\d{2}$/.test(params.horaInicio)
-      ? params.horaInicio
+    const trimmedTime = (params.horaInicio || '').trim();
+    if (trimmedTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmedTime)) {
+      throw new Error('Informe um horário válido no formato HH:MM (ex: 09:00).');
+    }
+    const safeStart = /^([01]\d|2[0-3]):[0-5]\d$/.test(trimmedTime)
+      ? trimmedTime
       : `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
     const [hh, mm] = safeStart.split(':').map((n) => parseInt(n, 10) || 0);
     const totalEndMin = Math.min(23 * 60 + 59, hh * 60 + mm + 50);
@@ -4024,6 +4040,35 @@ export const db = {
         semAgendamento: true
       });
       return { checkin, lesson: testLesson };
+    }
+
+    const existingLessons = readList<Lesson>(STORAGE_KEYS.LESSONS);
+    const conflictingLesson = existingLessons.find(
+      (l) =>
+        l.organizacaoId === params.orgId &&
+        l.instrutorId === resolvedInstructorId &&
+        l.data === todayStr &&
+        l.horaInicio === safeStart &&
+        l.status !== 'CANCELADA'
+    );
+    if (conflictingLesson) {
+      if (conflictingLesson.alunoId === params.student.id && conflictingLesson.status === 'AGENDADA') {
+        const checkin = this.startLessonCheckin({
+          lesson: conflictingLesson,
+          student: params.student,
+          instructor: params.instructor,
+          actor: params.actor,
+          modoHardware: params.modoHardware,
+          motivoHardwareLimitado: params.motivoHardwareLimitado,
+          initialPoint: params.initialPoint,
+          modoTeste: false,
+          semAgendamento: false
+        });
+        return { checkin, lesson: conflictingLesson };
+      }
+      throw new Error(
+        `Já existe uma aula ${conflictingLesson.status === 'CONCLUIDA' ? 'concluída' : 'agendada'} às ${safeStart} hoje. Escolha outro horário ou use a lista de aulas agendadas.`
+      );
     }
 
     const unscheduledLesson: Lesson = {
@@ -4086,7 +4131,10 @@ export const db = {
     };
     checkins[idx] = updated;
     hydrateList(STORAGE_KEYS.LESSON_CHECKINS, checkins);
-    if (options?.persistRemote !== false) {
+    const isTestRecord = Boolean(
+      updated.modoTeste || (updated.topicoAula || '').startsWith('[MODO TESTE]') || String(updated.aulaId || '').startsWith('test_lsn_')
+    );
+    if (options?.persistRemote !== false && !isTestRecord) {
       supabaseAdapter.saveLessonCheckin(updated).catch(console.error);
     }
     return updated;
@@ -5333,6 +5381,15 @@ export const db = {
       `Senha redefinida com sucesso para o usuário ${users[index].nome} (${users[index].email})`
     );
     return true;
+  },
+
+  async updateUserPasswordByEmailAsync(email: string, newPassword: string): Promise<boolean> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return false;
+    const users = readList<User>(STORAGE_KEYS.USERS);
+    const target = users.find((u) => u.email.trim().toLowerCase() === cleanEmail);
+    if (!target) return false;
+    return this.updateUserPasswordAsync(target.id, newPassword);
   },
 
   // Cadastro de Novo Administrador Master

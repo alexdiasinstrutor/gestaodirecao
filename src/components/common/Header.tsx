@@ -39,6 +39,7 @@ interface HeaderProps {
   onOpenDossieAndAgents?: () => void;
   onOpenPixConfig?: () => void;
   onOpenEditProfile?: () => void;
+  onOpenChangePassword?: () => void;
   onNavigate?: (tab: string) => void;
 }
 
@@ -51,6 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenDossieAndAgents,
   onOpenPixConfig,
   onOpenEditProfile,
+  onOpenChangePassword,
   onNavigate
 }) => {
   const { isOnline, isSyncing, pendingCount, lastSyncTime, syncError, triggerSync } = useOnlineStatus();
@@ -433,6 +435,23 @@ export const Header: React.FC<HeaderProps> = ({
                         >
                           <QrCode className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Configurar Chave PIX</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Alterar Minha Senha (todos os perfis logados: Instrutor, Aluno, Admin) */}
+                    {onOpenChangePassword && (
+                      <div className="px-2 py-1.5 border-b border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSwitchMenu(false);
+                            onOpenChangePassword();
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-blue-50 text-blue-700 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                        >
+                          <Key className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Alterar Minha Senha</span>
                         </button>
                       </div>
                     )}

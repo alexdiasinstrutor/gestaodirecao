@@ -207,6 +207,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     new Date().toISOString().slice(0, 10)
   );
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [showAllScheduleHours, setShowAllScheduleHours] = useState<boolean>(false);
   const [bookingTopic, setBookingTopic] = useState<string>('Treino de Baliza e Circuito de Exame');
   const [scheduleSuccess, setScheduleSuccess] = useState<string>('');
   const [scheduleError, setScheduleError] = useState<string>('');
@@ -1258,59 +1259,121 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </div>
 
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <label className="block font-semibold text-slate-700">
-                    Horários Liberados para {formatDateBR(scheduleDate)}:
+                    Horários para {formatDateBR(scheduleDate)}:
                   </label>
-                  <span className="text-xs text-slate-500 font-medium">
-                    Faixa: 06h às 00h
+                  <button
+                    type="button"
+                    onClick={() => setShowAllScheduleHours((prev) => !prev)}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer transition-colors"
+                  >
+                    {showAllScheduleHours ? 'Mostrar apenas liberados' : 'Ver todos (06h–00h)'}
+                  </button>
+                </div>
+
+                {/* Legenda visual das cores da agenda */}
+                <div className="flex flex-wrap items-center gap-3 mb-2.5 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                    Disponível
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-rose-800">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-300 border border-rose-400 inline-block" />
+                    Já com Aluno Agendado
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-red-800">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block" />
+                    Não Liberado
                   </span>
                 </div>
-                {availableSlotsOnDate.length === 0 ? (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-600">
-                    <Clock className="w-6 h-6 mx-auto mb-1 text-slate-400" />
-                    <p className="font-medium">Nenhum horário livre ou liberado pelo instrutor para esta data.</p>
-                    <p className="text-xs mt-0.5 text-slate-500 font-medium">Experimente selecionar outro dia nas datas acima.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                      {availableSlotsOnDate
-                        .slice()
-                        .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio))
-                        .map((slot) => {
-                          const isSelected = selectedSlot === slot.horaInicio;
-                          const hour = parseInt(slot.horaInicio.split(':')[0], 10);
-                          const isNight = hour >= 19 || slot.horaInicio === '00:00';
+
+                {(() => {
+                  const hoursCatalog = [
+                    '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
+                    '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00',
+                    '20:00', '21:00', '22:00', '23:00', '00:00'
+                  ];
+                  const daySlotsForDate = allSlots.filter((s) => s.data === scheduleDate);
+                  const bookedHoursOnDate = new Set(
+                    allOrgLessons
+                      .filter(
+                        (l) =>
+                          l.data === scheduleDate &&
+                          l.status !== 'CANCELADA' &&
+                          (!l.instrutorId || !student?.instrutorId || l.instrutorId === student.instrutorId)
+                      )
+                      .map((l) => l.horaInicio)
+                  );
+                  const displayHours = showAllScheduleHours
+                    ? hoursCatalog
+                    : Array.from(
+                        new Set([
+                          ...daySlotsForDate.map((s) => s.horaInicio),
+                          ...Array.from(bookedHoursOnDate)
+                        ])
+                      ).sort((a, b) => a.localeCompare(b));
+
+                  if (displayHours.length === 0 || (!showAllScheduleHours && availableSlotsOnDate.length === 0 && bookedHoursOnDate.size === 0)) {
+                    return (
+                      <div className="p-4 bg-red-50 rounded-xl border border-red-200 text-center text-red-900">
+                        <Clock className="w-6 h-6 mx-auto mb-1 text-red-500" />
+                        <p className="font-semibold">Nenhum horário disponível liberado pelo instrutor para esta data.</p>
+                        <p className="text-xs mt-0.5 text-red-700 font-medium">Experimente selecionar outro dia nas datas acima.</p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {displayHours.map((horaInicio) => {
+                          const matchingSlot = daySlotsForDate.find((s) => s.horaInicio === horaInicio);
+                          const isBooked = bookedHoursOnDate.has(horaInicio);
+                          const isAvailable = Boolean(matchingSlot && !matchingSlot.bloqueado && !isBooked);
+                          const isSelected = selectedSlot === horaInicio && isAvailable;
+                          const hour = parseInt(horaInicio.split(':')[0], 10);
+                          const isNight = hour >= 19 || horaInicio === '00:00';
                           const isMorning = hour >= 6 && hour < 12;
 
                           return (
                             <button
-                              key={slot.id}
+                              key={horaInicio}
                               type="button"
-                              onClick={() => setSelectedSlot(slot.horaInicio)}
-                              className={`py-2 px-2 rounded-xl border text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${isSelected
-                                  ? 'bg-blue-600 border-blue-600 text-white shadow-xs'
-                                  : isNight
-                                    ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900 hover:border-indigo-400'
-                                    : isMorning
-                                      ? 'bg-amber-50/50 border-amber-200 text-amber-900 hover:border-amber-400'
-                                      : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-blue-400 hover:bg-blue-50'
-                                }`}
+                              disabled={!isAvailable}
+                              onClick={() => isAvailable && setSelectedSlot(horaInicio)}
+                              className={`py-2 px-2 rounded-xl border-2 text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 ${
+                                isSelected
+                                  ? 'bg-emerald-700 border-emerald-900 text-white shadow-sm ring-2 ring-emerald-300 cursor-pointer'
+                                  : isAvailable
+                                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950 hover:bg-emerald-100 cursor-pointer'
+                                  : isBooked
+                                  ? 'bg-rose-50 border-rose-300 text-rose-800 cursor-not-allowed opacity-90'
+                                  : 'bg-red-100 border-red-600 text-red-900 cursor-not-allowed opacity-90'
+                              }`}
                             >
-                              <span className="font-mono text-xs">{slot.horaInicio}</span>
-                              <span className="text-[11px] font-semibold opacity-90">
-                                {isNight ? 'Noturno' : isMorning ? 'Manhã' : 'Tarde'}
+                              <span className="font-mono text-xs">{horaInicio}</span>
+                              <span className="text-[10px] font-bold">
+                                {isAvailable
+                                  ? isNight
+                                    ? 'Disponível · Noturno'
+                                    : isMorning
+                                    ? 'Disponível · Manhã'
+                                    : 'Disponível · Tarde'
+                                  : isBooked
+                                  ? 'Já Agendado'
+                                  : 'Não Liberado'}
                               </span>
                             </button>
                           );
                         })}
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-medium text-right">
+                        * Aulas a partir das 19h contam como prática noturna.
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-500 font-medium text-right">
-                      * Aulas a partir das 19h contam como prática noturna.
-                    </p>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               <div className="space-y-1.5">

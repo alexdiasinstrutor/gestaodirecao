@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Mail,
@@ -7,15 +7,13 @@ import {
   AlertCircle,
   CheckCircle2,
   KeyRound,
-  ArrowRight,
   RefreshCw,
-  Send,
-  Sparkles
+  Send
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { authService } from '../../lib/authService';
 import { isSupabaseEnabled } from '../../lib/supabaseClient';
-import { isValidCPF, maskCPF } from '../../lib/validation';
+import { formatCPF, isValidCPF } from '../../lib/validation';
 import { User } from '../../types';
 
 interface PasswordRecoveryModalProps {
@@ -24,11 +22,10 @@ interface PasswordRecoveryModalProps {
 }
 
 export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
-  onClose,
-  onSuccessLogin
+  onClose
 }) => {
-  const [step, setStep] = useState<'VALIDATE' | 'CODE' | 'SUCCESS'>('VALIDATE');
-  const [email, setEmail] = useState<string>('cassiordcosta@gmail.com');
+  const [step, setStep] = useState<'VALIDATE' | 'EMAIL_SENT' | 'OFFLINE_CODE' | 'SUCCESS'>('VALIDATE');
+  const [email, setEmail] = useState<string>('');
   const [cpf, setCpf] = useState<string>('');
   const [verificationCode, setVerificationCode] = useState<string>('');
   const [sentCode, setSentCode] = useState<string>('');
@@ -37,122 +34,123 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [resendCooldown, setResendCooldown] = useState<number>(0);
   const [resendNotice, setResendNotice] = useState<string>('');
 
-  const handleCpfChange = (val: string) => {
-    // Only numbers
-    const clean = val.replace(/\D/g, '').slice(0, 11);
-    if (clean.length <= 11) {
-      // Apply mask: 000.000.000-00
-      let formatted = clean;
-      if (clean.length > 9) {
-        formatted = `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6, 9)}-${clean.slice(9)}`;
-      } else if (clean.length > 6) {
-        formatted = `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6)}`;
-      } else if (clean.length > 3) {
-        formatted = `${clean.slice(0, 3)}.${clean.slice(3)}`;
-      }
-      setCpf(formatted);
-    }
-  };
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
-  const handleValidateIdentity = (e: React.FormEvent) => {
+  const handleValidateAndSendLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setResendNotice('');
 
-    if (!email.trim()) {
-      setError('Por favor, informe o e-mail de cadastro.');
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCpf = cpf.replace(/\D/g, '');
+
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Por favor, informe um e-mail de cadastro válido.');
       return;
     }
 
-    if (!cpf.trim()) {
-      setError('Por favor, informe o CPF cadastrado.');
-      return;
-    }
-
-    if (!isValidCPF(cpf)) {
-      setError('O CPF digitado é matematicamente inválido. Verifique os números informados.');
+    if (cleanCpf.length !== 11 || !isValidCPF(cleanCpf)) {
+      setError('O CPF digitado é inválido. Verifique os 11 números informados.');
       return;
     }
 
     setLoading(true);
-
-    setTimeout(() => {
-      const res = db.validateUserForPasswordRecovery(email, cpf);
-      setLoading(false);
-
-      if (!res.success || !res.user || !res.code) {
+    try {
+      const check = await authService.verifyCpfAndEmailForReset(cleanEmail, cleanCpf);
+      if (!check.ok) {
         setError(
-          res.message ||
-            'Dados não conferem. Por segurança e conformidade LGPD, a recuperação exige a validação estrita do CPF e do e-mail cadastrado.'
+          check.error ||
+            'Dados não conferem. Por segurança e conformidade LGPD, a recuperação exige CPF e e-mail do mesmo titular.'
         );
+        setLoading(false);
         return;
       }
 
-      setValidatedUser(res.user);
-      setSentCode(res.code);
-      setVerificationCode(res.code); // Pre-fill for demonstration ease
-      setStep('CODE');
-    }, 500);
+      if (isSupabaseEnabled()) {
+        const sendRes = await authService.sendPasswordResetEmail(cleanEmail);
+        if (!sendRes.ok) {
+          throw new Error(sendRes.error || 'Não foi possível enviar o e-mail de recuperação.');
+        }
+        setResendCooldown(60);
+        setStep('EMAIL_SENT');
+      } else {
+        const res = db.validateUserForPasswordRecovery(cleanEmail, cleanCpf);
+        if (!res.success || !res.user || !res.code) {
+          setError(
+            res.message ||
+              'Dados não conferem neste dispositivo offline. Verifique seu e-mail e CPF.'
+          );
+          setLoading(false);
+          return;
+        }
+        setValidatedUser(res.user);
+        setSentCode(res.code);
+        setStep('OFFLINE_CODE');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao solicitar recuperação de senha. Tente novamente.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleResetPassword = async (e: React.FormEvent) => {
+  const handleResendEmail = async () => {
+    if (resendCooldown > 0) return;
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authService.sendPasswordResetEmail(email.trim().toLowerCase());
+      if (!res.ok) {
+        throw new Error(res.error || 'Falha ao reenviar e-mail.');
+      }
+      setResendCooldown(60);
+      setResendNotice('Novo link enviado com sucesso para o seu e-mail!');
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao reenviar link.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOfflineResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!verificationCode.trim()) {
-      setError('Por favor, insira o código de 6 dígitos recebido por e-mail.');
-      return;
-    }
-
     if (verificationCode.trim() !== sentCode.trim()) {
-      setError('Código de verificação incorreto. Verifique o código enviado para seu e-mail.');
+      setError('Código de verificação incorreto.');
       return;
     }
-
-    if (!newPassword || newPassword.length < 6) {
+    if (!newPassword || newPassword.trim().length < 6) {
       setError('A nova senha deve possuir no mínimo 6 caracteres.');
       return;
     }
-
-    if (newPassword !== confirmPassword) {
+    if (newPassword.trim() !== confirmPassword.trim()) {
       setError('As senhas digitadas não coincidem.');
       return;
     }
-
     if (!validatedUser) {
       setError('Sessão expirada. Reinicie o processo.');
       return;
     }
 
     setLoading(true);
-
     try {
-      await db.updateUserPasswordAsync(validatedUser.id, newPassword);
-      if (isSupabaseEnabled()) {
-        const authUpd = await authService.updatePassword(newPassword);
-        if (!authUpd.ok && authUpd.error === 'NO_ACTIVE_SESSION') {
-          await authService.sendPasswordResetEmail(validatedUser.email);
-          setResendNotice('Enviamos também um link oficial de redefinição para o seu e-mail (Authentication). Clique nele para concluir a troca.');
-        } else if (!authUpd.ok) {
-          throw new Error(authUpd.error || 'Falha ao atualizar senha no Supabase Auth.');
-        }
-      }
-      setLoading(false);
+      await db.updateUserPasswordAsync(validatedUser.id, newPassword.trim());
       setStep('SUCCESS');
     } catch (err: any) {
+      setError('Erro ao salvar nova senha: ' + (err?.message || 'Tente novamente.'));
+    } finally {
       setLoading(false);
-      setError('Erro ao salvar nova senha no banco: ' + (err?.message || 'Tente novamente.'));
     }
-  };
-
-  const handleResendCode = () => {
-    if (!validatedUser) return;
-    const newCode = Math.floor(100000 + Math.random() * 900000).toString();
-    setSentCode(newCode);
-    setVerificationCode(newCode);
-    setResendNotice('Novo código reenviado com sucesso para seu e-mail!');
-    setTimeout(() => setResendNotice(''), 4000);
   };
 
   return (
@@ -166,10 +164,12 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">Recuperação Segura de Senha</h2>
-              <p className="text-xs text-slate-300">Confirmação estrita por CPF e E-mail</p>
+              <p className="text-xs text-slate-300">Envio de link oficial por CPF e E-mail</p>
             </div>
           </div>
-          <button aria-label="Fechar janela"
+          <button
+            type="button"
+            aria-label="Fechar janela"
             onClick={onClose}
             className="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
           >
@@ -188,16 +188,30 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
 
           {/* STEP 1: VALIDATE CPF & EMAIL */}
           {step === 'VALIDATE' && (
-            <form onSubmit={handleValidateIdentity} className="space-y-4">
+            <form onSubmit={handleValidateAndSendLink} className="space-y-4">
               <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <ShieldCheck className="w-4 h-4 text-blue-600" />
                   <span>Protocolo de Segurança e Proteção LGPD</span>
                 </div>
                 <p className="text-xs text-blue-800 leading-relaxed">
-                  Para proteger o acesso ao sistema, a recuperação de senha exige a conferência simultânea do
-                  <strong> e-mail de cadastro</strong> e do <strong>CPF obrigatório</strong> do usuário.
+                  Informe o <strong>CPF</strong> e o <strong>e-mail cadastrado</strong> da sua conta (Instrutor ou Aluno). Após confirmar os dados, enviaremos um link para você cadastrar sua nova senha diretamente pelo e-mail.
                 </p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  CPF do Titular (Obrigatório) *
+                </label>
+                <input
+                  aria-label="CPF do Titular (Obrigatório) *"
+                  type="text"
+                  required
+                  value={cpf}
+                  onChange={(e) => setCpf(formatCPF(e.target.value))}
+                  placeholder="000.000.000-00"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none font-mono text-xs"
+                />
               </div>
 
               <div>
@@ -206,52 +220,33 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input aria-label="E-mail de Cadastro *"
+                  <input
+                    aria-label="E-mail de Cadastro *"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="cassiordcosta@gmail.com"
+                    placeholder="seuemail@exemplo.com"
                     className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none font-mono text-xs"
                   />
                 </div>
-                <p className="text-xs text-slate-600 font-medium mt-1">
-                  Administrador: <span className="font-mono text-blue-600">cassiordcosta@gmail.com</span>
-                </p>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  CPF do Usuário (Obrigatório) *
-                </label>
-                <input aria-label="CPF do Usuário (Obrigatório) *"
-                  type="text"
-                  required
-                  value={cpf}
-                  onChange={(e) => handleCpfChange(e.target.value)}
-                  placeholder="000.000.000-00"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none font-mono text-xs"
-                />
-                <p className="text-xs text-slate-600 font-medium mt-1">
-                  Dica para teste do Administrador Master: <span className="font-mono text-blue-600 font-bold">111.222.333-00</span>
-                </p>
               </div>
 
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-xs transition-colors cursor-pointer touch-target"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-bold shadow-xs transition-colors cursor-pointer touch-target"
                 >
                   {loading ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Validando Dados e Gerando Token...</span>
+                      <span>Validando Dados e Enviando Link...</span>
                     </>
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      <span>Verificar e Enviar Código por E-mail</span>
+                      <span>Enviar Link de Alteração para Meu E-mail</span>
                     </>
                   )}
                 </button>
@@ -259,144 +254,129 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
             </form>
           )}
 
-          {/* STEP 2: ENTER CODE & NEW PASSWORD */}
-          {step === 'CODE' && validatedUser && (
-            <form onSubmit={handleResetPassword} className="space-y-4">
-              {/* Email dispatch preview card */}
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>E-mail de Recuperação Disparado!</span>
-                  </div>
-                  <span className="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">
-                    Expira em 15 min
-                  </span>
+          {/* STEP 2: EMAIL LINK SENT */}
+          {step === 'EMAIL_SENT' && (
+            <div className="space-y-4">
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-950 space-y-2 text-center">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                  <Mail className="w-6 h-6" />
                 </div>
-                <div className="text-xs text-emerald-800 space-y-1 bg-white p-2.5 rounded-lg border border-emerald-100 font-mono">
-                  <p><span className="text-slate-400">Destinatário:</span> {validatedUser.email}</p>
-                  <p><span className="text-slate-400">Usuário:</span> {validatedUser.nome}</p>
-                  <p><span className="text-slate-400">Código de 6 Dígitos:</span> <strong className="text-emerald-700 text-sm tracking-wider">{sentCode}</strong></p>
-                </div>
+                <h3 className="text-sm font-extrabold text-emerald-900">
+                  Link de alteração enviado!
+                </h3>
+                <p className="text-xs text-emerald-800 leading-relaxed">
+                  Encaminhamos um e-mail com o link seguro de redefinição de senha para:
+                </p>
+                <p className="font-mono font-bold text-xs bg-white py-1.5 px-3 rounded-lg border border-emerald-200 inline-block text-slate-900">
+                  {email.trim().toLowerCase()}
+                </p>
+                <p className="text-[11px] text-emerald-800 pt-1">
+                  Abra o e-mail (verifique também a caixa de <strong>Spam / Lixo Eletrônico</strong>) e clique no link recebido para definir sua nova senha.
+                </p>
               </div>
 
               {resendNotice && (
-                <div className="p-2 bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-lg text-center font-medium">
+                <div className="p-2.5 bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded-lg text-center font-medium">
                   {resendNotice}
                 </div>
               )}
 
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  disabled={resendCooldown > 0 || loading}
+                  onClick={handleResendEmail}
+                  className="px-3.5 py-2.5 border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50 rounded-xl font-semibold transition-colors cursor-pointer"
+                >
+                  {resendCooldown > 0 ? `Reenviar em ${resendCooldown}s` : 'Reenviar E-mail'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold transition-colors cursor-pointer"
+                >
+                  Voltar para o Login
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* OFFLINE FALLBACK ONLY */}
+          {step === 'OFFLINE_CODE' && validatedUser && (
+            <form onSubmit={handleOfflineResetPassword} className="space-y-4">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 space-y-1">
+                <p className="font-bold">Modo Offline Local</p>
+                <p>
+                  Código local de confirmação: <strong className="font-mono">{sentCode}</strong>
+                </p>
+              </div>
+
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Código de Verificação de 6 Dígitos *
-                </label>
-                <input aria-label="Código de Verificação de 6 Dígitos *"
+                <label className="block font-semibold text-slate-700 mb-1">Código de Verificação *</label>
+                <input
+                  aria-label="Código de Verificação"
                   type="text"
                   required
                   maxLength={6}
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value)}
-                  placeholder="Ex: 481920"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none font-mono text-center text-sm font-bold tracking-widest"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-center text-sm font-bold"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Nova Senha (Mínimo 6 dígitos) *
-                </label>
+                <label className="block font-semibold text-slate-700 mb-1">Nova Senha (mínimo 6 dígitos) *</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input aria-label="Nova Senha (Mínimo 6 dígitos) *"
+                  <input
+                    aria-label="Nova Senha"
                     type="password"
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Confirme a Nova Senha *
-                </label>
+                <label className="block font-semibold text-slate-700 mb-1">Confirme a Nova Senha *</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input aria-label="Confirme a Nova Senha *"
+                  <input
+                    aria-label="Confirme a Nova Senha"
                     type="password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl focus:border-blue-600 focus:outline-none"
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  onClick={handleResendCode}
-                  className="px-3 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-medium transition-colors cursor-pointer"
-                >
-                  Reenviar Código
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-xs transition-colors cursor-pointer"
-                >
-                  {loading ? (
-                    'Atualizando Senha...'
-                  ) : (
-                    <>
-                      <KeyRound className="w-4 h-4" />
-                      <span>Salvar Nova Senha</span>
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold cursor-pointer"
+              >
+                Salvar Nova Senha
+              </button>
             </form>
           )}
 
-          {/* STEP 3: SUCCESS */}
-          {step === 'SUCCESS' && validatedUser && (
-            <div className="text-center py-4 space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8" />
+          {step === 'SUCCESS' && (
+            <div className="space-y-4 text-center py-2">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-7 h-7" />
               </div>
-
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Senha Redefinida com Sucesso!
-                </h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  A conta <span className="font-mono font-bold text-slate-800">{validatedUser.email}</span> foi atualizada no banco de dados e está pronta para acesso.
-                </p>
-              </div>
-
-              <div className="pt-2 flex flex-col gap-2">
-                {onSuccessLogin && (
-                  <button
-                    onClick={() => {
-                      onClose();
-                      onSuccessLogin(validatedUser);
-                    }}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span>Entrar no Sistema Diretamente</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-                <button
-                  onClick={onClose}
-                  className="w-full py-2 px-4 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-semibold transition-colors cursor-pointer"
-                >
-                  Voltar para Tela de Login
-                </button>
-              </div>
+              <p className="text-sm font-bold text-slate-900">Senha alterada com sucesso!</p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold cursor-pointer"
+              >
+                Voltar para o Login
+              </button>
             </div>
           )}
         </div>
