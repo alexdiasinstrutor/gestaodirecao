@@ -355,4 +355,22 @@ await runTest('11. Turbo AD Interno respeita RBAC estrito por perfil (ALUNO=1, I
   assert.equal(siteBlocked.blockedManualDisclosure, true);
 });
 
-console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/11)`);
+await runTest('12. Turbo AD (interno e público) segue Dossiê Legislador sem pedir CPF e sem vazar CFC no site', () => {
+  const irpfReply = getInAppTurboReply('Se não tiver imposto a pagar, não preciso declarar?', 'INSTRUTOR');
+  assert.match(irpfReply.text, /35\.584,00/);
+  assert.match(irpfReply.text, /sem enviar CPF/i);
+
+  const meiReply = getInAppTurboReply('O recibo do sistema é nota fiscal? Posso abrir MEI?', 'INSTRUTOR');
+  assert.match(meiReply.text, /não é uma nota fiscal/i);
+  assert.match(meiReply.text, /CGSN/i);
+
+  const detranReply = getInAppTurboReply('Como trabalhar como instrutor autônomo em Minas?', 'INSTRUTOR');
+  assert.match(detranReply.text, /Portal MG/i);
+
+  const publicPersonal = getSiteChatbotReply('O sistema tem módulo de gestão pessoal e IRPF?');
+  assert.equal(publicPersonal.blockedManualDisclosure, false);
+  assert.match(publicPersonal.text, /Gestão Pessoal/i);
+  assert.ok(!/\bCFC\b|autoescola/i.test(publicPersonal.text));
+});
+
+console.log(`\nALL SITE CHATBOT SECURITY & QA TESTS PASSED (${passed}/12)`);

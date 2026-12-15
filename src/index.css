@@ -177,6 +177,10 @@
 .workspace-nav-item { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: background .15s, color .15s; }
 .workspace-nav-active { background: #eff6ff; color: #1d4ed8; box-shadow: inset 3px 0 #2563eb; }
 .workspace-nav-active svg { color: #2563eb; }
+.workspace-nav-personal { background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%); color: #065f46; border: 1px solid #6ee7b7; box-shadow: 0 2px 10px rgba(5, 150, 105, 0.09); }
+.workspace-nav-personal:hover { background: linear-gradient(135deg, #d1fae5 0%, #ccfbf1 100%); color: #064e3b; border-color: #34d399; }
+.workspace-nav-personal-active { background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; border: 1px solid #047857; box-shadow: inset 3px 0 #a7f3d0, 0 4px 14px rgba(5, 150, 105, 0.28); }
+.workspace-nav-personal-active svg { color: #ecfdf5; }
 .workspace-nav-item:focus-visible, button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
 @media (min-width: 1024px) {
   .workspace-layout { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; }

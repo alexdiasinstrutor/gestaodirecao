@@ -30,7 +30,7 @@ export function getInAppQuickSuggestions(role: UserRole): string[] {
   if (role === 'SUPER_ADMIN') {
     return ['Abrir Manuais do Sistema', 'Como auditar um perfil?', 'Onde ver Denúncias e Avaliações?'];
   }
-  return ['Abrir Manual do Instrutor', 'Como liberar agenda e Check-in GPS?', 'Como emitir recibo e configurar PIX?'];
+  return ['Abrir Manual do Instrutor', 'Como funciona Gestão Pessoal & IRPF?', 'Se não tiver imposto a pagar, preciso declarar?'];
 }
 
 export function getInAppWelcomeMessage(role: UserRole, userName?: string): InAppTurboReply {
@@ -58,7 +58,7 @@ export function getInAppWelcomeMessage(role: UserRole, userName?: string): InApp
 
   return {
     intentId: 'welcome_instrutor',
-    text: `${greeting} Sou o Turbo AD do seu painel de Instrutor! Posso orientar sobre agenda, alunos, veículos, Check-in GPS, PIX, recibos em PDF, DRE/IRPF, Mapa & Notificações e abrir o Manual do Instrutor.`,
+    text: `${greeting} Sou o Turbo AD do seu painel de Instrutor! Posso orientar sobre agenda, alunos, veículos, Check-in GPS, PIX, recibos em PDF, DRE, o módulo em destaque Gestão Pessoal & IRPF (com regras do Dossiê Legislador), Mapa & Notificações e abrir o Manual do Instrutor.`,
     manuals,
     suggestions: getInAppQuickSuggestions(role),
   };
@@ -187,11 +187,49 @@ const IN_APP_TOPICS: RoleTopic[] = [
     id: 'instrutor_gestao_pessoal_irpf',
     roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
     phrases: ['gestao pessoal', 'irpf 2026', 'lei 15270', 'declaracao de autonomo', 'trabalho autonomo', 'kit contador', 'patrimonio pessoal', 'liquido das aulas'],
-    keywords: ['pessoal', 'patrimonio', 'aplicacoes', 'acoes', 'irpf', '15270', 'isencao', 'contador', 'declaracao', 'autonomo', 'detran', 'liquido'],
+    keywords: ['pessoal', 'patrimonio', 'aplicacoes', 'acoes', '15270', 'contador', 'declaracao', 'autonomo', 'detran', 'liquido'],
     text:
-      'O módulo "Gestão Pessoal & IRPF" (habilitado a partir do plano Avançado e no Master) separa sua vida financeira pessoal do caixa das aulas:\n• Visão Geral & Líquido: calcula o líquido real das aulas e transfere para seu orçamento pessoal sem bitributar.\n• Rendas & Despesas Pessoais e Patrimônio & Aplicações: controle despesas dedutíveis, reservas de curto/longo prazo, ações/FIIs e simule rendimentos líquidos.\n• IRPF 2026 (Lei nº 15.270/2025): aplica isenção até R$ 5.000/mês e redutor até R$ 7.350/mês, compara Completa x Simplificada, avalia os 7 índices RFB e gera o Kit Contador (PDF + CSVs).\n• Declaração de Autônomo (PDF): emite declaração oficial com Registro DETRAN, categorias CNH, principal fonte de renda e ganho médio mensal bruto.',
+      'O módulo "Gestão Pessoal & IRPF" (em destaque em verde esmeralda no menu, habilitado a partir do plano Avançado e no Master) separa sua vida financeira pessoal do caixa das aulas:\n• Visão Geral & Líquido: calcula o líquido real das aulas e transfere para seu orçamento pessoal sem bitributar.\n• Rendas & Despesas Pessoais e Patrimônio & Aplicações: controle despesas dedutíveis, reservas de curto/longo prazo, ações/FIIs e simule rendimentos líquidos.\n• IRPF por Ano-Calendário: em 2025 aplica a IN RFB 2.312/2026 (renda tributável > R$ 35.584,00); em 2026 aplica a redução da Lei nº 15.270/2025 (isenção até R$ 5.000/mês e redutor até R$ 7.350/mês) exibindo "Regra de entrega ainda não validada" até a IN oficial do exercício, além do Kit Contador (PDF + CSVs).\n• Declaração de Autônomo (PDF): emite declaração oficial com Registro DETRAN, categorias CNH, principal fonte de renda e ganho médio mensal bruto. (Organização educativa — não substitui contador.)',
     navTab: { label: 'Abrir Gestão Pessoal & IRPF', tab: 'PERSONAL_WEALTH' },
-    suggestions: ['Como funciona o IRPF 2026?', 'Abrir Manual do Instrutor'],
+    suggestions: ['Se não tiver imposto a pagar, preciso declarar?', 'O recibo é nota fiscal? Posso abrir MEI?'],
+  },
+  {
+    id: 'instrutor_legislador_pf_cfc_inicio',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['dou aula e recebo de aluno ou cfc', 'recebo de cfc', 'como comeco', 'recebo de aluno ou cfc', 'trabalho clt e autonomo'],
+    keywords: ['comeco', 'comecar', 'cfc', 'clt', 'vinculo', 'iss', 'prefeitura', 'betim', 'pagador'],
+    text:
+      'Comece separando quem pagou:\n• Aluno Pessoa Física: registre data, origem e valor e guarde os comprovantes (receber por PIX não muda a natureza da receita). Em geral, esses rendimentos PF vão para apuração mensal no Carnê-Leão (IN RFB / Receita Federal e INSS).\n• CFC / Empresa (CNPJ): separe desses recebimentos; rendimentos de PJ não entram no pagamento mensal do Carnê-Leão — guarde comprovantes e retenções de INSS/IRRF.\n• Vínculo CLT concomitante: separe salário de atividade autônoma.\nAs regras de nota fiscal e ISS dependem do município (em Betim/MG há serviço oficial para inscrição municipal de autônomo). Para confirmar seu enquadramento, informe UF/município, período e se atua como PF ou CNPJ (não envie CPF nem extratos aqui) e valide com seu contador.',
+    navTab: { label: 'Abrir Gestão Pessoal & IRPF', tab: 'PERSONAL_WEALTH' },
+    suggestions: ['Se não tiver imposto a pagar, preciso declarar?', 'O recibo é nota fiscal? Posso abrir MEI?'],
+  },
+  {
+    id: 'instrutor_legislador_isencao_declarar',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['nao tiver imposto a pagar', 'nao preciso declarar', 'preciso declarar irpf', 'limite de isencao', '35.584', '35584'],
+    keywords: ['isento', 'isencao', 'declarar', 'dirpf', 'obrigado', 'obrigatorio', '2312', '35584', 'imposto'],
+    text:
+      'Uma coisa é o valor do imposto a pagar, outra é a obrigação de enviar a declaração (DIRPF):\n• Ano-calendário 2025 (Exercício 2026 — IN RFB nº 2.312/2026): o critério de rendimentos tributáveis exige valor superior a R$ 35.584,00, e outros critérios (bens, bolsa, isentos) podem obrigar a entrega de forma independente.\n• Ano-calendário 2026 (Exercício 2027 — Lei nº 15.270/2025): a redução de imposto não define sozinha a entrega; enquanto não houver IN oficial publicada para o exercício, o sistema exibe "Regra de entrega ainda não validada".\nFonte: Receita Federal (gov.br/receitafederal). Esse foi o ano-calendário da sua dúvida? Para orientação geral, informe apenas período, UF/município e se é PF ou CNPJ (sem enviar CPF no chat) e confirme com seu contador.',
+    navTab: { label: 'Ver IRPF no Gestão Pessoal', tab: 'PERSONAL_WEALTH' },
+    suggestions: ['Como trabalhar como instrutor autônomo em Minas?', 'O recibo é nota fiscal? Posso abrir MEI?'],
+  },
+  {
+    id: 'instrutor_legislador_detran_mg',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['instrutor autonomo em minas', 'trabalhar como instrutor autonomo', 'portaria detran mg', 'resolucao 1020'],
+    keywords: ['minas', 'mg', 'detran', 'contran', '1020', '12302', 'autorizacao', 'credenciamento'],
+    text:
+      'Para dar aulas na formação de candidatos à CNH em Minas Gerais, confira a autorização no Portal MG (mg.gov.br — Portaria DETRAN/MG 129/2026, além da Lei 12.302/2010 art. 4º e Resolução CONTRAN 1.020/2025). A autorização de trânsito é uma etapa distinta da regularização fiscal (Carnê-Leão/ISS/INSS).\nSe você atua fora de MG ou ministra aulas apenas para quem já possui CNH, informe a UF e o tipo de aula para apontarmos a referência oficial correspondente.',
+    suggestions: ['Dou aula e recebo de aluno ou CFC. Como começo?', 'O recibo é nota fiscal? Posso abrir MEI?'],
+  },
+  {
+    id: 'instrutor_legislador_recibo_mei_nano',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['recibo do sistema e nota fiscal', 'recibo e nota fiscal', 'posso abrir mei', 'nanoempreendedor', 'lc 214'],
+    keywords: ['mei', 'cnae', 'simples', 'cnpj', 'nanoempreendedor', 'ibs', 'cbs', '214', 'nota', 'fiscal'],
+    text:
+      '• Recibo × Nota Fiscal: o recibo emitido no Gestão AD comprova o pagamento entre as partes; ele não é uma nota fiscal. Confirme na prefeitura do seu município se há exigência de NFS-e/ISS.\n• MEI / Simples Nacional: não sugerimos CNAE por analogia. Confira com seu contador se a atividade efetivamente prestada consta no Anexo XI vigente da Resolução CGSN nº 140/2018.\n• Nanoempreendedor: é um conceito da reforma do consumo (IBS/CBS — LC nº 214/2025), distinto de MEI e IRPF; não estenda regras de transporte/entregas sem validar atividade, receita e vigência com seu contador.',
+    suggestions: ['Se não tiver imposto a pagar, preciso declarar?', 'Abrir Gestão Pessoal & IRPF'],
   },
   {
     id: 'instrutor_despesas_irpf',

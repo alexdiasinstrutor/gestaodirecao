@@ -48,6 +48,7 @@ import {
   computeGrossMonthlyIncomeSummary,
   computeInstructorNetBridge,
   currencyCentsToPortugueseWords,
+  evaluatePromotionalPlanSchedule,
   generateAutonomousWorkDeclarationPdf,
   generatePersonalAccountantKitPdf,
   personalWealthStore,
@@ -174,8 +175,94 @@ async function run() {
   assert.equal(summary.pessoal.repasseAulasCentavos, 400000);
   assert.equal(summary.pessoal.rendasTributaveisCentavos, 2400000, 'REPASSE_AULAS não pode somar em rendasTributaveisCentavos');
   assert.equal(summary.pessoal.deducaoInstrucaoLimitadaCentavos, 356150, 'Dedução de instrução deve respeitar teto de R$ 3.561,50');
-  assert.equal(summary.obrigatoriedade.precisaDeclarar, true, 'Patrimônio > R$ 800k e bolsa > R$ 40k devem obrigar entrega DIRPF');
+  assert.equal(summary.obrigatoriedade.regraEntregaValidada, false, 'Ano-calendário 2026 deve indicar regra de entrega ainda não validada');
+  assert.equal(
+    summary.obrigatoriedade.criterios.find((c) => c.id === 'RENDA_TRIBUTAVEL')?.status,
+    'NAO_VALIDADO',
+    'Critério de renda em ano sem IN publicada não pode ser DISPENSADO nem OBRIGATORIO'
+  );
   assert.ok(summary.obrigatoriedade.criterios.length === 7, 'Devem existir 7 critérios na matriz RFB');
+
+  // 3B. Dossiê Legislador — Ano-calendário 2025 (IN RFB 2.312/2026: > R$ 35.584,00) + R$ 35.000 / R$ 35.584 / R$ 35.584,01
+  const legUser = { ...instUser, id: 'usr_pw_leg_2025' };
+  const ir2025SemRedutor = calculateMonthlyIrpf2026(450000, 0, 2025);
+  assert.equal(ir2025SemRedutor.redutorLei15270Centavos, 0, 'Em 2025 não se aplica o redutor da Lei 15.270/2025');
+  assert.ok(ir2025SemRedutor.impostoDevidoCentavos > 0, 'R$ 4.500/mês em 2025 tem IR pela tabela progressiva sem redutor 2026');
+
+  const testThreshold2025 = async (valorCentavos: number) => {
+    localStorage.setItem('agd_personal_incomes_v1', JSON.stringify([{
+      id: `leg_inc_${valorCentavos}`,
+      organizacaoId: org.id,
+      usuarioId: legUser.id,
+      titulo: 'Renda Tributável 2025',
+      categoria: 'Renda Extra',
+      classificacaoIrpf: 'TRIBUTAVEL',
+      valorCentavos,
+      dataRecebimento: '2025-07-10',
+    }]));
+    localStorage.setItem('agd_personal_expenses_v1', '[]');
+    localStorage.setItem('agd_personal_assets_v1', '[]');
+    return calculateAnnualIrpf2026Summary(org.id, legUser, 2025);
+  };
+
+  const s35000 = await testThreshold2025(3500000);
+  assert.equal(s35000.obrigatoriedade.regraEntregaValidada, true);
+  assert.notEqual(s35000.obrigatoriedade.criterios.find((c) => c.id === 'RENDA_TRIBUTAVEL')?.status, 'OBRIGATORIO');
+  assert.equal(s35000.obrigatoriedade.precisaDeclarar, false, 'R$ 35.000,00 em 2025 não obriga entrega por renda tributável');
+
+  const s35584 = await testThreshold2025(3558400);
+  assert.notEqual(s35584.obrigatoriedade.criterios.find((c) => c.id === 'RENDA_TRIBUTAVEL')?.status, 'OBRIGATORIO');
+  assert.equal(s35584.obrigatoriedade.precisaDeclarar, false, 'R$ 35.584,00 exatos em 2025 não obriga entrega (regra exige superior a R$ 35.584,00)');
+
+  const s3558401 = await testThreshold2025(3558401);
+  assert.equal(s3558401.obrigatoriedade.criterios.find((c) => c.id === 'RENDA_TRIBUTAVEL')?.status, 'OBRIGATORIO');
+  assert.equal(s3558401.obrigatoriedade.precisaDeclarar, true, 'R$ 35.584,01 em 2025 obriga entrega pela IN RFB 2.312/2026');
+
+  // Critério independente positivo em 2025 mesmo com renda <= 35.584
+  localStorage.setItem('agd_personal_assets_v1', JSON.stringify([{
+    id: 'leg_pat_2025',
+    organizacaoId: org.id,
+    usuarioId: legUser.id,
+    nome: 'Imóvel 2025',
+    classe: 'IMOVEL_VEICULO_BEM',
+    horizonte: 'LONGO_PRAZO',
+    custoAquisicaoCentavos: 85000000,
+    saldo3112AnteriorCentavos: 85000000,
+    valorAtualCentavos: 85000000,
+  }]));
+  localStorage.setItem('agd_personal_incomes_v1', JSON.stringify([{
+    id: 'leg_inc_indep',
+    organizacaoId: org.id,
+    usuarioId: legUser.id,
+    titulo: 'Renda Baixa 2025',
+    categoria: 'Renda Extra',
+    classificacaoIrpf: 'TRIBUTAVEL',
+    valorCentavos: 2000000,
+    dataRecebimento: '2025-07-10',
+  }]));
+  const sIndep = calculateAnnualIrpf2026Summary(org.id, legUser, 2025);
+  assert.equal(sIndep.obrigatoriedade.precisaDeclarar, true, 'Patrimônio > R$ 800k deve obrigar em 2025 independentemente da renda');
+
+  // Ano sem regra publicada (2027) -> CSV e PDF devem refletir "Regra de entrega ainda não validada"
+  const s2027 = calculateAnnualIrpf2026Summary(org.id, legUser, 2027);
+  assert.equal(s2027.obrigatoriedade.regraEntregaValidada, false);
+  const csv2027 = buildPersonalIrpfCsvFiles(s2027);
+  assert.ok(csv2027.obrigatoriedadeRfbCsv.includes('Regra de entrega ainda não validada'));
+
+  // 3C. Homologação em memória da oferta fictícia (Avançado + Gestão Pessoal R$ 19,90 por 12 meses; 13º mês R$ 39,90)
+  const dev1Org = { ...org, plano: 'AVANCADO' as const, modulosCustomizados: undefined };
+  const dev2Org = { ...org, plano: 'AVANCADO' as const, modulosCustomizados: undefined };
+  assert.equal(canAccessModule(dev1Org, 'PERSONAL_WEALTH', instUser), true);
+  assert.equal(canAccessModule(dev2Org, 'PERSONAL_WEALTH', instUser), true);
+  const m1 = evaluatePromotionalPlanSchedule({ mesCobranca: 1 });
+  const m12 = evaluatePromotionalPlanSchedule({ mesCobranca: 12 });
+  const m13 = evaluatePromotionalPlanSchedule({ mesCobranca: 13 });
+  assert.equal(m1.valorMensalCentavos, 1990);
+  assert.equal(m1.emPeriodoPromocional, true);
+  assert.equal(m12.valorMensalCentavos, 1990);
+  assert.equal(m12.emPeriodoPromocional, true);
+  assert.equal(m13.valorMensalCentavos, 3990);
+  assert.equal(m13.emPeriodoPromocional, false);
 
   // 4. Simulador educativo
   const sim = simulatePersonalInvestments({

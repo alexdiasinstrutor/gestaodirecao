@@ -13,6 +13,7 @@ Use o fluxo adequado no chat:
 - `reversa-docs` — gerar o mini-site visual da documentação
 - `impeccable` — design de front-end: criticar, auditar e polir interfaces (Impeccable, Apache 2.0)
 - `reversa-agents-help` — consultar o catálogo completo de agentes
+- `dossie-legislador-turboad` — consultar obrigatoriamente `.agents/dossie-legislador-turboad.md` e `.agents/skills/dossie-legislador-turboad/SKILL.md` em toda alteração fiscal, tributária, de trânsito ou atualização do TurboAD
 
 ## Comportamento ao ativar
 

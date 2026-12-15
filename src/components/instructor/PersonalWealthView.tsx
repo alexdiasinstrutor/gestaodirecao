@@ -1096,11 +1096,15 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
           <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             annualSummary.obrigatoriedade.precisaDeclarar
               ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : !annualSummary.obrigatoriedade.regraEntregaValidada
+              ? 'bg-blue-50 border-blue-200 text-blue-950'
               : 'bg-emerald-50 border-emerald-200 text-emerald-950'
           }`}>
             <div className="flex items-start gap-3">
               {annualSummary.obrigatoriedade.precisaDeclarar ? (
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              ) : !annualSummary.obrigatoriedade.regraEntregaValidada ? (
+                <AlertTriangle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
               ) : (
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               )}
@@ -1108,11 +1112,14 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
                 <h3 className="text-sm font-black">
                   {annualSummary.obrigatoriedade.precisaDeclarar
                     ? 'Atenção: pelos índices atuais, você se enquadra em critério de entrega da DIRPF — procure seu contador!'
-                    : 'Até o momento, você está abaixo dos limites de obrigatoriedade da DIRPF.'}
+                    : !annualSummary.obrigatoriedade.regraEntregaValidada
+                    ? `Regra de entrega ainda não validada para o ano-calendário ${selectedYear}`
+                    : `Pelos limites validados de ${selectedYear} (${annualSummary.obrigatoriedade.atoNormativoEntrega}), você está abaixo dos critérios analisados.`}
                 </h3>
                 <p className="text-xs mt-0.5">
-                  Melhor opção estimada pela Lei nº 15.270/2025: <strong>Modelo {annualSummary.consolidado.melhorModelo}</strong> (economia de{' '}
-                  {formatCurrencyBRL(annualSummary.consolidado.economiaEntreModelosCentavos)}).
+                  {selectedYear >= 2026
+                    ? `Simulação pela Lei nº 15.270/2025: Modelo ${annualSummary.consolidado.melhorModelo} (economia de ${formatCurrencyBRL(annualSummary.consolidado.economiaEntreModelosCentavos)}). A redução de imposto não define, sozinha, a obrigação de entregar a DIRPF.`
+                    : `Simulação para ${selectedYear} (sem redutor da Lei 15.270/2025, vigente a partir de 2026): Modelo ${annualSummary.consolidado.melhorModelo} (economia de ${formatCurrencyBRL(annualSummary.consolidado.economiaEntreModelosCentavos)}).`}
                 </p>
               </div>
             </div>
@@ -1214,7 +1221,7 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
                         {c.id === 'GANHO_CAPITAL' ? (c.status === 'OBRIGATORIO' ? 'Sim' : 'Não') : formatCurrencyBRL(c.valorApuradoCentavos)}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-slate-600">
-                        {c.id === 'GANHO_CAPITAL' ? '—' : formatCurrencyBRL(c.limiteLegalCentavos)}
+                        {c.limiteTexto || (c.id === 'GANHO_CAPITAL' ? '—' : formatCurrencyBRL(c.limiteLegalCentavos))}
                       </td>
                       <td className="py-2.5 px-3">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
@@ -1222,9 +1229,11 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
                             ? 'bg-red-100 text-red-800'
                             : c.status === 'ATENCAO'
                             ? 'bg-amber-100 text-amber-800'
+                            : c.status === 'NAO_VALIDADO'
+                            ? 'bg-slate-100 text-slate-700 border border-slate-300'
                             : 'bg-emerald-100 text-emerald-800'
                         }`}>
-                          {c.status}
+                          {c.status === 'NAO_VALIDADO' ? 'REGRA NÃO VALIDADA' : c.status}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-600">{c.orientacaoContador}</td>

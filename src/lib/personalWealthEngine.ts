@@ -191,7 +191,8 @@ function progressiveMonthlyTableBRL(baseBRL: number): number {
  */
 export function calculateMonthlyIrpf2026(
   rendimentoTributavelCentavos: number,
-  deducoesLegaisCentavos = 0
+  deducoesLegaisCentavos = 0,
+  ano = 2026
 ): MonthlyIrpfCalculation {
   const grossBRL = Math.max(0, rendimentoTributavelCentavos) / 100;
   const legalBRL = Math.max(0, deducoesLegaisCentavos) / 100;
@@ -201,19 +202,25 @@ export function calculateMonthlyIrpf2026(
   const baseTaxBRL = progressiveMonthlyTableBRL(baseBRL);
 
   let reducerBRL = 0;
-  let faixaDescricao = 'Isento até R$ 5.000,00 (Lei 15.270/2025)';
-  if (grossBRL <= 5000) {
-    reducerBRL = Math.min(312.89, baseTaxBRL);
-    faixaDescricao = 'Isento (até R$ 5.000,00/mês — Lei 15.270/2025)';
-  } else if (grossBRL <= 7350) {
-    reducerBRL = Math.max(0, Math.min(baseTaxBRL, 978.62 - 0.133145 * grossBRL));
-    faixaDescricao = 'Redução gradual (R$ 5.000,01 a R$ 7.350,00/mês)';
-  } else {
-    reducerBRL = 0;
-    faixaDescricao = 'Tabela progressiva integral (acima de R$ 7.350,00/mês)';
+  let faixaDescricao = 'Tabela progressiva mensal (vigência anterior à Lei 15.270/2025)';
+  let netTaxBRL = baseTaxBRL;
+
+  if (ano >= 2026) {
+    if (grossBRL <= 5000) {
+      reducerBRL = Math.min(312.89, baseTaxBRL);
+      faixaDescricao = 'Isento (até R$ 5.000,00/mês — Lei 15.270/2025)';
+      netTaxBRL = 0;
+    } else if (grossBRL <= 7350) {
+      reducerBRL = Math.max(0, Math.min(baseTaxBRL, 978.62 - 0.133145 * grossBRL));
+      faixaDescricao = 'Redução gradual (R$ 5.000,01 a R$ 7.350,00/mês)';
+      netTaxBRL = Math.max(0, baseTaxBRL - reducerBRL);
+    } else {
+      reducerBRL = 0;
+      faixaDescricao = 'Tabela progressiva integral (acima de R$ 7.350,00/mês)';
+      netTaxBRL = baseTaxBRL;
+    }
   }
 
-  const netTaxBRL = grossBRL <= 5000 ? 0 : Math.max(0, baseTaxBRL - reducerBRL);
   const impostoDevidoCentavos = Math.round(netTaxBRL * 100);
   const aliquotaEfetivaPercent =
     rendimentoTributavelCentavos > 0
@@ -282,7 +289,7 @@ export function computeInstructorNetBridge(
   const provisaoInssCentavos = receitaBrutaAulasCentavos > 0 ? Math.round(baseInss * (aliquotaInssPercent / 100)) : 0;
 
   const baseTributavelAulas = Math.max(0, receitaBrutaAulasCentavos - despesasOperacionaisPagasCentavos);
-  const irpf = calculateMonthlyIrpf2026(baseTributavelAulas, provisaoInssCentavos);
+  const irpf = calculateMonthlyIrpf2026(baseTributavelAulas, provisaoInssCentavos, ano);
   const liquidoDisponivelPessoalCentavos = Math.max(
     0,
     resultadoOperacionalAulasCentavos - provisaoInssCentavos - irpf.impostoDevidoCentavos
@@ -350,9 +357,58 @@ export interface IrpfObligationCriterion {
   regraLegal: string;
   valorApuradoCentavos: number;
   limiteLegalCentavos: number;
+  limiteTexto?: string;
   percentualUso: number;
-  status: 'DISPENSADO' | 'ATENCAO' | 'OBRIGATORIO';
+  status: 'DISPENSADO' | 'ATENCAO' | 'OBRIGATORIO' | 'NAO_VALIDADO';
   orientacaoContador: string;
+}
+
+export interface IrpfFilingYearRule {
+  anoCalendario: number;
+  exercicio: number;
+  regraEntregaValidada: boolean;
+  atoNormativo: string;
+  limiteRendaTributavelCentavos: number | null;
+  limiteRendaIsentaExclusivaCentavos: number | null;
+  limitePatrimonioCentavos: number | null;
+  limiteBolsaAnualCentavos: number | null;
+}
+
+export function getIrpfFilingRulesForCalendarYear(ano: number): IrpfFilingYearRule {
+  if (ano === 2025) {
+    return {
+      anoCalendario: 2025,
+      exercicio: 2026,
+      regraEntregaValidada: true,
+      atoNormativo: 'IN RFB nº 2.312/2026 (Exercício 2026 · Ano-Calendário 2025)',
+      limiteRendaTributavelCentavos: 3558400, // R$ 35.584,00 (exige valor superior)
+      limiteRendaIsentaExclusivaCentavos: 20000000, // R$ 200.000,00
+      limitePatrimonioCentavos: 80000000, // R$ 800.000,00
+      limiteBolsaAnualCentavos: 4000000, // R$ 40.000,00
+    };
+  }
+  if (ano === 2024) {
+    return {
+      anoCalendario: 2024,
+      exercicio: 2025,
+      regraEntregaValidada: true,
+      atoNormativo: 'IN RFB Exercício 2025 (Ano-Calendário 2024 — histórico preservado)',
+      limiteRendaTributavelCentavos: 3388800, // R$ 33.888,00
+      limiteRendaIsentaExclusivaCentavos: 20000000,
+      limitePatrimonioCentavos: 80000000,
+      limiteBolsaAnualCentavos: 4000000,
+    };
+  }
+  return {
+    anoCalendario: ano,
+    exercicio: ano + 1,
+    regraEntregaValidada: false,
+    atoNormativo: 'Regra de entrega ainda não validada (aguardando IN RFB do exercício)',
+    limiteRendaTributavelCentavos: null,
+    limiteRendaIsentaExclusivaCentavos: null,
+    limitePatrimonioCentavos: null,
+    limiteBolsaAnualCentavos: null,
+  };
 }
 
 export interface AnnualIrpf2026Summary {
@@ -406,6 +462,8 @@ export interface AnnualIrpf2026Summary {
     alertaAltasRendas600k: boolean;
   };
   obrigatoriedade: {
+    regraEntregaValidada: boolean;
+    atoNormativoEntrega: string;
     precisaDeclarar: boolean;
     precisaContador: boolean;
     motivos: string[];
@@ -464,7 +522,7 @@ export function calculateAnnualIrpf2026Summary(
     const expM = allAutonomoExpenses
       .filter((e) => financeDate(e.dataPagamento || '').startsWith(ym))
       .reduce((acc, e) => acc + (e.valorCentavos || 0), 0);
-    carneLeaoMensalEstimadoTotalCentavos += calculateMonthlyIrpf2026(Math.max(0, revM - expM)).impostoDevidoCentavos;
+    carneLeaoMensalEstimadoTotalCentavos += calculateMonthlyIrpf2026(Math.max(0, revM - expM), 0, ano).impostoDevidoCentavos;
   }
 
   const profile = personalWealthStore.getTaxProfile(user.id, orgId, ano, user);
@@ -529,17 +587,18 @@ export function calculateAnnualIrpf2026Summary(
     deducaoPensaoCentavos;
 
   const grossAnnualBRL = rendaTributavelTotalCentavos / 100;
+  const appliesLei15270 = ano >= 2026;
 
   const baseCompBRL = Math.max(0, (rendaTributavelTotalCentavos - deducoesTotaisCentavos) / 100);
   const taxBaseCompBRL = progressiveAnnualTableBRL(baseCompBRL);
-  const redCompBRL = applyAnnualLei15270Reducer(grossAnnualBRL, taxBaseCompBRL);
-  const finalCompBRL = grossAnnualBRL <= 60000 ? 0 : Math.max(0, taxBaseCompBRL - redCompBRL);
+  const redCompBRL = appliesLei15270 ? applyAnnualLei15270Reducer(grossAnnualBRL, taxBaseCompBRL) : 0;
+  const finalCompBRL = appliesLei15270 && grossAnnualBRL <= 60000 ? 0 : Math.max(0, taxBaseCompBRL - redCompBRL);
 
   const descontoSimplificadoCentavos = Math.min(Math.round(rendaTributavelTotalCentavos * 0.2), 1675434);
   const baseSimpBRL = Math.max(0, (rendaTributavelTotalCentavos - descontoSimplificadoCentavos) / 100);
   const taxBaseSimpBRL = progressiveAnnualTableBRL(baseSimpBRL);
-  const redSimpBRL = applyAnnualLei15270Reducer(grossAnnualBRL, taxBaseSimpBRL);
-  const finalSimpBRL = grossAnnualBRL <= 60000 ? 0 : Math.max(0, taxBaseSimpBRL - redSimpBRL);
+  const redSimpBRL = appliesLei15270 ? applyAnnualLei15270Reducer(grossAnnualBRL, taxBaseSimpBRL) : 0;
+  const finalSimpBRL = appliesLei15270 && grossAnnualBRL <= 60000 ? 0 : Math.max(0, taxBaseSimpBRL - redSimpBRL);
 
   const impostoFinalCompCentavos = Math.round(finalCompBRL * 100);
   const impostoFinalSimpCentavos = Math.round(finalSimpBRL * 100);
@@ -558,79 +617,98 @@ export function calculateAnnualIrpf2026Summary(
   const alertaAltasRendas600k = rendaTributavelTotalCentavos + totalIsentosExclusivos > 60000000;
 
   const pct = (v: number, lim: number) => (lim > 0 ? Math.min(100, Math.round((v / lim) * 100)) : 0);
-  const LIM_TRIB_DIRPF = 3388800; // Referência mínima de obrigatoriedade de entrega DIRPF (R$ 33.888,00)
-  const LIM_ISENTOS = 20000000; // R$ 200.000,00
-  const LIM_PATRIMONIO = 80000000; // R$ 800.000,00
-  const LIM_BOLSA = 4000000; // R$ 40.000,00
+  const filingRule = getIrpfFilingRulesForCalendarYear(ano);
+  const LIM_TRIB_DIRPF = filingRule.limiteRendaTributavelCentavos;
+  const LIM_ISENTOS = filingRule.limiteRendaIsentaExclusivaCentavos;
+  const LIM_PATRIMONIO = filingRule.limitePatrimonioCentavos;
+  const LIM_BOLSA = filingRule.limiteBolsaAnualCentavos;
 
   const criterios: IrpfObligationCriterion[] = [
     {
       id: 'RENDA_TRIBUTAVEL',
       titulo: '1. Renda Tributável Anual (Aulas + Pessoal)',
-      regraLegal: 'Obrigatoriedade DIRPF e faixa de isenção Lei 15.270/2025 (até R$ 60 mil/ano isento de IR)',
+      regraLegal: filingRule.regraEntregaValidada && LIM_TRIB_DIRPF
+        ? `${filingRule.atoNormativo}: exige rendimentos tributáveis superiores a ${formatCurrencyBRL(LIM_TRIB_DIRPF)}`
+        : 'Regra de entrega ainda não validada pela Receita Federal para este ano-calendário (redução da Lei 15.270/2025 não define entrega sozinha).',
       valorApuradoCentavos: rendaTributavelTotalCentavos,
-      limiteLegalCentavos: LIM_TRIB_DIRPF,
-      percentualUso: pct(rendaTributavelTotalCentavos, LIM_TRIB_DIRPF),
-      status:
-        rendaTributavelTotalCentavos > LIM_TRIB_DIRPF
-          ? 'OBRIGATORIO'
-          : rendaTributavelTotalCentavos >= LIM_TRIB_DIRPF * 0.8
-          ? 'ATENCAO'
-          : 'DISPENSADO',
-      orientacaoContador:
-        rendaTributavelTotalCentavos > 6000000
-          ? 'Acima da faixa de isenção de R$ 60 mil/ano: entregue o Kit Contador para compensar Livro-Caixa e INSS.'
-          : rendaTributavelTotalCentavos > LIM_TRIB_DIRPF
-          ? 'Imposto pode ser zero pela Lei 15.270/2025, mas a entrega da DIRPF anual permanece obrigatória.'
-          : 'Abaixo do piso de entrega por renda tributável (verifique os demais critérios abaixo).',
+      limiteLegalCentavos: LIM_TRIB_DIRPF ?? 0,
+      limiteTexto: LIM_TRIB_DIRPF ? formatCurrencyBRL(LIM_TRIB_DIRPF) : 'Regra de entrega ainda não validada',
+      percentualUso: LIM_TRIB_DIRPF ? pct(rendaTributavelTotalCentavos, LIM_TRIB_DIRPF) : 0,
+      status: !filingRule.regraEntregaValidada || !LIM_TRIB_DIRPF
+        ? 'NAO_VALIDADO'
+        : rendaTributavelTotalCentavos > LIM_TRIB_DIRPF
+        ? 'OBRIGATORIO'
+        : rendaTributavelTotalCentavos >= LIM_TRIB_DIRPF * 0.85
+        ? 'ATENCAO'
+        : 'DISPENSADO',
+      orientacaoContador: !filingRule.regraEntregaValidada || !LIM_TRIB_DIRPF
+        ? 'Regra de entrega ainda não validada: aguarde a publicação da IN RFB deste exercício e confirme com seu contador.'
+        : rendaTributavelTotalCentavos > LIM_TRIB_DIRPF
+        ? `Ultrapassou o limite oficial de ${formatCurrencyBRL(LIM_TRIB_DIRPF)} (${filingRule.atoNormativo}). Mesmo com imposto reduzido/zero, a entrega é obrigatória por este critério.`
+        : `Até ${formatCurrencyBRL(LIM_TRIB_DIRPF)} não obriga por este critério isolado (${filingRule.atoNormativo}); verifique os demais critérios.`,
     },
     {
       id: 'RENDA_ISENTA',
       titulo: '2. Rendimentos Isentos ou Exclusivos na Fonte',
-      regraLegal: 'LCI/LCA, Poupança, Dividendos e Renda Fixa tributada na fonte > R$ 200.000,00/ano',
+      regraLegal: filingRule.regraEntregaValidada && LIM_ISENTOS
+        ? `LCI/LCA, Poupança, Dividendos e Renda Fixa tributada na fonte > ${formatCurrencyBRL(LIM_ISENTOS)}/ano`
+        : 'Regra de entrega ainda não validada para o exercício selecionado.',
       valorApuradoCentavos: totalIsentosExclusivos,
-      limiteLegalCentavos: LIM_ISENTOS,
-      percentualUso: pct(totalIsentosExclusivos, LIM_ISENTOS),
-      status:
-        totalIsentosExclusivos > LIM_ISENTOS
-          ? 'OBRIGATORIO'
-          : totalIsentosExclusivos >= LIM_ISENTOS * 0.8
-          ? 'ATENCAO'
-          : 'DISPENSADO',
-      orientacaoContador: 'Informe os rendimentos financeiros pelos Informes de Rendimentos dos bancos/corretoras.',
+      limiteLegalCentavos: LIM_ISENTOS ?? 0,
+      limiteTexto: LIM_ISENTOS ? formatCurrencyBRL(LIM_ISENTOS) : 'Regra de entrega ainda não validada',
+      percentualUso: LIM_ISENTOS ? pct(totalIsentosExclusivos, LIM_ISENTOS) : 0,
+      status: !filingRule.regraEntregaValidada || !LIM_ISENTOS
+        ? 'NAO_VALIDADO'
+        : totalIsentosExclusivos > LIM_ISENTOS
+        ? 'OBRIGATORIO'
+        : totalIsentosExclusivos >= LIM_ISENTOS * 0.8
+        ? 'ATENCAO'
+        : 'DISPENSADO',
+      orientacaoContador: !filingRule.regraEntregaValidada
+        ? 'Regra de entrega ainda não validada: guarde os Informes de Rendimentos dos bancos/corretoras.'
+        : 'Informe os rendimentos financeiros pelos Informes de Rendimentos dos bancos/corretoras.',
     },
     {
       id: 'PATRIMONIO_31_12',
       titulo: '3. Posse de Bens, Direitos e Aplicações (31/12)',
-      regraLegal: 'Custo de aquisição total de bens, imóveis, veículos e aplicações > R$ 800.000,00',
+      regraLegal: filingRule.regraEntregaValidada && LIM_PATRIMONIO
+        ? `Custo de aquisição total de bens, imóveis, veículos e aplicações > ${formatCurrencyBRL(LIM_PATRIMONIO)}`
+        : 'Regra de entrega ainda não validada para o exercício selecionado.',
       valorApuradoCentavos: saldoAtualCentavos,
-      limiteLegalCentavos: LIM_PATRIMONIO,
-      percentualUso: pct(saldoAtualCentavos, LIM_PATRIMONIO),
-      status:
-        saldoAtualCentavos > LIM_PATRIMONIO
-          ? 'OBRIGATORIO'
-          : saldoAtualCentavos >= LIM_PATRIMONIO * 0.8
-          ? 'ATENCAO'
-          : 'DISPENSADO',
+      limiteLegalCentavos: LIM_PATRIMONIO ?? 0,
+      limiteTexto: LIM_PATRIMONIO ? formatCurrencyBRL(LIM_PATRIMONIO) : 'Regra de entrega ainda não validada',
+      percentualUso: LIM_PATRIMONIO ? pct(saldoAtualCentavos, LIM_PATRIMONIO) : 0,
+      status: !filingRule.regraEntregaValidada || !LIM_PATRIMONIO
+        ? 'NAO_VALIDADO'
+        : saldoAtualCentavos > LIM_PATRIMONIO
+        ? 'OBRIGATORIO'
+        : saldoAtualCentavos >= LIM_PATRIMONIO * 0.8
+        ? 'ATENCAO'
+        : 'DISPENSADO',
       orientacaoContador: 'Use a Ficha de Bens e Direitos exportada em CSV com CNPJ da instituição e código RFB.',
     },
     {
       id: 'BOLSA_B3',
       titulo: '4. Operações em Bolsa de Valores (Ações / FIIs)',
-      regraLegal: 'Vendas > R$ 40.000,00/ano ou vendas mensais de ações > R$ 20.000,00 com lucro tributável',
+      regraLegal: filingRule.regraEntregaValidada && LIM_BOLSA
+        ? `Vendas > ${formatCurrencyBRL(LIM_BOLSA)}/ano ou vendas mensais de ações > R$ 20.000,00 com lucro tributável`
+        : 'Regra de entrega ainda não validada para o exercício selecionado.',
       valorApuradoCentavos: vendasBolsaAnoCentavos,
-      limiteLegalCentavos: LIM_BOLSA,
-      percentualUso: pct(vendasBolsaAnoCentavos, LIM_BOLSA),
-      status:
-        vendasBolsaAnoCentavos > LIM_BOLSA || possuiVendasAcoesAcima20kMes
-          ? 'OBRIGATORIO'
-          : vendasBolsaAnoCentavos > 0
-          ? 'ATENCAO'
-          : 'DISPENSADO',
-      orientacaoContador:
-        possuiVendasAcoesAcima20kMes
-          ? 'Vendas acima de R$ 20 mil no mês exigem apuração de DARF 6015 (15%) com apoio do contador.'
-          : 'Abaixo do limite de obrigatoriedade; se houve lucro em FIIs, verifique DARF mensal de 20%.',
+      limiteLegalCentavos: LIM_BOLSA ?? 0,
+      limiteTexto: LIM_BOLSA ? formatCurrencyBRL(LIM_BOLSA) : 'Regra de entrega ainda não validada',
+      percentualUso: LIM_BOLSA ? pct(vendasBolsaAnoCentavos, LIM_BOLSA) : 0,
+      status: !filingRule.regraEntregaValidada || !LIM_BOLSA
+        ? 'NAO_VALIDADO'
+        : vendasBolsaAnoCentavos > LIM_BOLSA || possuiVendasAcoesAcima20kMes
+        ? 'OBRIGATORIO'
+        : vendasBolsaAnoCentavos > 0
+        ? 'ATENCAO'
+        : 'DISPENSADO',
+      orientacaoContador: !filingRule.regraEntregaValidada
+        ? 'Regra de entrega ainda não validada: mantenha notas de corretagem e DARFs de lucros mensais.'
+        : possuiVendasAcoesAcima20kMes
+        ? 'Vendas acima de R$ 20 mil no mês exigem apuração de DARF 6015 (15%) com apoio do contador.'
+        : 'Abaixo do limite de obrigatoriedade; se houve lucro em FIIs, verifique DARF mensal de 20%.',
     },
     {
       id: 'GANHO_CAPITAL',
@@ -638,6 +716,7 @@ export function calculateAnnualIrpf2026Summary(
       regraLegal: 'Venda de imóvel/veículo com lucro tributável ou receita bruta rural acima do teto',
       valorApuradoCentavos: profile.possuiGanhoCapitalBens || profile.possuiAtividadeRural ? 100 : 0,
       limiteLegalCentavos: 100,
+      limiteTexto: 'Evento tributável',
       percentualUso: profile.possuiGanhoCapitalBens || profile.possuiAtividadeRural ? 100 : 0,
       status: profile.possuiGanhoCapitalBens || profile.possuiAtividadeRural ? 'OBRIGATORIO' : 'DISPENSADO',
       orientacaoContador: 'Requer preenchimento do GCAP (Receita Federal) e revisão contábil antes do envio.',
@@ -645,9 +724,10 @@ export function calculateAnnualIrpf2026Summary(
     {
       id: 'CARNE_LEAO_MENSAL',
       titulo: '6. Recolhimento Mensal Carnê-Leão (DARF 0190)',
-      regraLegal: 'Recolhimento obrigatório até o último dia útil do mês seguinte quando houver IR mensal > R$ 10,00',
+      regraLegal: 'Recolhimento mensal até o último dia útil do mês seguinte quando houver IR mensal > R$ 10,00 sobre recebimentos PF',
       valorApuradoCentavos: carneLeaoMensalEstimadoTotalCentavos,
       limiteLegalCentavos: 1000,
+      limiteTexto: 'R$ 10,00 / mês',
       percentualUso: carneLeaoMensalEstimadoTotalCentavos > 1000 ? 100 : 0,
       status: carneLeaoMensalEstimadoTotalCentavos > 1000 ? 'OBRIGATORIO' : 'DISPENSADO',
       orientacaoContador: 'Exporte o CSV mensal de Livro-Caixa para importar no Carnê-Leão Web (e-CAC).',
@@ -657,7 +737,8 @@ export function calculateAnnualIrpf2026Summary(
       titulo: '7. Transição Reforma Tributária (LC 214/2025)',
       regraLegal: 'Monitoramento preventivo IBS/CBS para prestador pessoa física vs abertura de CNPJ',
       valorApuradoCentavos: receitaBrutaAnualCentavos,
-      limiteLegalCentavos: 8100000, // Referência anual MEI/Simples comparativo R$ 81.000,00
+      limiteLegalCentavos: 8100000, // Referência anual comparativa R$ 81.000,00
+      limiteTexto: 'R$ 81.000,00 (ref.)',
       percentualUso: pct(receitaBrutaAnualCentavos, 8100000),
       status: receitaBrutaAnualCentavos > 8100000 ? 'ATENCAO' : 'DISPENSADO',
       orientacaoContador: 'Com faturamento anual acima de R$ 81 mil, avalie com um contador planejamento PF vs Simples Nacional.',
@@ -667,10 +748,11 @@ export function calculateAnnualIrpf2026Summary(
   const motivos = criterios.filter((c) => c.status === 'OBRIGATORIO').map((c) => c.titulo);
   const precisaDeclarar = motivos.length > 0;
   const precisaContador =
+    !filingRule.regraEntregaValidada ||
     precisaDeclarar ||
     alertaAltasRendas600k ||
     saudeSemCpfCnpjCount > 0 ||
-    criterios.some((c) => c.status === 'ATENCAO');
+    criterios.some((c) => c.status === 'ATENCAO' || c.status === 'NAO_VALIDADO');
 
   return {
     ano,
@@ -723,6 +805,8 @@ export function calculateAnnualIrpf2026Summary(
       alertaAltasRendas600k,
     },
     obrigatoriedade: {
+      regraEntregaValidada: filingRule.regraEntregaValidada,
+      atoNormativoEntrega: filingRule.atoNormativo,
       precisaDeclarar,
       precisaContador,
       motivos,
@@ -999,7 +1083,11 @@ export function generatePersonalAccountantKitPdf(summary: AnnualIrpf2026Summary,
   doc.text(`KIT CONTADOR IRPF ${summary.ano} — AUTÔNOMO + VIDA PESSOAL & PATRIMÔNIO`, margin, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
-  doc.text(`Contribuinte: ${user.nome} | CPF: ${user.cpfMascarado || user.cpfCompleto || '-'} | Lei nº 15.270/2025`, margin, 18);
+  doc.text(
+    `Contribuinte: ${user.nome} | CPF: ${user.cpfMascarado || user.cpfCompleto || '-'} | ${summary.obrigatoriedade.atoNormativoEntrega}`,
+    margin,
+    18
+  );
 
   autoTable(doc, {
     startY: 30,
@@ -1025,11 +1113,12 @@ export function generatePersonalAccountantKitPdf(summary: AnnualIrpf2026Summary,
   autoTable(doc, {
     startY: yAfterSummary,
     margin: { left: margin, right: margin },
-    head: [['Critério RFB (Obrigatoriedade)', 'Apurado', 'Status']],
+    head: [['Critério RFB (Obrigatoriedade)', 'Apurado', 'Limite / Regra', 'Status']],
     body: summary.obrigatoriedade.criterios.map((c) => [
       c.titulo,
       c.id === 'GANHO_CAPITAL' ? (c.status === 'OBRIGATORIO' ? 'Sim' : 'Não') : formatCurrencyBRL(c.valorApuradoCentavos),
-      c.status,
+      c.limiteTexto || (c.limiteLegalCentavos > 0 ? formatCurrencyBRL(c.limiteLegalCentavos) : '—'),
+      c.status === 'NAO_VALIDADO' ? 'Regra de entrega ainda não validada' : c.status,
     ]),
     styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [15, 23, 42], textColor: 255 },
@@ -1065,11 +1154,12 @@ export function buildPersonalIrpfCsvFiles(summary: AnnualIrpf2026Summary): {
   carneLeaoCsv: string;
   pagamentosDedutiveisCsv: string;
   bensDireitosCsv: string;
+  obrigatoriedadeRfbCsv: string;
 } {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
   const carneLeaoRows = [
-    ['Tipo', 'Data', 'Descricao', 'Classificacao_IRPF', 'Origem_CPF_CNPJ', 'Valor_BRL'],
+    ['Tipo', 'Data', 'Descricao', 'Classificacao_IRPF', 'Origem_CPF_CNPJ', 'Valor_BRL', 'Norma_Obrigatoriedade_Ano'],
     ...summary.incomesList.map((i) => [
       'RENDA_PESSOAL',
       i.dataRecebimento,
@@ -1077,6 +1167,7 @@ export function buildPersonalIrpfCsvFiles(summary: AnnualIrpf2026Summary): {
       i.classificacaoIrpf,
       i.origemCpfCnpj || '',
       (i.valorCentavos / 100).toFixed(2),
+      summary.obrigatoriedade.atoNormativoEntrega,
     ]),
   ];
 
@@ -1109,11 +1200,61 @@ export function buildPersonalIrpfCsvFiles(summary: AnnualIrpf2026Summary): {
     ]),
   ];
 
+  const obrigatoriedadeRows = [
+    ['Ano_Calendario', 'Regra_Validada', 'Ato_Normativo', 'Criterio', 'Apurado_BRL', 'Limite_Ou_Regra', 'Status', 'Orientacao'],
+    ...summary.obrigatoriedade.criterios.map((c) => [
+      String(summary.ano),
+      summary.obrigatoriedade.regraEntregaValidada ? 'SIM' : 'NAO',
+      summary.obrigatoriedade.atoNormativoEntrega,
+      c.titulo,
+      (c.valorApuradoCentavos / 100).toFixed(2),
+      c.limiteTexto || (c.limiteLegalCentavos > 0 ? (c.limiteLegalCentavos / 100).toFixed(2) : '-'),
+      c.status === 'NAO_VALIDADO' ? 'Regra de entrega ainda não validada' : c.status,
+      c.orientacaoContador,
+    ]),
+  ];
+
   const toCsv = (rows: unknown[][]) => '\uFEFF' + rows.map((r) => r.map(esc).join(';')).join('\n');
   return {
     carneLeaoCsv: toCsv(carneLeaoRows),
     pagamentosDedutiveisCsv: toCsv(dedutiveisRows),
     bensDireitosCsv: toCsv(bensRows),
+    obrigatoriedadeRfbCsv: toCsv(obrigatoriedadeRows),
+  };
+}
+
+export interface PromotionalPlanOfferEvaluation {
+  planoBase: 'AVANCADO';
+  incluiGestaoPessoal: boolean;
+  grupoOferta: string;
+  mesCobranca: number;
+  valorMensalCentavos: number;
+  emPeriodoPromocional: boolean;
+}
+
+/**
+ * Avalia cronograma de oferta promocional em homologação (12 primeiros meses R$ 19,90;
+ * a partir do 13º mês retorna ao valor padrão de R$ 39,90 do plano Avançado).
+ */
+export function evaluatePromotionalPlanSchedule(params: {
+  mesCobranca: number;
+  valorPromocionalCentavos?: number;
+  valorPadraoCentavos?: number;
+  mesesPromocionais?: number;
+  grupoOferta?: string;
+}): PromotionalPlanOfferEvaluation {
+  const mes = Math.max(1, Math.round(params.mesCobranca));
+  const promoMonths = Math.max(1, params.mesesPromocionais ?? 12);
+  const promoVal = params.valorPromocionalCentavos ?? 1990;
+  const standardVal = params.valorPadraoCentavos ?? 3990;
+  const emPeriodoPromocional = mes <= promoMonths;
+  return {
+    planoBase: 'AVANCADO',
+    incluiGestaoPessoal: true,
+    grupoOferta: params.grupoOferta || 'OFERTA_AVANCADO_PESSOAL_12M',
+    mesCobranca: mes,
+    valorMensalCentavos: emPeriodoPromocional ? promoVal : standardVal,
+    emPeriodoPromocional,
   };
 }
 

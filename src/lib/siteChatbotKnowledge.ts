@@ -193,9 +193,41 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['recursos', 'funcionalidades', 'sistema', 'plataforma', 'instrutor', 'instrutores', 'ferramentas', 'modulos'],
     text:
-      'Para o Instrutor Autônomo: agenda 06h–00h com trava 24h, alunos ilimitados, Check-in GPS, PIX direto, recibos em PDF assinados, pacotes, controle financeiro/DRE e captação de alunos no mapa.',
+      'Para o Instrutor Autônomo: agenda 06h–00h com trava 24h, alunos ilimitados, Check-in GPS (com Modo Teste), PIX direto, recibos em PDF assinados, edição de planos e cobranças, controle financeiro/DRE, módulo Gestão Pessoal & IRPF (nos planos Avançado e Master) e captação de alunos no mapa.',
     actions: [{ label: 'Cadastrar como Instrutor', type: 'OPEN_INSTRUCTOR_REGISTER' }],
-    suggestions: ['Quais os planos e preços?', 'Como funciona o PIX?'],
+    suggestions: ['Quais os planos e preços?', 'Como funciona a Gestão Pessoal?'],
+  },
+  {
+    id: 'public_personal_wealth_module',
+    phrases: [
+      'gestao pessoal',
+      'vida pessoal',
+      'patrimonio',
+      'kit contador',
+      'declaracao de autonomo',
+      'lei 15270',
+      'irpf 2026',
+    ],
+    keywords: ['pessoal', 'patrimonio', 'aplicacoes', 'acoes', 'irpf', '15270', 'contador', 'declaracao', 'autonomo', 'liquido'],
+    text:
+      'Nos planos Avançado (R$ 39,90/mês) e Master (R$ 59,90/mês), o instrutor autônomo conta com o módulo em destaque Gestão Pessoal & IRPF: ele separa o líquido das aulas do orçamento doméstico, organiza aplicações, prepara o Kit Contador (com regras por ano-calendário da Receita Federal) e gera Declaração de Trabalho Autônomo em PDF. Não substitui contador.',
+    actions: [{ label: 'Ver Planos', type: 'OPEN_PLANS' }],
+    suggestions: ['Quais os planos e preços?', 'O recibo substitui nota fiscal?'],
+  },
+  {
+    id: 'public_legislador_tax_detran',
+    phrases: [
+      'preciso declarar',
+      'nota fiscal',
+      'posso abrir mei',
+      'nanoempreendedor',
+      'detran minas',
+      'autorizacao detran',
+    ],
+    keywords: ['mei', 'cnae', 'iss', 'prefeitura', 'nota', 'nanoempreendedor', 'detran', 'contran', 'declarar', '35584', '2312'],
+    text:
+      '• Recibos do sistema comprovam pagamentos, mas não substituem nota fiscal municipal.\n• Autorização no DETRAN (Lei 12.302/2010 e Resolução CONTRAN 1.020/2025; em MG pelo Portal MG) é etapa distinta do regime fiscal.\n• Imposto zero não significa dispensa automática de DIRPF (em 2025/ex. 2026 a IN RFB 2.312/2026 exige renda tributável acima de R$ 35.584,00, além de outros critérios). Para MEI ou nanoempreendedor (LC 214/2025), confirme sua atividade com um contador.',
+    suggestions: ['Quais os planos e preços?', 'Falar no WhatsApp'],
   },
   {
     id: 'schedule_checkin',

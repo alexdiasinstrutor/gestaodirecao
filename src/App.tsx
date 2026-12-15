@@ -673,19 +673,42 @@ export default function App() {
                 {renderedNavItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
+                  const isPersonalWealth = item.id === 'PERSONAL_WEALTH';
                   return (
                     <button
                       key={item.id}
                       onClick={() => setActiveTab(item.id)}
                       aria-current={isActive ? 'page' : undefined}
                       className={`workspace-nav-item ${
-                        isActive
-                          ? 'workspace-nav-active'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        isPersonalWealth
+                          ? isActive
+                            ? 'workspace-nav-personal-active'
+                            : 'workspace-nav-personal'
+                          : isActive
+                            ? 'workspace-nav-active'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                       }`}
                     >
-                      <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-blue-400' : 'text-slate-500'}`} />
+                      <Icon
+                        className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${
+                          isPersonalWealth
+                            ? isActive
+                              ? 'text-emerald-50'
+                              : 'text-emerald-600'
+                            : isActive
+                              ? 'text-blue-400'
+                              : 'text-slate-500'
+                        }`}
+                      />
                       <span>{item.label}</span>
+                      {isPersonalWealth && (
+                        <span
+                          aria-hidden="true"
+                          className={`ml-auto w-2 h-2 rounded-full shrink-0 ${
+                            isActive ? 'bg-emerald-200 ring-2 ring-white/40' : 'bg-emerald-500 ring-2 ring-emerald-200'
+                          }`}
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -851,17 +874,32 @@ export default function App() {
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const isPersonalWealth = item.id === 'PERSONAL_WEALTH';
             return (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 className={`flex-none min-w-[80px] flex flex-col items-center justify-center py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                  isActive
-                    ? 'text-blue-600 font-extrabold bg-blue-50/80'
-                    : 'text-slate-500 hover:text-slate-800'
+                  isPersonalWealth
+                    ? isActive
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold shadow-sm'
+                      : 'bg-emerald-50/90 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
+                    : isActive
+                      ? 'text-blue-600 font-extrabold bg-blue-50/80'
+                      : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <Icon className={`w-4 h-4 mb-0.5 shrink-0 ${isActive ? 'text-blue-600 scale-110' : 'text-slate-500'}`} />
+                <Icon
+                  className={`w-4 h-4 mb-0.5 shrink-0 ${
+                    isPersonalWealth
+                      ? isActive
+                        ? 'text-white scale-110'
+                        : 'text-emerald-600'
+                      : isActive
+                        ? 'text-blue-600 scale-110'
+                        : 'text-slate-500'
+                  }`}
+                />
                 <span className="text-xs whitespace-nowrap leading-tight">{item.shortLabel}</span>
               </button>
             );
