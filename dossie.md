@@ -1809,3 +1809,13 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
 - **Edição e Exclusão de Planos/Títulos de Cobrança (`FinanceView.tsx`, `StudentsView.tsx`, `storage.ts` e `supabaseAdapter.ts`)**:
   - Adicionados `editAccountReceivableAsync`, `deleteAccountReceivableAsync` (com persistência de exclusão offline via `agd_deleted_accounts`) e `supabaseAdapter.deleteAccountReceivable`.
   - Disponibilizados botões **Editar** e **Excluir** tanto na aba **Cobranças & Contas a Receber** (desktop e mobile) quanto na ficha financeira do aluno, preservando a integridade fiscal ao bloquear redução abaixo do valor já pago e exclusão de títulos com pagamentos/recibos registrados.
+
+## Módulo de Administração Pessoal, Patrimonial, IRPF 2026 & Declaração de Autônomo (`PERSONAL_WEALTH`) — 14/12/2026
+
+- **Habilitação nos Planos SaaS (`saasPlans.ts`)**: Módulo `PERSONAL_WEALTH` habilitado por padrão a partir do plano intermediário (**Avançado** R$ 39,90) e no plano **Master** (R$ 59,90), preservando planos Básico e Demo sem acesso automático.
+- **4 Tabelas Isoladas (`supabase/migrations/202612140001_personal_wealth_irpf_module.sql`)**: `personal_incomes`, `personal_expenses`, `personal_portfolio_assets` e `personal_tax_profiles` com RLS estrito por `usuario_id` (`current_app_user_id()`) e fallback Cloud Vault monitorado no Validador n8n (**24 Tabelas**).
+- **Motor Financeiro, Patrimonial & Tributário (`personalWealthEngine.ts` + `PersonalWealthView.tsx`)**:
+  - **Ponte do Líquido Real:** Apura Receita Bruta das Aulas − Despesas Operacionais − Provisão INSS/Carnê-Leão e permite transferir o líquido livre para o orçamento pessoal sem bitributar (`REPASSE_AULAS`).
+  - **Patrimônio & Simulador:** Carteira de curto/médio/longo prazo (CDB, LCI/LCA isento, Tesouro, Ações B3, FIIs, PGBL/VGBL e Bens) com código RFB e simulador descontando IR regressivo.
+  - **IRPF 2026 (Lei nº 15.270/2025):** Isenção até R$ 5.000/mês (R$ 60 mil/ano), fórmula redutora até R$ 7.350/mês (R$ 88,2 mil/ano), comparativo Completa vs Simplificada, matriz dos 7 índices de obrigatoriedade RFB ("Preciso declarar / procurar contador?"), Kit Contador PDF e 3 CSVs.
+  - **Declaração de Trabalho Autônomo (PDF A4):** Gera declaração formal com Registro DETRAN, categorias CNH habilitadas, principal fonte de renda, ganho médio mensal bruto (em R$ e por extenso) e tabela mensal apurada.

@@ -104,6 +104,13 @@ export const ALL_SYSTEM_MODULES: SystemModule[] = [
     descricao: 'Cronômetro de aula com check-in/check-out, rota GPS no Google Maps, verificação de hardware anti-falha e relatório por aluno.',
     badge: 'NOVO'
   },
+  {
+    id: 'PERSONAL_WEALTH',
+    nome: 'Administração Pessoal, Patrimonial & IRPF 2026',
+    categoria: 'ESTRATEGICO',
+    descricao: 'Gestão de rendas e despesas pessoais a partir do líquido das aulas, aplicações (curto/longo prazo e ações), IRPF 2026 (Lei 15.270/2025) e Declaração de Autônomo em PDF.',
+    badge: 'NOVO'
+  },
 
   // CFC Enterprise
   {
@@ -219,7 +226,8 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
       'FINANCE_RECEIPTS',
       'WHATSAPP',
       'REPORTS',
-      'LESSON_CHECKIN_GPS'
+      'LESSON_CHECKIN_GPS',
+      'PERSONAL_WEALTH'
     ],
     destaques: [
       'Alunos ILIMITADOS',
@@ -269,6 +277,8 @@ function notifySaaSPlansUpdated(): void {
 const STORAGE_KEY_PLANS = 'agd_saas_custom_plans_v1';
 const CHECKIN_GPS_ROLLOUT_KEY = 'agd_checkin_gps_released_v1';
 const CHECKIN_GPS_RELEASE_ISO = '2026-11-19T23:00:00.000Z';
+const PERSONAL_WEALTH_ROLLOUT_KEY = 'agd_personal_wealth_released_v1';
+const PERSONAL_WEALTH_RELEASE_ISO = '2026-12-14T23:59:59.000Z';
 const PRICING_UNLIMITED_ROLLOUT_ISO = '2026-12-06T22:00:00.000Z';
 
 function normalizePlanForCurrentPricing(plan: SaaSPlanDefinition): SaaSPlanDefinition {
@@ -293,6 +303,17 @@ function ensureCheckinModuleInPlan(plan: SaaSPlanDefinition): SaaSPlanDefinition
   return {
     ...plan,
     modulosPermitidos: [...plan.modulosPermitidos, 'LESSON_CHECKIN_GPS']
+  };
+}
+
+function ensurePersonalWealthInPlan(plan: SaaSPlanDefinition): SaaSPlanDefinition {
+  if (!plan || (plan.id !== 'AVANCADO' && plan.id !== 'MASTER')) return plan;
+  if (!Array.isArray(plan.modulosPermitidos) || plan.modulosPermitidos.includes('PERSONAL_WEALTH')) {
+    return plan;
+  }
+  return {
+    ...plan,
+    modulosPermitidos: [...plan.modulosPermitidos, 'PERSONAL_WEALTH']
   };
 }
 
@@ -345,10 +366,22 @@ export function getSaaSPlans(): Record<string, SaaSPlanDefinition> {
         localStorage.setItem(STORAGE_KEY_PLANS, JSON.stringify(merged));
         localStorage.setItem(CHECKIN_GPS_ROLLOUT_KEY, '1');
       }
+      if (!localStorage.getItem(PERSONAL_WEALTH_ROLLOUT_KEY)) {
+        for (const planId of ['AVANCADO', 'MASTER']) {
+          if (merged[planId]) {
+            merged[planId] = ensurePersonalWealthInPlan(merged[planId]);
+          }
+        }
+        localStorage.setItem(STORAGE_KEY_PLANS, JSON.stringify(merged));
+        localStorage.setItem(PERSONAL_WEALTH_ROLLOUT_KEY, '1');
+      }
       return merged;
     }
     if (!localStorage.getItem(CHECKIN_GPS_ROLLOUT_KEY)) {
       localStorage.setItem(CHECKIN_GPS_ROLLOUT_KEY, '1');
+    }
+    if (!localStorage.getItem(PERSONAL_WEALTH_ROLLOUT_KEY)) {
+      localStorage.setItem(PERSONAL_WEALTH_ROLLOUT_KEY, '1');
     }
   } catch (e) {
     console.warn('Erro ao ler planos customizados', e);
@@ -365,6 +398,7 @@ export async function saveSaaSPlan(planId: string, planDef: SaaSPlanDefinition):
   const previous = localStorage.getItem(STORAGE_KEY_PLANS);
   const next = JSON.stringify(plans);
   localStorage.setItem(CHECKIN_GPS_ROLLOUT_KEY, '1');
+  localStorage.setItem(PERSONAL_WEALTH_ROLLOUT_KEY, '1');
   localStorage.setItem(STORAGE_KEY_PLANS, next);
   localStorage.setItem('agd_pending_saas_' + planId, updated.atualizadoEm);
   recordDataChange(STORAGE_KEY_PLANS, previous, next);
@@ -396,7 +430,11 @@ export async function syncSaaSPlans(): Promise<void> {
         (parsedPlan.atualizadoEm || '') < CHECKIN_GPS_RELEASE_ISO
           ? ensureCheckinModuleInPlan(parsedPlan)
           : parsedPlan;
-      const normalizedPlan = normalizePlanForCurrentPricing(withCheckin);
+      const withPersonal =
+        (withCheckin.atualizadoEm || '') < PERSONAL_WEALTH_RELEASE_ISO
+          ? ensurePersonalWealthInPlan(withCheckin)
+          : withCheckin;
+      const normalizedPlan = normalizePlanForCurrentPricing(withPersonal);
       if (
         !localStorage.getItem('agd_pending_saas_' + normalizedPlan.id) &&
         (!plans[normalizedPlan.id].atualizadoEm || (normalizedPlan.atualizadoEm || '') > plans[normalizedPlan.id].atualizadoEm!)
@@ -466,7 +504,7 @@ export function canAccessModule(
   // Se tiver módulos customizados definidos pelo Master, respeita rigorosamente essa lista;
   // caso a lista customizada seja anterior ao módulo LESSON_CHECKIN_GPS, herda a liberação do plano ativo.
   if (org.modulosCustomizados && Array.isArray(org.modulosCustomizados) && org.modulosCustomizados.length > 0) {
-    if (moduleId === 'LESSON_CHECKIN_GPS' && !org.modulosCustomizados.includes(moduleId)) {
+    if ((moduleId === 'LESSON_CHECKIN_GPS' || moduleId === 'PERSONAL_WEALTH') && !org.modulosCustomizados.includes(moduleId)) {
       return planDef.modulosPermitidos.includes(moduleId);
     }
     return org.modulosCustomizados.includes(moduleId);

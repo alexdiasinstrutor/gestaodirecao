@@ -23,7 +23,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Plus,
-  ChevronUp
+  ChevronUp,
+  Wallet
 } from 'lucide-react';
 import { db, initDatabase, syncFromSupabase } from './lib/storage';
 import { authService } from './lib/authService';
@@ -46,6 +47,7 @@ import { InstructorGeoDemandView } from './components/instructor/InstructorGeoDe
 import { VehiclesView } from './components/instructor/VehiclesView';
 import { FinanceView } from './components/instructor/FinanceView';
 import { FinancialHealthView } from './components/instructor/FinancialHealthView';
+import { PersonalWealthView } from './components/instructor/PersonalWealthView';
 import { StudentsView } from './components/instructor/StudentsView';
 import { ScheduleView } from './components/instructor/ScheduleView';
 import { WhatsAppRemindersView } from './components/instructor/WhatsAppRemindersView';
@@ -555,6 +557,7 @@ export default function App() {
     { id: 'WHATSAPP', label: 'Cobrança & PIX', shortLabel: 'Cobrar/PIX', icon: MessageSquare, moduleId: 'WHATSAPP', essential: true },
     { id: 'FINANCE', label: 'Finanças & DRE', shortLabel: 'Finanças', icon: DollarSign, moduleId: 'FINANCE_RECEIVABLES', essential: false },
     { id: 'FINANCIAL_HEALTH', label: 'Saúde Financeira', shortLabel: 'Saúde', icon: HeartPulse, moduleId: 'FINANCIAL_HEALTH', essential: false },
+    { id: 'PERSONAL_WEALTH', label: 'Gestão Pessoal & IRPF', shortLabel: 'Vida Pessoal', icon: Wallet, moduleId: 'PERSONAL_WEALTH', essential: false },
     { id: 'REPORTS', label: 'Relatórios Automáticos', shortLabel: 'Relatórios', icon: FileText, moduleId: 'REPORTS', essential: false },
     ...(isSuperAdmin ? [{ id: 'ADMIN', label: 'Console Master', shortLabel: 'Master', icon: Shield, moduleId: 'ADMIN', essential: true }] : [])
   ].filter((item) => item.id === 'ADMIN' || item.id === 'PARTNER_NETWORK' || canAccessModule(currentOrg, item.moduleId, currentUser));
@@ -780,6 +783,10 @@ export default function App() {
                 onNavigateToFinanceTab={() => setActiveTab('FINANCE')}
                 onNavigateTab={(tab) => setActiveTab(tab)}
               />
+            )}
+
+            {activeTab === 'PERSONAL_WEALTH' && (
+              <PersonalWealthView currentOrg={currentOrg!} currentUser={currentUser} />
             )}
 
             {activeTab === 'STUDENTS' && (

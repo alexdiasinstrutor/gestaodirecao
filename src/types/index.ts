@@ -644,3 +644,116 @@ export interface SavedLessonAttendanceReceipt {
 }
 
 
+export type PersonalIncomeIrpfClass =
+  | 'REPASSE_AULAS'
+  | 'TRIBUTAVEL'
+  | 'ISENTO'
+  | 'EXCLUSIVO_FONTE';
+
+export interface PersonalIncome {
+  id: string;
+  organizacaoId: string;
+  usuarioId: string;
+  titulo: string;
+  categoria: string;
+  classificacaoIrpf: PersonalIncomeIrpfClass;
+  origemNome?: string;
+  origemCpfCnpj?: string;
+  valorCentavos: number;
+  dataRecebimento: string; // YYYY-MM-DD
+  recorrente?: boolean;
+  observacoes?: string;
+  criadoEm?: string;
+  atualizadoEm?: string;
+}
+
+export type PersonalExpenseDeductionType =
+  | 'NAO_DEDUTIVEL'
+  | 'SAUDE'
+  | 'INSTRUCAO'
+  | 'PREVIDENCIA_OFICIAL'
+  | 'PGBL'
+  | 'PENSAO_JUDICIAL';
+
+export interface PersonalExpense {
+  id: string;
+  organizacaoId: string;
+  usuarioId: string;
+  descricao: string;
+  categoria: string;
+  natureza: 'FIXA' | 'VARIAVEL' | 'PATRIMONIAL';
+  dedutivelIrpf: PersonalExpenseDeductionType;
+  beneficiarioNome?: string;
+  beneficiarioCpfCnpj?: string;
+  dependenteCpf?: string;
+  valorCentavos: number;
+  dataVencimento: string; // YYYY-MM-DD
+  dataPagamento?: string; // YYYY-MM-DD
+  status: 'PAGA' | 'PENDENTE';
+  formaPagamento?: string;
+  recorrente?: boolean;
+  observacoes?: string;
+  criadoEm?: string;
+  atualizadoEm?: string;
+}
+
+export type PersonalAssetClass =
+  | 'RESERVA_LIQUIDEZ'
+  | 'RENDA_FIXA'
+  | 'LCI_LCA_ISENTO'
+  | 'TESOURO_DIRETO'
+  | 'ACOES_BR'
+  | 'FIIS'
+  | 'PREVIDENCIA_PGBL'
+  | 'PREVIDENCIA_VGBL'
+  | 'IMOVEL_VEICULO_BEM';
+
+export interface PersonalPortfolioAsset {
+  id: string;
+  organizacaoId: string;
+  usuarioId: string;
+  nome: string;
+  classe: PersonalAssetClass;
+  horizonte: 'CURTO_PRAZO' | 'MEDIO_PRAZO' | 'LONGO_PRAZO';
+  instituicaoNome?: string;
+  instituicaoCnpj?: string;
+  codigoAtivo?: string;
+  grupoRfb?: string;
+  codigoRfb?: string;
+  custoAquisicaoCentavos: number;
+  saldo3112AnteriorCentavos: number;
+  valorAtualCentavos: number;
+  aporteMensalPlanejadoCentavos?: number;
+  taxaAnualEstimada?: number;
+  proventosAnoCentavos?: number;
+  vendasAnoCentavos?: number;
+  vendasMesAcima20k?: boolean;
+  observacoes?: string;
+  criadoEm?: string;
+  atualizadoEm?: string;
+}
+
+export interface PersonalTaxDependent {
+  id: string;
+  nome: string;
+  cpf: string;
+  dataNascimento: string; // YYYY-MM-DD
+  relacao: 'FILHO_ENTEADO' | 'CONJUGE' | 'PAIS_AVOS' | 'OUTRO';
+}
+
+export interface PersonalTaxProfile {
+  id: string;
+  organizacaoId: string;
+  usuarioId: string;
+  anoCalendario: number;
+  dependentes: PersonalTaxDependent[];
+  inssAutonomoPagoAnoCentavos: number;
+  aliquotaInssSugerida: number;
+  percentualMetaInvestimento: number;
+  possuiGanhoCapitalBens: boolean;
+  possuiAtividadeRural: boolean;
+  registroDetran?: string;
+  categoriasCnhHabilitadas?: string;
+  observacoesContador?: string;
+  atualizadoEm?: string;
+}

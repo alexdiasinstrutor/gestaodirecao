@@ -18,6 +18,7 @@ import {
   AuditLog, WhatsAppReminderLog, StudentTransferHistory,
   DiscountCoupon, CouponRedemption, StudentPackageContract,
   LessonCheckinRecord,
+  PersonalIncome, PersonalExpense, PersonalPortfolioAsset, PersonalTaxProfile,
 } from '../types';
 
 // ─── Helpers de mapeamento: TypeScript camelCase → SQL snake_case ───────────
@@ -770,6 +771,10 @@ const VAULT_TABLES = new Set([
   'audit_logs',
   'whatsapp_logs',
   'student_transfers',
+  'personal_incomes',
+  'personal_expenses',
+  'personal_portfolio_assets',
+  'personal_tax_profiles',
 ]);
 
 function isVaultSafeError(table: string, error: { code?: string; message?: string } | null | undefined): boolean {
@@ -1967,6 +1972,206 @@ export const supabaseAdapter = {
     } catch (e) {
       console.error('[Supabase] Erro ao limpar tabelas no Supabase:', e);
     }
+  },
+
+  // Administração Pessoal, Patrimonial & IRPF 2026
+  async getPersonalIncomes(userId?: string): Promise<PersonalIncome[]> {
+    return supabaseSelect(
+      'personal_incomes',
+      (r: any): PersonalIncome => ({
+        id: r.id,
+        organizacaoId: r.organizacao_id,
+        usuarioId: r.usuario_id,
+        titulo: r.titulo,
+        categoria: r.categoria,
+        classificacaoIrpf: r.classificacao_irpf || 'TRIBUTAVEL',
+        origemNome: r.origem_nome || undefined,
+        origemCpfCnpj: r.origem_cpf_cnpj || undefined,
+        valorCentavos: Number(r.valor_centavos || 0),
+        dataRecebimento: r.data_recebimento,
+        recorrente: Boolean(r.recorrente),
+        observacoes: r.observacoes || undefined,
+        criadoEm: r.criado_em,
+        atualizadoEm: r.atualizado_em,
+      }),
+      userId ? { usuario_id: userId } : undefined
+    );
+  },
+  async savePersonalIncome(inc: PersonalIncome): Promise<void> {
+    await supabaseUpsert('personal_incomes', {
+      id: inc.id,
+      organizacao_id: inc.organizacaoId,
+      usuario_id: inc.usuarioId,
+      titulo: inc.titulo,
+      categoria: inc.categoria,
+      classificacao_irpf: inc.classificacaoIrpf,
+      origem_nome: inc.origemNome || null,
+      origem_cpf_cnpj: inc.origemCpfCnpj || null,
+      valor_centavos: Math.round(Number(inc.valorCentavos) || 0),
+      data_recebimento: inc.dataRecebimento,
+      recorrente: Boolean(inc.recorrente),
+      observacoes: inc.observacoes || null,
+      criado_em: inc.criadoEm || new Date().toISOString(),
+      atualizado_em: inc.atualizadoEm || new Date().toISOString(),
+    });
+  },
+  async deletePersonalIncome(id: string): Promise<void> {
+    await supabaseDelete('personal_incomes', id);
+  },
+
+  async getPersonalExpenses(userId?: string): Promise<PersonalExpense[]> {
+    return supabaseSelect(
+      'personal_expenses',
+      (r: any): PersonalExpense => ({
+        id: r.id,
+        organizacaoId: r.organizacao_id,
+        usuarioId: r.usuario_id,
+        descricao: r.descricao,
+        categoria: r.categoria,
+        natureza: r.natureza || 'VARIAVEL',
+        dedutivelIrpf: r.dedutivel_irpf || 'NAO_DEDUTIVEL',
+        beneficiarioNome: r.beneficiario_nome || undefined,
+        beneficiarioCpfCnpj: r.beneficiario_cpf_cnpj || undefined,
+        dependenteCpf: r.dependente_cpf || undefined,
+        valorCentavos: Number(r.valor_centavos || 0),
+        dataVencimento: r.data_vencimento,
+        dataPagamento: r.data_pagamento || undefined,
+        status: r.status || 'PAGA',
+        formaPagamento: r.forma_pagamento || 'PIX',
+        recorrente: Boolean(r.recorrente),
+        observacoes: r.observacoes || undefined,
+        criadoEm: r.criado_em,
+        atualizadoEm: r.atualizado_em,
+      }),
+      userId ? { usuario_id: userId } : undefined
+    );
+  },
+  async savePersonalExpense(exp: PersonalExpense): Promise<void> {
+    await supabaseUpsert('personal_expenses', {
+      id: exp.id,
+      organizacao_id: exp.organizacaoId,
+      usuario_id: exp.usuarioId,
+      descricao: exp.descricao,
+      categoria: exp.categoria,
+      natureza: exp.natureza,
+      dedutivel_irpf: exp.dedutivelIrpf,
+      beneficiario_nome: exp.beneficiarioNome || null,
+      beneficiario_cpf_cnpj: exp.beneficiarioCpfCnpj || null,
+      dependente_cpf: exp.dependenteCpf || null,
+      valor_centavos: Math.round(Number(exp.valorCentavos) || 0),
+      data_vencimento: exp.dataVencimento,
+      data_pagamento: exp.dataPagamento || null,
+      status: exp.status,
+      forma_pagamento: exp.formaPagamento || 'PIX',
+      recorrente: Boolean(exp.recorrente),
+      observacoes: exp.observacoes || null,
+      criado_em: exp.criadoEm || new Date().toISOString(),
+      atualizado_em: exp.atualizadoEm || new Date().toISOString(),
+    });
+  },
+  async deletePersonalExpense(id: string): Promise<void> {
+    await supabaseDelete('personal_expenses', id);
+  },
+
+  async getPersonalAssets(userId?: string): Promise<PersonalPortfolioAsset[]> {
+    return supabaseSelect(
+      'personal_portfolio_assets',
+      (r: any): PersonalPortfolioAsset => ({
+        id: r.id,
+        organizacaoId: r.organizacao_id,
+        usuarioId: r.usuario_id,
+        nome: r.nome,
+        classe: r.classe || 'RESERVA_LIQUIDEZ',
+        horizonte: r.horizonte || 'LONGO_PRAZO',
+        instituicaoNome: r.instituicao_nome || undefined,
+        instituicaoCnpj: r.instituicao_cnpj || undefined,
+        codigoAtivo: r.codigo_ativo || undefined,
+        grupoRfb: r.grupo_rfb || '04',
+        codigoRfb: r.codigo_rfb || '02',
+        custoAquisicaoCentavos: Number(r.custo_aquisicao_centavos || 0),
+        saldo3112AnteriorCentavos: Number(r.saldo_31_12_anterior_centavos || 0),
+        valorAtualCentavos: Number(r.valor_atual_centavos || 0),
+        aporteMensalPlanejadoCentavos: Number(r.aporte_mensal_planejado_centavos || 0),
+        taxaAnualEstimada: r.taxa_anual_estimada !== undefined ? Number(r.taxa_anual_estimada) : 11,
+        proventosAnoCentavos: Number(r.proventos_ano_centavos || 0),
+        vendasAnoCentavos: Number(r.vendas_ano_centavos || 0),
+        vendasMesAcima20k: Boolean(r.vendas_mes_acima_20k),
+        observacoes: r.observacoes || undefined,
+        criadoEm: r.criado_em,
+        atualizadoEm: r.atualizado_em,
+      }),
+      userId ? { usuario_id: userId } : undefined
+    );
+  },
+  async savePersonalAsset(asset: PersonalPortfolioAsset): Promise<void> {
+    await supabaseUpsert('personal_portfolio_assets', {
+      id: asset.id,
+      organizacao_id: asset.organizacaoId,
+      usuario_id: asset.usuarioId,
+      nome: asset.nome,
+      classe: asset.classe,
+      horizonte: asset.horizonte,
+      instituicao_nome: asset.instituicaoNome || null,
+      instituicao_cnpj: asset.instituicaoCnpj || null,
+      codigo_ativo: asset.codigoAtivo || null,
+      grupo_rfb: asset.grupoRfb || '04',
+      codigo_rfb: asset.codigoRfb || '02',
+      custo_aquisicao_centavos: Math.round(Number(asset.custoAquisicaoCentavos) || 0),
+      saldo_31_12_anterior_centavos: Math.round(Number(asset.saldo3112AnteriorCentavos) || 0),
+      valor_atual_centavos: Math.round(Number(asset.valorAtualCentavos) || 0),
+      aporte_mensal_planejado_centavos: Math.round(Number(asset.aporteMensalPlanejadoCentavos) || 0),
+      taxa_anual_estimada: Number(asset.taxaAnualEstimada ?? 11),
+      proventos_ano_centavos: Math.round(Number(asset.proventosAnoCentavos) || 0),
+      vendas_ano_centavos: Math.round(Number(asset.vendasAnoCentavos) || 0),
+      vendas_mes_acima_20k: Boolean(asset.vendasMesAcima20k),
+      observacoes: asset.observacoes || null,
+      criado_em: asset.criadoEm || new Date().toISOString(),
+      atualizado_em: asset.atualizadoEm || new Date().toISOString(),
+    });
+  },
+  async deletePersonalAsset(id: string): Promise<void> {
+    await supabaseDelete('personal_portfolio_assets', id);
+  },
+
+  async getPersonalTaxProfiles(userId?: string): Promise<PersonalTaxProfile[]> {
+    return supabaseSelect(
+      'personal_tax_profiles',
+      (r: any): PersonalTaxProfile => ({
+        id: r.id,
+        organizacaoId: r.organizacao_id,
+        usuarioId: r.usuario_id,
+        anoCalendario: Number(r.ano_calendario || 2026),
+        dependentes: Array.isArray(r.dependentes) ? r.dependentes : [],
+        inssAutonomoPagoAnoCentavos: Number(r.inss_autonomo_pago_ano_centavos || 0),
+        aliquotaInssSugerida: Number(r.aliquota_inss_sugerida ?? 11),
+        percentualMetaInvestimento: Number(r.percentual_meta_investimento ?? 20),
+        possuiGanhoCapitalBens: Boolean(r.possui_ganho_capital_bens),
+        possuiAtividadeRural: Boolean(r.possui_atividade_rural),
+        registroDetran: r.registro_detran || undefined,
+        categoriasCnhHabilitadas: r.categorias_cnh_habilitadas || 'B',
+        observacoesContador: r.observacoes_contador || undefined,
+        atualizadoEm: r.atualizado_em,
+      }),
+      userId ? { usuario_id: userId } : undefined
+    );
+  },
+  async savePersonalTaxProfile(profile: PersonalTaxProfile): Promise<void> {
+    await supabaseUpsert('personal_tax_profiles', {
+      id: profile.id,
+      organizacao_id: profile.organizacaoId,
+      usuario_id: profile.usuarioId,
+      ano_calendario: profile.anoCalendario || 2026,
+      dependentes: Array.isArray(profile.dependentes) ? profile.dependentes : [],
+      inss_autonomo_pago_ano_centavos: Math.round(Number(profile.inssAutonomoPagoAnoCentavos) || 0),
+      aliquota_inss_sugerida: Number(profile.aliquotaInssSugerida ?? 11),
+      percentual_meta_investimento: Number(profile.percentualMetaInvestimento ?? 20),
+      possui_ganho_capital_bens: Boolean(profile.possuiGanhoCapitalBens),
+      possui_atividade_rural: Boolean(profile.possuiAtividadeRural),
+      registro_detran: profile.registroDetran || null,
+      categorias_cnh_habilitadas: profile.categoriasCnhHabilitadas || 'B',
+      observacoes_contador: profile.observacoesContador || null,
+      atualizado_em: profile.atualizadoEm || new Date().toISOString(),
+    });
   },
 };
 

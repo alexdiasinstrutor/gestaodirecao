@@ -28,9 +28,10 @@ type NodeStatus = 'IDLE' | 'RUNNING' | 'OK' | 'RLS' | 'WARNING' | 'ERROR';
 interface TableProbeSpec {
   table: string;
   label: string;
-  category: 'CORE' | 'OPERACAO' | 'FINANCEIRO' | 'SISTEMA' | 'JURIDICO';
+  category: 'CORE' | 'OPERACAO' | 'FINANCEIRO' | 'SISTEMA' | 'JURIDICO' | 'PESSOAL';
   localKey?: string;
   isLegal?: boolean;
+  optionalMigration?: string;
   expectedColumns?: string[];
 }
 
@@ -205,6 +206,38 @@ const TABLE_SPECS: TableProbeSpec[] = [
     category: 'JURIDICO',
     isLegal: true,
     expectedColumns: ['id', 'contract_version_id', 'accepted_at']
+  },
+  {
+    table: 'personal_incomes',
+    label: 'Rendas Pessoais',
+    category: 'PESSOAL',
+    localKey: 'agd_personal_incomes_v1',
+    optionalMigration: '202612140001_personal_wealth_irpf_module.sql',
+    expectedColumns: ['id', 'organizacao_id', 'usuario_id', 'titulo', 'classificacao_irpf', 'valor_centavos', 'data_recebimento']
+  },
+  {
+    table: 'personal_expenses',
+    label: 'Despesas Pessoais',
+    category: 'PESSOAL',
+    localKey: 'agd_personal_expenses_v1',
+    optionalMigration: '202612140001_personal_wealth_irpf_module.sql',
+    expectedColumns: ['id', 'organizacao_id', 'usuario_id', 'descricao', 'categoria', 'dedutivel_irpf', 'valor_centavos', 'status']
+  },
+  {
+    table: 'personal_portfolio_assets',
+    label: 'Patrimônio & Aplicações',
+    category: 'PESSOAL',
+    localKey: 'agd_personal_assets_v1',
+    optionalMigration: '202612140001_personal_wealth_irpf_module.sql',
+    expectedColumns: ['id', 'organizacao_id', 'usuario_id', 'nome', 'classe', 'valor_atual_centavos']
+  },
+  {
+    table: 'personal_tax_profiles',
+    label: 'Perfil Fiscal IRPF',
+    category: 'PESSOAL',
+    localKey: 'agd_personal_tax_profiles_v1',
+    optionalMigration: '202612140001_personal_wealth_irpf_module.sql',
+    expectedColumns: ['id', 'organizacao_id', 'usuario_id', 'ano_calendario', 'dependentes']
   }
 ];
 
@@ -347,6 +380,18 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
         message: outboxReason
           ? `${res.message} Motivo do banco: ${outboxReason.slice(spec.table.length + 1).trim()}`
           : res.message
+      };
+    }
+    if (res.missingTable && spec.optionalMigration) {
+      return {
+        ...spec,
+        status: 'WARNING',
+        latencyMs: res.latencyMs,
+        remoteCount: 0,
+        localCount,
+        outboxPendingCount: res.outboxPendingCount,
+        missingColumns: [],
+        message: `Operando via Cloud Vault resiliente (execute a migração ${spec.optionalMigration} no SQL Editor para ativar tabela nativa).`
       };
     }
     return {
@@ -570,7 +615,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
                 Fluxo de Validação de Conexões & Tabelas (estilo n8n)
               </h4>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                20 Tabelas · Live Pipeline
+                {TABLE_SPECS.length} Tabelas · Live Pipeline
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -770,7 +815,7 @@ export const SupabaseFlowTester: React.FC<SupabaseFlowTesterProps> = ({
         {/* ESTÁGIO 3: Grid de Nós das 20 Tabelas */}
         {visibleTables.length === 0 ? (
           <div className="p-6 text-center rounded-xl border border-slate-800 bg-slate-900/60 text-xs text-slate-400">
-            Nenhum alerta ou erro encontrado nas 20 tabelas monitoradas.
+            Nenhum alerta ou erro encontrado nas {tableNodes.length} tabelas monitoradas.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
