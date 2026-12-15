@@ -19,11 +19,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ALUNO: {
     id: 'ALUNO',
     title: 'Manual do Aluno',
-    subtitle: 'Guia Completo do Portal do Aluno — v9.2',
+    subtitle: 'Guia Completo do Portal do Aluno — v9.3',
     audience: 'Perfil Aluno',
     description:
-      'Cobre 100% do Portal do Aluno v9.2: nova Dashboard com Próxima Aula e 4 KPIs, abas segmentadas, agendamento/remarcação (regra 24h), check-in GPS, recibos de aula em PDF, notas DETRAN, avaliação do instrutor (1–5★), pagamentos PIX/cupom, paginação padronizada e PWA.',
-    pages: 26,
+      'Cobre 100% do Portal do Aluno v9.3: Dashboard com Próxima Aula e 4 KPIs, novo padrão de cores na Agenda (Verde/Vermelho Claro/Vermelho), Check-in GPS com Modo Teste (Não Abater Aula), recuperação CPF+E-mail, Alterar Minha Senha, recibos PDF, notas DETRAN, avaliação (1–5★), PIX/cupom e PWA.',
+    pages: 29,
     fileName: 'Manual_do_Aluno_GestaoAD.pdf',
     url: '/manuais/Manual_do_Aluno_GestaoAD.pdf',
     accent: 'emerald',
@@ -36,11 +36,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   INSTRUTOR: {
     id: 'INSTRUTOR',
     title: 'Manual do Instrutor / CFC',
-    subtitle: 'Guia Operacional, Pedagógico, Financeiro e Fiscal — v9.2',
+    subtitle: 'Guia Operacional, Financeiro, Patrimonial & IRPF 2026 — v9.3',
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
-      'Cobre todos os módulos da barra lateral retrátil: Painel Geral, Agenda, Alunos, Check-in GPS, Veículos, Mapa, Cobrança PIX, Finanças/DRE/Despesas (edição preservando data + tipos por categoria), IRPF/Carnê-Leão com filtros, Programa de Parceiros & Comissões (10% e 50.000 pts), paginação global e Recibos em PDF.',
-    pages: 39,
+      'Cobre todos os módulos da barra lateral: Painel Geral, Agenda (novas cores), Alunos (edição/exclusão de planos contratados), Check-in GPS avulso, Veículos, Mapa, Cobrança PIX (edição/exclusão de títulos), Finanças/DRE/Despesas, Parceiros (10% e 50k pts) e o novo módulo Gestão Pessoal & IRPF 2026 (Lei 15.270/2025, 7 índices RFB, Kit Contador e Declaração de Autônomo PDF).',
+    pages: 48,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',
@@ -53,11 +53,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ADMIN: {
     id: 'ADMIN',
     title: 'Manual do Administrador Master',
-    subtitle: 'Governança SaaS Multi-Tenant, Parceiros e Segurança — v9.2',
+    subtitle: 'Governança SaaS Multi-Tenant, Parceiros e Segurança — v9.3',
     audience: 'Perfil Administrador Master',
     description:
-      'Cobre todas as abas do Console Master (Organizações, Parceiros/Comissões/Recibo PDF, Denúncias Jurídicas, Avaliações & Depoimentos, Planos, Cupons, Equipe Master, Supabase Live, Validador n8n e Backups), Auditar Perfil por busca, menu lateral retrátil, paginação global, Dossiê Técnico e LGPD.',
-    pages: 25,
+      'Cobre todas as abas do Console Master (Verificador, Instrutores, Parceiros/Comissões/Recibo PDF, Denúncias Jurídicas, Avaliações & Depoimentos, Planos SaaS com Gestão Pessoal & IRPF, Cupons, Equipe Master, Supabase Live, Validador n8n 24 Tabelas com Validar Tabela/Limpar Fila e Backups), Auditar Perfil, Alterar Minha Senha, Dossiê e LGPD.',
+    pages: 28,
     fileName: 'Manual_do_Administrador_GestaoAD.pdf',
     url: '/manuais/Manual_do_Administrador_GestaoAD.pdf',
     accent: 'purple',

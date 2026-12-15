@@ -1819,3 +1819,13 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - **Patrimônio & Simulador:** Carteira de curto/médio/longo prazo (CDB, LCI/LCA isento, Tesouro, Ações B3, FIIs, PGBL/VGBL e Bens) com código RFB e simulador descontando IR regressivo.
   - **IRPF 2026 (Lei nº 15.270/2025):** Isenção até R$ 5.000/mês (R$ 60 mil/ano), fórmula redutora até R$ 7.350/mês (R$ 88,2 mil/ano), comparativo Completa vs Simplificada, matriz dos 7 índices de obrigatoriedade RFB ("Preciso declarar / procurar contador?"), Kit Contador PDF e 3 CSVs.
   - **Declaração de Trabalho Autônomo (PDF A4):** Gera declaração formal com Registro DETRAN, categorias CNH habilitadas, principal fonte de renda, ganho médio mensal bruto (em R$ e por extenso) e tabela mensal apurada.
+
+## Atualização dos 3 Manuais Ilustrados 300+ DPI (v9.3), Confirmação das 24 Tabelas Supabase e Backup Google Drive — 14/12/2026
+
+- **Banco de Dados Supabase (24/24 Tabelas Ativas):** Confirmada a execução em produção da migração `supabase/migrations/202612140001_personal_wealth_irpf_module.sql`, ativando nativamente as 4 tabelas do módulo pessoal (`personal_incomes`, `personal_expenses`, `personal_portfolio_assets`, `personal_tax_profiles`) com RLS estrito por `usuario_id`.
+- **Manuais Oficiais Ilustrados (300+ DPI, Sumário e Índice Remissivo A–Z clicáveis em `manuais/` e `public/manuais/`):**
+  - `Manual_do_Aluno_GestaoAD.pdf` (**29 páginas**): atualizado com recuperação por CPF + E-mail, `Alterar Minha Senha`, novo padrão de cores da Agenda (Verde / Vermelho Claro / Vermelho) e Check-in GPS sem agendamento em Modo Teste (`Não Abater Aula`).
+  - `Manual_do_Instrutor_GestaoAD.pdf` (**48 páginas**): atualizado com cores da Agenda, Check-in GPS avulso (A–Z), edição/exclusão de Plano Contratado do aluno, edição/exclusão de Cobranças e Capítulo 15 dedicado ao novo módulo **Gestão Pessoal, Patrimônio, IRPF 2026 (Lei nº 15.270/2025) & Declaração de Trabalho Autônomo em PDF**.
+  - `Manual_do_Administrador_GestaoAD.pdf` (**28 páginas**): atualizado com aba/modais renomeados para **Instrutores**, `Alterar Minha Senha`, liberação de `PERSONAL_WEALTH` nos planos **Avançado** e **Master**, e Validador n8n cobrindo as **24 Tabelas PostgreSQL** com botões individuais `Validar Tabela` e `Limpar Fila`.
+- **Sincronia de Conhecimento Interno (`systemManuals.ts` e `inAppTurboKnowledge.ts`):** Atualizados metadados, contagens exatas de páginas (v9.3) e respostas do Turbo AD interno para o módulo `PERSONAL_WEALTH` e edição de planos/cobranças, preservando `siteChatbotKnowledge.ts` 100% livre de links de manuais internos.
+- **Backup Google Drive:** Espelhamento limpo do projeto e pacote compactado datado v9.3 + cópia dedicada dos 3 manuais em `G:\My Drive\Alexdiasinstrutor\`.

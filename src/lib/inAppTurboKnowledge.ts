@@ -149,7 +149,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['cadastrar aluno', 'link de convite', 'ficha do aluno', 'pacote adicional', 'aulas avulsas'],
     keywords: ['aluno', 'alunos', 'convite', 'codigo', 'ficha', 'avulsa', 'avulsas', 'matricula'],
     text:
-      'Em "Alunos", envie o link/código de convite pelo WhatsApp para o aluno se cadastrar grátis. Na Ficha do Aluno você edita notas das 8 habilidades, adiciona novos pacotes ou aulas avulsas e emite o Comprovante de Aula Prática em PDF.',
+      'Em "Alunos", envie o link/código de convite pelo WhatsApp para o aluno se cadastrar grátis. Na Ficha do Aluno você edita notas das 8 habilidades, adiciona novos pacotes ou aulas avulsas, edita ou exclui planos contratados (botões "Editar Plano" e "Excluir") e emite o Comprovante de Aula Prática em PDF.',
     navTab: { label: 'Ir para Alunos', tab: 'STUDENTS' },
     suggestions: ['Como emitir recibo em PDF?', 'Como configurar meu PIX?'],
   },
@@ -179,9 +179,19 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['configurar pix', 'emitir recibo', 'assinatura digital', 'dre', 'pacotes', 'cupons'],
     keywords: ['pix', 'recibo', 'assinatura', 'financeiro', 'dre', 'pacote', 'pacotes', 'cupom'],
     text:
-      'Configure sua chave PIX no menu do seu perfil (topo direito) para receber direto na sua conta sem comissão. Em "Finanças & DRE", controle Cobranças, Pagamentos, Despesas, Pacotes/Cupons, IRPF/Carnê-Leão e anexe sua assinatura digital nos recibos em PDF — todas as tabelas contam com filtros e seletor de quantidade por página (10/20/50/100/Todos).',
+      'Configure sua chave PIX no menu do seu perfil (topo direito) para receber direto na sua conta sem comissão. Em "Finanças & DRE", controle Cobranças (com botões "Editar" e "Excluir" protegidos contra alterações abaixo do valor já pago), Pagamentos, Despesas, Pacotes/Cupons, IRPF/Carnê-Leão e anexe sua assinatura digital nos recibos em PDF — todas as tabelas contam com filtros e seletor de quantidade por página (10/20/50/100/Todos).',
     navTab: { label: 'Ir para Finanças & DRE', tab: 'FINANCE' },
     suggestions: ['Como editar despesas e categorias?', 'Como usar o IRPF / Carnê-Leão?'],
+  },
+  {
+    id: 'instrutor_gestao_pessoal_irpf',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: ['gestao pessoal', 'irpf 2026', 'lei 15270', 'declaracao de autonomo', 'trabalho autonomo', 'kit contador', 'patrimonio pessoal', 'liquido das aulas'],
+    keywords: ['pessoal', 'patrimonio', 'aplicacoes', 'acoes', 'irpf', '15270', 'isencao', 'contador', 'declaracao', 'autonomo', 'detran', 'liquido'],
+    text:
+      'O módulo "Gestão Pessoal & IRPF" (habilitado a partir do plano Avançado e no Master) separa sua vida financeira pessoal do caixa das aulas:\n• Visão Geral & Líquido: calcula o líquido real das aulas e transfere para seu orçamento pessoal sem bitributar.\n• Rendas & Despesas Pessoais e Patrimônio & Aplicações: controle despesas dedutíveis, reservas de curto/longo prazo, ações/FIIs e simule rendimentos líquidos.\n• IRPF 2026 (Lei nº 15.270/2025): aplica isenção até R$ 5.000/mês e redutor até R$ 7.350/mês, compara Completa x Simplificada, avalia os 7 índices RFB e gera o Kit Contador (PDF + CSVs).\n• Declaração de Autônomo (PDF): emite declaração oficial com Registro DETRAN, categorias CNH, principal fonte de renda e ganho médio mensal bruto.',
+    navTab: { label: 'Abrir Gestão Pessoal & IRPF', tab: 'PERSONAL_WEALTH' },
+    suggestions: ['Como funciona o IRPF 2026?', 'Abrir Manual do Instrutor'],
   },
   {
     id: 'instrutor_despesas_irpf',
@@ -259,7 +269,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['planos saas', 'verificador de cadastros', 'equipe master', 'go-live', 'supabase live', 'dossie'],
     keywords: ['saas', 'verificador', 'integridade', 'organizacoes', 'orfa', 'master', 'supabase', 'dossie', 'agentes'],
     text:
-      'No Console Master você gerencia: Verificador de Cadastros (integridade, reatribuição e aulas órfãs), Instrutores, Equipe Master & Senhas, Alunos Procurando, Planos SaaS & Módulos, Cupons, Go-Live e Supabase Live — com botão individual "Validar Tabela" nas 20 tabelas e limpeza de fila Outbox. O Dossiê Técnico e os Agentes de Segurança ficam no menu do topo.',
+      'No Console Master você gerencia: Verificador de Cadastros (integridade, reatribuição e aulas órfãs), Instrutores, Equipe Master & Senhas, Alunos Procurando, Planos SaaS & Módulos (incluindo Gestão Pessoal & IRPF nos planos Avançado e Master), Cupons, Go-Live e Supabase Live — com botão individual "Validar Tabela" e "Limpar Fila" nas 24 tabelas. O Dossiê Técnico e os Agentes de Segurança ficam no menu do topo.',
     navTab: { label: 'Abrir Console Master', tab: 'ADMIN_MASTER' },
     suggestions: ['Abrir Manuais do Sistema', 'Como auditar um perfil?'],
   },
