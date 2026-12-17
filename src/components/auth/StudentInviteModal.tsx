@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { X, Send, Copy, Check, MessageSquare, Link, Share2, Sparkles, Mail, Ticket, AlertCircle } from 'lucide-react';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
@@ -25,13 +26,13 @@ export const StudentInviteModal: React.FC<StudentInviteModalProps> = ({
   const fieldId = useId();
   const [copyError, setCopyError] = useState('');
   const [token] = useState(() => `inv_${instructor.id.slice(-6)}_${Date.now().toString(36)}`);
+  useEscapeKey(onClose);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     dialogRef.current?.querySelector<HTMLButtonElement>('[aria-label="Fechar convite"]')?.focus();
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return; }
       if (event.key !== 'Tab') return;
       const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]') || []).filter(el => el.getClientRects().length);
       const first = controls[0], last = controls[controls.length - 1];
@@ -40,7 +41,7 @@ export const StudentInviteModal: React.FC<StudentInviteModalProps> = ({
     };
     document.addEventListener('keydown', keydown);
     return () => { document.body.style.overflow = overflow; document.removeEventListener('keydown', keydown); previous?.focus(); };
-  }, [onClose]);
+  }, []);
   const [copied, setCopied] = useState<boolean>(false);
   const [studentPhone, setStudentPhone] = useState<string>('');
   const [phoneError, setPhoneError] = useState<string>('');

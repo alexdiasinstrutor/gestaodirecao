@@ -120,6 +120,19 @@ async function exerciseInvite(page,output,viewport) {
  const region=page.getByRole('region',{name:'Dados e mensagem do convite',exact:true});
  const link=page.getByLabel('Link Exclusivo com Vínculo do Instrutor',{exact:true});
  const original=await link.inputValue();
+ if (viewport.startsWith('mobile')) {
+   const size = page.viewportSize();
+   for (const input of await dialog.locator('input:not([readonly])').all()) {
+     await input.click();
+     await page.setViewportSize({ width: size.width, height: size.height - 240 });
+     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+     ensure(await input.evaluate(el => el === document.activeElement), 'campo mantém o foco com o teclado aberto: ' + await input.getAttribute('aria-label'));
+     await page.keyboard.type('1');
+     ensure((await input.inputValue()).includes('1'), 'campo recebe digitação após redimensionamento');
+     await input.fill('');
+     await page.setViewportSize(size);
+   }
+ }
  await page.getByLabel('Nome do Aluno (Opcional)',{exact:true}).fill('Aluna de Revisão com Nome Completo');
  ensure(new URL(await link.inputValue()).searchParams.get('convite')===new URL(original).searchParams.get('convite'),'token permanece estável ao editar os dados');
  await page.getByRole('button',{name:'Copiar',exact:true}).click();ensure(await page.evaluate(()=>window.__UI_AUDIT_CLIPBOARD__)===await link.inputValue(),'Copiar copia o link completo');
