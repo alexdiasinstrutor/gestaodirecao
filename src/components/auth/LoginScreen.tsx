@@ -18,7 +18,7 @@ import {
   ExternalLink,
   MapPin
 } from 'lucide-react';
-import { db, syncFromSupabase } from '../../lib/storage';
+import { db, syncAuthUserAndOrgForLogin, syncFromSupabase } from '../../lib/storage';
 import { authService } from '../../lib/authService';
 import { User, Organization, Student } from '../../types';
 import { PasswordRecoveryModal } from './PasswordRecoveryModal';
@@ -263,7 +263,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           setLoading(false);
           return;
         }
-        await syncFromSupabase().catch(() => {});
+        await syncAuthUserAndOrgForLogin().catch(() => {});
+        void syncFromSupabase().catch(() => {});
       }
 
       const user = db.getUserByEmail(normalizedEmail);
@@ -386,12 +387,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           {/* Email / Password Form */}
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700 mb-1">
                 E-mail de Acesso
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input aria-label="E-mail de Acesso"
+                <input
+                  id="login-email"
+                  name="email"
+                  autoComplete="username"
+                  aria-label="E-mail de Acesso"
                   type="email"
                   required
                   value={email}
@@ -404,7 +409,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
                   Senha
                 </label>
                 <button
@@ -417,7 +422,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                <input aria-label="Senha"
+                <input
+                  id="login-password"
+                  name="password"
+                  autoComplete="current-password"
+                  aria-label="Senha"
                   type="password"
                   required
                   value={password}

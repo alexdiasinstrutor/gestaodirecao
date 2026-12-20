@@ -1853,3 +1853,18 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - Navegação em `<nav>` com `aria-current`: grade 2×2 no celular, linha única a partir de `md`, rótulos curtos abaixo de `lg` (nome completo no `title`), truncamento seguro e botão **Modo Normal** em largura total no celular.
   - Novo teste em navegador real `npm run test:student-nav` (`tests/student-portal-nav-responsive.mjs` + `tests/ui/student-portal-nav.*`): Chrome headless via DevTools Protocol, rede externa bloqueada, 7 larguras (320–1440 px) × modo normal/simplificado = **694 verificações** (sobreposição, overflow horizontal, toque ≥ 44 px, rótulos, layout e clique em cada aba). Validado que falha com o CSS anterior.
 - **Validação:** `npm run lint`, `npm run build`, `npm run test:all` e `npm run test:student-nav` aprovados.
+
+## Otimização de Login Instantâneo & Correções da Auditoria Completa — 20/12/2026
+
+- **Login Instantâneo e Sincronização Otimizada (`storage.ts`, `LoginScreen.tsx`, `App.tsx`):**
+  - Eliminadas as **~55 requisições REST pré-login** (com erros `401`) na tela de autenticação: quando não há sessão ativa, `App.tsx` executa apenas `syncPublicBootstrapFromSupabase()` (planos SaaS públicos).
+  - No clique em `"Entrar no Gestão AD"`, `LoginScreen.tsx` executa apenas `syncAuthUserAndOrgForLogin()` (leitura mínima de `users` + `organizations`) para liberar o acesso imediatamente e dispara `syncFromSupabase()` completo em segundo plano, disparando `SUPABASE_SYNCED_EVENT` ao concluir.
+  - Implementado *singleflight* e `skipIfRecentMs` em `syncFromSupabase()` para eliminar a hidratação dupla pós-login, além de limpeza de IDs já removidos em `DELETED_VEHICLES`.
+  - No benchmark E2E com latência simulada de `120 ms/req`, o login caiu de **9.527 ms (165 chamadas)** para **981 ms (12 chamadas até a entrada)** — redução de ~90%.
+- **Correções de Privacidade, UX, TurboAD e Higienização:**
+  - **Console Master (`SupabaseLiveView.tsx`):** coluna `"Credencial no Banco"` mascarada (`•••••••• (Protegida)`), sem exposição de senhas em texto claro.
+  - **Navegação Master (`App.tsx`):** adicionado banner superior com botão **"Voltar ao Painel Master"** sempre que o `SUPER_ADMIN` estiver simulando outro perfil.
+  - **Acessibilidade & Modais (`StudentsView.tsx`, `LoginScreen.tsx`):** adicionados `useEscapeKey` e `max-h-[92dvh]` ao **Relatório Geral de Pagamentos de Alunos**, e `htmlFor`/`id`/`name`/`autoComplete` aos campos de login.
+  - **TurboAD Interno (`inAppTurboKnowledge.ts`):** aprimorado o matching de `"regras do IRPF 2026"` para responder com o card completo do módulo `Gestão Pessoal & IRPF` (`Lei nº 15.270/2025` e `IN RFB nº 2.312/2026`).
+  - **Higienização de Cidades (`geoService.ts`, `storage.ts`, `InstructorLocatorMapModal.tsx`):** `isValidCityName` e `sanitizeCityDisplayName` bloqueiam entradas numéricas no campo Cidade e higienizam registros legados (ex.: `"1486 / MG"`).
+- **Validação:** `npm run lint`, `npm run build`, `npm run test:student-nav` (694 verificações) e `npm run test:all` (incluindo `tests/login-speed-and-audit-fixes.test.ts`) aprovados.

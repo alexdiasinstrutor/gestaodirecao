@@ -266,6 +266,39 @@ function computeNeighborhoodOffset(seedText: string): { dLat: number; dLon: numb
 }
 
 /**
+ * Verifica se o nome de cidade informado contém ao menos 2 letras e não é apenas numérico.
+ */
+export function isValidCityName(raw?: string): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed || /^[\d\s./-]+$/.test(trimmed)) return false;
+  return /[A-Za-zÀ-ÿ]{2,}/.test(trimmed);
+}
+
+/**
+ * Higieniza nomes de cidade inválidos (ex.: números de endereço legados como "1486")
+ * usando a cidade mais próxima das coordenadas ou a capital do estado.
+ */
+export function sanitizeCityDisplayName(
+  rawCity?: string,
+  uf?: string,
+  lat?: number,
+  lon?: number
+): string {
+  if (isValidCityName(rawCity)) return rawCity!.trim();
+  if (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon)
+  ) {
+    return findNearestCityFromCoords(lat, lon).cidade;
+  }
+  const ufKey = (uf || '').trim().toUpperCase();
+  return (STATE_CAPITALS_COORDS[ufKey] || STATE_CAPITALS_COORDS.MG).cidade;
+}
+
+/**
  * Resolve coordenadas geográficas para qualquer cidade, estado, bairro ou CEP informado
  */
 export function resolveCoordinatesForLocation(params: {
@@ -285,7 +318,7 @@ export function resolveCoordinatesForLocation(params: {
     return {
       latitude: params.latitude,
       longitude: params.longitude,
-      cidade: params.cidade?.trim() || 'São Paulo',
+      cidade: sanitizeCityDisplayName(params.cidade, params.estado, params.latitude, params.longitude),
       estado: (params.estado?.trim() || 'SP').toUpperCase(),
       bairro: params.bairro?.trim()
     };
@@ -338,7 +371,7 @@ export function resolveCoordinatesForLocation(params: {
   return {
     latitude: Number((stateFallback.latitude + cityOffset.dLat * 2).toFixed(5)),
     longitude: Number((stateFallback.longitude + cityOffset.dLon * 2).toFixed(5)),
-    cidade: params.cidade?.trim() || stateFallback.cidade,
+    cidade: sanitizeCityDisplayName(params.cidade, params.estado),
     estado: ufNorm || 'SP',
     bairro: params.bairro?.trim()
   };

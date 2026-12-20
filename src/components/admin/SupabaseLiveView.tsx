@@ -449,7 +449,7 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                       <th className="p-3">E-mail Cadastrado</th>
                       <th className="p-3">Papel</th>
                       <th className="p-3">Organização ID</th>
-                      <th className="p-3">Senha Atual no Banco</th>
+                      <th className="p-3">Credencial no Banco</th>
                       <th className="p-3">Último Acesso</th>
                       <th className="p-3 text-right">Ação</th>
                     </tr>
@@ -487,8 +487,8 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                               <div className="text-xs text-slate-400 font-mono">{u.organizacaoId}</div>
                             </td>
                             <td className="p-3 font-mono text-xs">
-                              <span className="bg-slate-100 px-2 py-1 rounded text-slate-700 font-semibold border border-slate-200">
-                                {u.senhaTemporaria || '123456 (Padrão)'}
+                              <span className="bg-slate-100 px-2 py-1 rounded text-slate-600 font-semibold border border-slate-200">
+                                •••••••• (Protegida)
                               </span>
                             </td>
                             <td className="p-3 text-slate-500 text-xs">

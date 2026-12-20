@@ -196,6 +196,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   useEscapeKey(() => setEditingContract(null), Boolean(editingContract));
   useEscapeKey(() => setEditingStudentAccount(null), Boolean(editingStudentAccount));
+  useEscapeKey(() => setShowGeneralPaymentModal(false), showGeneralPaymentModal && !receiptModalData);
 
   React.useEffect(() => {
     const onDataChanged = () => setStudentsVersion((v) => v + 1);
@@ -2136,7 +2137,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* RELATÓRIO GERAL DE PAGAMENTOS MODAL */}
       {showGeneralPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+          <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col">
             <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white shrink-0">
@@ -2146,21 +2147,22 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <h2 className="text-base sm:text-lg font-bold text-white">
                     Relatório Geral de Pagamentos de Alunos
                   </h2>
-                  <p className="text-xs text-slate-600 font-medium">
+                  <p className="text-xs text-slate-300 font-medium">
                     Histórico consolidado de recebimentos, datas, métodos e emissão de recibos oficiais
                   </p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Fechar relatório de pagamentos"
                 onClick={() => setShowGeneralPaymentModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg"
+                className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs text-slate-700 flex-1">
+            <div className="p-4 sm:p-6 min-h-0 flex-1 overflow-y-auto space-y-4 text-xs text-slate-700">
               {/* Filtro de Período */}
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div className="flex items-center gap-2">

@@ -33,6 +33,7 @@ import {
   filterInstructorsForStudentMap,
   findNearestCityFromCoords,
   isTestOrDemoInstructor,
+  isValidCityName,
   LocatedInstructorResult,
   normalizeTextKey,
   resolveCoordinatesForLocation
@@ -473,6 +474,11 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
 
     if (!leadCidade.trim() || !leadEstado.trim()) {
       setLeadError('Informe o seu CEP ou a Cidade e o Estado (UF) onde você procura instrutor.');
+      return;
+    }
+
+    if (!isValidCityName(leadCidade)) {
+      setLeadError('Informe um nome de cidade válido (não digite números de endereço no campo Cidade).');
       return;
     }
 

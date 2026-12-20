@@ -26,7 +26,13 @@ import {
   ChevronUp,
   Wallet
 } from 'lucide-react';
-import { db, initDatabase, syncFromSupabase } from './lib/storage';
+import {
+  db,
+  initDatabase,
+  syncFromSupabase,
+  syncPublicBootstrapFromSupabase,
+  SUPABASE_SYNCED_EVENT
+} from './lib/storage';
 import { authService } from './lib/authService';
 import { isSupabaseEnabled, supabase } from './lib/supabaseClient';
 import { User, Organization, SaaSPlanType } from './types';
@@ -100,6 +106,15 @@ export default function App() {
       return 'ADMIN';
     }
     return 'DASHBOARD';
+  });
+
+  const MASTER_IMPERSONATOR_KEY = 'agd_master_impersonator_email';
+  const [masterImpersonatorEmail, setMasterImpersonatorEmail] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(MASTER_IMPERSONATOR_KEY);
+    } catch {
+      return null;
+    }
   });
 
   // 2FA pending state
@@ -219,6 +234,12 @@ export default function App() {
 
   // Encerra a sessão e limpa credenciais ativas
   const handleLogout = useCallback(() => {
+    try {
+      sessionStorage.removeItem(MASTER_IMPERSONATOR_KEY);
+    } catch {
+      // fallback sem sessionStorage
+    }
+    setMasterImpersonatorEmail(null);
     db.setCurrentUser(null);
     setCurrentUser(null);
     setPending2FAUser(null);
@@ -246,10 +267,15 @@ export default function App() {
     };
   }, [currentUser?.id]);
 
-  // Initialize storage & seeds on mount, then hydrate from Supabase mantendo a sessão de 60min
+  // Initialize storage & seeds on mount, then hydrate from Supabase apenas quando houver sessão ativa
   useEffect(() => {
     initDatabase();
-    syncFromSupabase().then(() => {
+    const activeAtMount = db.getCurrentUser();
+    if (!activeAtMount) {
+      syncPublicBootstrapFromSupabase().catch(() => {});
+      return;
+    }
+    syncFromSupabase({ skipIfRecentMs: 5000 }).then(() => {
       // Atualiza os dados locais a partir do Supabase sem deslogar o usuário ativo
       const activeUser = db.getCurrentUser();
       if (activeUser) {
@@ -263,14 +289,15 @@ export default function App() {
     });
   }, []);
 
-  // Sincronização em tempo real com o Supabase ao acessar, retornar foco ou alternar visibilidade da plataforma
+  // Sincronização em tempo real com o Supabase ao retornar foco ou alternar visibilidade quando autenticado
   useEffect(() => {
     let lastSync = 0;
     const triggerSync = () => {
+      if (!db.getCurrentUser()) return;
       const now = Date.now();
       if (now - lastSync < 10000) return; // throttle 10 segundos
       lastSync = now;
-      syncFromSupabase().then(() => {
+      syncFromSupabase({ skipIfRecentMs: 10000 }).then(() => {
         const activeUser = db.getCurrentUser();
         if (activeUser) {
           const freshUser = db.getUserById(activeUser.id) || activeUser;
@@ -294,12 +321,26 @@ export default function App() {
     };
   }, []);
 
-  // Sincronização em background ao navegar entre abas do sistema
+  // Sincronização em background ao navegar entre abas do sistema (reaproveita singleflight)
   useEffect(() => {
     if (currentUser) {
-      syncFromSupabase().catch(() => {});
+      syncFromSupabase({ skipIfRecentMs: 8000 }).catch(() => {});
     }
   }, [activeTab, currentUser?.id]);
+
+  // Reidrata usuário/organização assim que uma sincronização em background concluir
+  useEffect(() => {
+    const onSynced = () => {
+      const active = db.getCurrentUser();
+      if (!active) return;
+      const freshUser = db.getUserById(active.id) || active;
+      setCurrentUser(freshUser);
+      const freshOrg = db.getOrganization(freshUser.organizacaoId);
+      if (freshOrg) setCurrentOrg(freshOrg);
+    };
+    window.addEventListener(SUPABASE_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(SUPABASE_SYNCED_EVENT, onSynced);
+  }, []);
 
   // Monitoramento de expiração de sessão (mínimo 60min) e renovação por atividade do usuário
   useEffect(() => {
@@ -410,9 +451,39 @@ export default function App() {
   };
 
   const handleSwitchUser = (email: string) => {
-    const user = db.getUserByEmail(email);
-    if (user) {
-      finalizeLogin(user);
+    const targetUser = db.getUserByEmail(email);
+    if (!targetUser) return;
+    if (currentUser?.papel === 'SUPER_ADMIN' && targetUser.papel !== 'SUPER_ADMIN') {
+      try {
+        sessionStorage.setItem(MASTER_IMPERSONATOR_KEY, currentUser.email);
+      } catch {
+        // fallback sem sessionStorage
+      }
+      setMasterImpersonatorEmail(currentUser.email);
+    } else if (targetUser.papel === 'SUPER_ADMIN') {
+      try {
+        sessionStorage.removeItem(MASTER_IMPERSONATOR_KEY);
+      } catch {
+        // fallback sem sessionStorage
+      }
+      setMasterImpersonatorEmail(null);
+    }
+    finalizeLogin(targetUser);
+  };
+
+  const handleReturnToMaster = () => {
+    const masterUser =
+      (masterImpersonatorEmail ? db.getUserByEmail(masterImpersonatorEmail) : undefined) ||
+      db.getUsers().find((u) => u.papel === 'SUPER_ADMIN');
+    try {
+      sessionStorage.removeItem(MASTER_IMPERSONATOR_KEY);
+    } catch {
+      // fallback sem sessionStorage
+    }
+    setMasterImpersonatorEmail(null);
+    if (masterUser) {
+      finalizeLogin(masterUser);
+      setActiveTab('ADMIN');
     }
   };
 
@@ -583,6 +654,26 @@ export default function App() {
           onNavigate={(tab) => setActiveTab(tab)}
         />
       </div>
+
+      {/* Banner de retorno rápido quando o Master está visualizando outro perfil */}
+      {masterImpersonatorEmail && currentUser.papel !== 'SUPER_ADMIN' && (
+        <div className="no-print bg-purple-950 text-white px-3 sm:px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-purple-300 shrink-0" />
+            <span>
+              Modo Visualização Master ativo: navegando como{' '}
+              <strong>{currentUser.nome}</strong> ({currentUser.papel})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleReturnToMaster}
+            className="px-3 py-1 rounded-lg bg-white text-purple-900 hover:bg-purple-50 font-extrabold text-xs cursor-pointer shrink-0 shadow-xs"
+          >
+            Voltar ao Painel Master
+          </button>
+        </div>
+      )}
 
       {/* Expired Supabase JWT Session Alert Banner */}
       {jwtSessionExpired && (

@@ -37,6 +37,9 @@ import { supabaseAdapter } from './supabaseAdapter';
 import { supabaseUrl, isSupabaseEnabled, testSupabaseClientConnection } from './supabaseClient';
 import { couponStore, setCouponSyncHooks, CouponListFilter, CouponPreview } from './couponStore';
 import type { CouponValidationContext } from './coupons';
+import { isValidCityName, sanitizeCityDisplayName } from './geoService';
+
+export const SUPABASE_SYNCED_EVENT = 'agd:supabase-synced';
 
 export interface MigrationCollectionProgress {
   collectionName: string;
@@ -899,16 +902,41 @@ export function seedCleanProductionData(options?: { forceReset?: boolean }): { o
 }
 
 // Sincronização inicial e manual com o Supabase (Hydration & Non-Destructive Bidirectional Merge)
-export async function syncFromSupabase(): Promise<{
+export interface SyncFromSupabaseResult {
   synced: boolean;
   source: 'supabase' | 'clean';
   flushedCount?: number;
   failedCount?: number;
   checkinsCount?: number;
   error?: string;
-}> {
+}
+
+let inFlightSyncPromise: Promise<SyncFromSupabaseResult> | null = null;
+let lastSyncCompletedAt = 0;
+let lastSyncResult: SyncFromSupabaseResult | null = null;
+
+/**
+ * Sincroniza todos os dados locais com o Supabase (Cloud <-> LocalStorage).
+ * Utiliza singleflight para evitar múltiplas ondas concorrentes e aceita cooldown opcional.
+ */
+export async function syncFromSupabase(options?: {
+  skipIfRecentMs?: number;
+}): Promise<SyncFromSupabaseResult> {
   if (!supabaseAdapter.enabled) return { synced: false, source: 'clean', error: 'Supabase desativado.' };
 
+  if (inFlightSyncPromise) {
+    return inFlightSyncPromise;
+  }
+
+  if (
+    options?.skipIfRecentMs &&
+    lastSyncResult?.synced &&
+    Date.now() - lastSyncCompletedAt < options.skipIfRecentMs
+  ) {
+    return lastSyncResult;
+  }
+
+  inFlightSyncPromise = (async (): Promise<SyncFromSupabaseResult> => {
   try {
     const flushResult = await supabaseAdapter.flushPendingWrites();
     await syncSaaSPlans().catch((planErr) => console.warn('[SaaSPlans] Aviso ao sincronizar planos:', planErr));
@@ -1231,10 +1259,12 @@ export async function syncFromSupabase(): Promise<{
         // ignore
       }
       const deletedVehicleIds = new Set([...localDeleted, ...remoteDeleted]);
-      hydrateList(STORAGE_KEYS.DELETED_VEHICLES, Array.from(deletedVehicleIds));
+      const remoteVehicleIds = new Set((vehicles || []).map((v) => v.id));
+      const idsStillInRemote = Array.from(deletedVehicleIds).filter((id) => remoteVehicleIds.has(id));
+      hydrateList(STORAGE_KEYS.DELETED_VEHICLES, idsStillInRemote);
 
-      if (deletedVehicleIds.size > 0) {
-        await supabaseAdapter.deleteVehiclesBatch(Array.from(deletedVehicleIds)).catch(() => { });
+      if (idsStillInRemote.length > 0) {
+        await supabaseAdapter.deleteVehiclesBatch(idsStillInRemote).catch(() => { });
       }
       const pendingVehicleIds = new Set(readList<string>(STORAGE_KEYS.PENDING_VEHICLES));
       const localVehicles = readList<Vehicle>(STORAGE_KEYS.VEHICLES);
@@ -1253,7 +1283,6 @@ export async function syncFromSupabase(): Promise<{
         }
       });
 
-      const remoteVehicleIds = new Set((vehicles || []).map((v) => v.id));
       if (vehicles && vehicles.length > 0) {
         vehicles.forEach((rv) => {
           if (deletedVehicleIds.has(rv.id) || demoVehIds.has(rv.id)) return;
@@ -1785,16 +1814,99 @@ export async function syncFromSupabase(): Promise<{
     }
 
     notifyDataChange();
-    return {
+    const successRes: SyncFromSupabaseResult = {
       synced: true,
       source: 'supabase',
       flushedCount: flushResult.flushed,
       failedCount: flushResult.failed,
       checkinsCount: totalMergedCheckins
     };
+    lastSyncCompletedAt = Date.now();
+    lastSyncResult = successRes;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(SUPABASE_SYNCED_EVENT));
+    }
+    return successRes;
   } catch (err) {
     console.error('Erro na sincronização com Supabase:', err);
     return { synced: false, source: 'clean', error: err instanceof Error ? err.message : String(err) };
+  }
+  })();
+
+  try {
+    return await inFlightSyncPromise;
+  } finally {
+    inFlightSyncPromise = null;
+  }
+}
+
+/**
+ * Carrega apenas os planos SaaS públicos na abertura sem sessão autenticada,
+ * evitando dezenas de requisições REST protegidas por RLS (HTTP 401) na tela de login.
+ */
+export async function syncPublicBootstrapFromSupabase(): Promise<void> {
+  if (!supabaseAdapter.enabled) return;
+  await syncSaaSPlans().catch((planErr) => console.warn('[SaaSPlans] Aviso ao sincronizar planos públicos:', planErr));
+}
+
+/**
+ * Hidratação mínima e somente-leitura (organizações + usuários) para liberar o login
+ * imediatamente após autenticação JWT, deixando as demais tabelas para background.
+ */
+export async function syncAuthUserAndOrgForLogin(): Promise<void> {
+  if (!supabaseAdapter.enabled) return;
+  try {
+    const [remoteOrgs, remoteUsers] = await Promise.all([
+      supabaseAdapter.getOrganizations().catch(() => [] as Organization[]),
+      supabaseAdapter.getUsers().catch(() => [] as User[])
+    ]);
+
+    if (remoteOrgs.length > 0) {
+      const localOrgs = readList<Organization>(STORAGE_KEYS.ORGANIZATIONS);
+      const mergedOrgsMap = new Map<string, Organization>();
+      localOrgs.forEach((o) => mergedOrgsMap.set(o.id, o));
+      remoteOrgs.forEach((o) => {
+        const existing = mergedOrgsMap.get(o.id);
+        mergedOrgsMap.set(o.id, {
+          ...existing,
+          ...o,
+          modulosCustomizados:
+            Array.isArray(o.modulosCustomizados) && o.modulosCustomizados.length > 0
+              ? o.modulosCustomizados
+              : existing?.modulosCustomizados || [],
+          chavePix: o.chavePix || existing?.chavePix,
+          tipoChavePix: o.tipoChavePix || existing?.tipoChavePix,
+          beneficiarioPix: o.beneficiarioPix || existing?.beneficiarioPix,
+          cidadePix: o.cidadePix || existing?.cidadePix
+        });
+      });
+      hydrateList(STORAGE_KEYS.ORGANIZATIONS, Array.from(mergedOrgsMap.values()));
+    }
+
+    if (remoteUsers.length > 0) {
+      const localUsers = readList<User>(STORAGE_KEYS.USERS);
+      const mergedUsersMap = new Map<string, User>();
+      localUsers.forEach((u) => mergedUsersMap.set(u.id, u));
+      remoteUsers.forEach((u) => {
+        const existing = mergedUsersMap.get(u.id);
+        mergedUsersMap.set(u.id, {
+          ...u,
+          email: u.email || existing?.email || '',
+          telefone: u.telefone || existing?.telefone || '',
+          cpfUltimos4: u.cpfUltimos4 || existing?.cpfUltimos4 || '',
+          cpfFingerprint: u.cpfFingerprint || existing?.cpfFingerprint || '',
+          cpfMascarado: u.cpfMascarado || existing?.cpfMascarado,
+          cpfCompleto: u.cpfCompleto || existing?.cpfCompleto,
+          twoFactorSecret: u.twoFactorSecret || existing?.twoFactorSecret || '',
+          senhaTemporaria: u.senhaTemporaria || existing?.senhaTemporaria || '',
+          assinaturaUrl: u.assinaturaUrl || existing?.assinaturaUrl,
+          assinaturaConfig: u.assinaturaConfig || existing?.assinaturaConfig
+        });
+      });
+      hydrateList(STORAGE_KEYS.USERS, Array.from(mergedUsersMap.values()));
+    }
+  } catch (err) {
+    console.warn('[AuthSync] Falha na hidratação rápida pós-login:', err);
   }
 }
 
@@ -5265,7 +5377,16 @@ export const db = {
   // Solicitações de Alunos à Procura de Instrutor (Demanda Reversa)
   getStudentLeads(): StudentLeadRequest[] {
     const list = readList<StudentLeadRequest>(STORAGE_KEYS.STUDENT_LEADS);
-    return list.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+    return list
+      .map((lead) =>
+        isValidCityName(lead.cidade)
+          ? lead
+          : {
+              ...lead,
+              cidade: sanitizeCityDisplayName(lead.cidade, lead.estado, lead.latitude, lead.longitude)
+            }
+      )
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   },
 
   async createStudentLeadAsync(lead: StudentLeadRequest): Promise<void> {
