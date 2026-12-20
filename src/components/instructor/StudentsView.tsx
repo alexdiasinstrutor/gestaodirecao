@@ -1,4 +1,5 @@
 import { resolveStudentPackages } from '../../legal/legacyPackages';
+import { resolveContractBreakdown } from '../../lib/receiptAmounts';
 import React, { useState } from 'react';
 import {
   Users,
@@ -556,25 +557,34 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setShowReceiptModal(true);
   };
 
-  // Helper para abrir emissão de recibo para um pacote/contrato específico (sempre pelo valor pendente atual)
+  // Helper para abrir emissão de recibo para um pacote/contrato específico (sempre pelo valor pendente atual DESTE contrato)
   const handleEmitReceiptForContract = (contract: StudentPackageContract, student: Student) => {
-    const studentAccounts = accounts.filter((a) => a.alunoId === student.id);
+    // Leitura fresca: logo após adicionar aulas avulsas a fatura recém-criada já precisa estar visível
+    const studentAccounts = db.getAccountsReceivable(orgId).filter((a) => a.alunoId === student.id);
     const pendingValue = resolvePendingReceiptAmount(contract, studentAccounts);
+    const breakdown = resolveContractBreakdown(contract);
+    const isAvulsa = contract.tipo === 'AULA_AVULSA';
 
     const receipt: PaymentReceiptData = {
       id: `rec_cnt_${contract.id}`,
+      contratoId: contract.id,
       numeroRecibo: `${Math.floor(100000 + Math.random() * 900000)}`,
       dataEmissao: new Date().toISOString().slice(0, 10),
       dataPagamento: contract.dataContratacao || new Date().toISOString().slice(0, 10),
       valorCentavos: pendingValue,
       metodo: 'PIX',
-      tipoRecibo: 'PACOTE',
+      tipoRecibo: isAvulsa ? 'AVULSO' : 'PACOTE',
       pacoteReferente: contract.nome,
       totalAulasContratadas: contract.quantidadeAulas,
+      ...(isAvulsa
+        ? breakdown
+        : { valorAulasCentavos: breakdown.valorAulasCentavos, valorLocacaoCentavos: breakdown.valorLocacaoCentavos }),
       descricaoServico:
         contract.valorDiferencaCentavos !== undefined && pendingValue === contract.valorDiferencaCentavos
           ? `${contract.nome} (Diferença Pendente)`
-          : contract.nome,
+          : isAvulsa && breakdown.valorLocacaoCentavos > 0
+            ? `${contract.nome} + Locação do Veículo`
+            : contract.nome,
       aluno: {
         nome: student.nome,
         cpfMascarado: student.cpfMascarado,
@@ -594,6 +604,53 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       assinaturaUrl: currentUser.assinaturaUrl,
       assinaturaConfig: currentUser.assinaturaConfig,
       observacoes: contract.observacoes || `Comprovante pelo valor pendente atual (${formatCurrencyBRL(pendingValue)}).`,
+      codigoAutenticacao: `AUT-${Math.floor(100000 + Math.random() * 900000)}`
+    };
+
+    setReceiptModalData(receipt);
+    setShowReceiptModal(true);
+  };
+
+  // Helper para abrir emissão de recibo de AULA AVULSA (quantidade de aulas + locação do veículo).
+  // Nunca parte do total contratado do aluno: pré-preenche com a última contratação avulsa, se houver.
+  const handleOpenAvulsoReceiptForStudent = (student: Student) => {
+    const contratos = Array.isArray(student.contratosPacotes) ? student.contratosPacotes : [];
+    const lastAvulsa = [...contratos]
+      .filter((c) => c.tipo === 'AULA_AVULSA' && (!c.status || c.status === 'ATIVO'))
+      .sort((a, b) => String(b.criadoEm || b.dataContratacao || '').localeCompare(String(a.criadoEm || a.dataContratacao || '')))[0];
+    if (lastAvulsa) {
+      handleEmitReceiptForContract(lastAvulsa, student);
+      return;
+    }
+
+    const receipt: PaymentReceiptData = {
+      id: `rec_avl_${Date.now()}`,
+      numeroRecibo: `${Math.floor(100000 + Math.random() * 900000)}`,
+      dataEmissao: new Date().toISOString().slice(0, 10),
+      dataPagamento: new Date().toISOString().slice(0, 10),
+      valorCentavos: 0,
+      metodo: 'PIX',
+      tipoRecibo: 'AVULSO',
+      descricaoServico: `Aula(s) Prática(s) Avulsa(s) - CNH ${student.categoriaCnh}`,
+      aluno: {
+        nome: student.nome,
+        cpfMascarado: student.cpfMascarado,
+        telefone: student.telefone,
+        email: student.email,
+        categoriaCnh: student.categoriaCnh
+      },
+      instrutor: {
+        nome: currentUser.nome,
+        documento: currentUser.cpfCompleto || currentUser.cpfMascarado || 'Credencial Detran Ativa',
+        telefone: currentUser.telefone,
+        cidade: currentOrg.nome,
+        estado: 'BR',
+        assinaturaUrl: currentUser.assinaturaUrl,
+        assinaturaConfig: currentUser.assinaturaConfig
+      },
+      assinaturaUrl: currentUser.assinaturaUrl,
+      assinaturaConfig: currentUser.assinaturaConfig,
+      observacoes: 'Recibo referente a aula(s) prática(s) avulsa(s) de instrução veicular.',
       codigoAutenticacao: `AUT-${Math.floor(100000 + Math.random() * 900000)}`
     };
 
@@ -1155,6 +1212,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleOpenAvulsoReceiptForStudent(activeStudent)}
+                  className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
+                  title="Emitir recibo somente das aulas avulsas (quantidade de aulas + locação do veículo)"
+                >
+                  <Receipt className="w-3.5 h-3.5" />
+                  <span>Avulsa</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleEmitReceiptForLessons(activeStudent)}
                   className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs"
                   title="Emitir recibo pelo total de aulas práticas já ministradas"
@@ -1683,6 +1749,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         >
                           <Receipt className="w-3.5 h-3.5" />
                           <span>Recibo por Pacote</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAvulsoReceiptForStudent(activeStudent)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-xs"
+                          title="Emitir recibo somente das aulas avulsas (quantidade de aulas + locação do veículo)"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          <span>Recibo Aula Avulsa</span>
                         </button>
                         <button
                           type="button"

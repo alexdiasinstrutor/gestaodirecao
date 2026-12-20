@@ -41,6 +41,11 @@ import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
 import type { PaymentMethod, SignatureConfig } from '../../types';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { describeAvulsoBreakdown, hasAvulsoBreakdown, parseBRLInputToCents } from '../../lib/receiptAmounts';
+
+/** Converte centavos para texto editável ("150,00"). Vazio quando zero/indefinido. */
+const centsToInput = (cents?: number): string =>
+  cents && cents > 0 ? (cents / 100).toFixed(2).replace('.', ',') : '';
 
 interface PaymentReceiptModalProps {
   isOpen: boolean;
@@ -63,6 +68,53 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   const [receiptData, setReceiptData] = useState<PaymentReceiptData>(initialData);
   const [downloadSuccess, setDownloadSuccess] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+
+  // Valor do recibo e composição de aula avulsa (aceitam vazio durante a digitação; normalizam no onBlur)
+  const [valorInput, setValorInput] = useState<string>(() => centsToInput(initialData.valorCentavos));
+  const [avulsoQtdInput, setAvulsoQtdInput] = useState<string>(() =>
+    initialData.quantidadeAulasAvulsas ? String(initialData.quantidadeAulasAvulsas) : ''
+  );
+  const [avulsoUnitInput, setAvulsoUnitInput] = useState<string>(() => centsToInput(initialData.valorUnitarioAulaCentavos));
+  const [avulsoLocInput, setAvulsoLocInput] = useState<string>(() => centsToInput(initialData.valorLocacaoCentavos));
+  const autoDescriptionRef = useRef<boolean>(initialData.tipoRecibo === 'AVULSO');
+
+  const applyValorInput = (raw: string, normalize = false) => {
+    const cents = parseBRLInputToCents(raw);
+    setValorInput(normalize ? centsToInput(cents) : raw);
+    setReceiptData((prev) => ({ ...prev, valorCentavos: cents }));
+  };
+
+  const applyAvulsoBreakdown = (next: { qtd?: string; unit?: string; loc?: string }) => {
+    const qtdText = next.qtd ?? avulsoQtdInput;
+    const unitText = next.unit ?? avulsoUnitInput;
+    const locText = next.loc ?? avulsoLocInput;
+    if (next.qtd !== undefined) setAvulsoQtdInput(next.qtd);
+    if (next.unit !== undefined) setAvulsoUnitInput(next.unit);
+    if (next.loc !== undefined) setAvulsoLocInput(next.loc);
+
+    const qtd = Math.max(0, parseInt(qtdText.replace(/\D/g, ''), 10) || 0);
+    const unit = parseBRLInputToCents(unitText);
+    const loc = parseBRLInputToCents(locText);
+    const aulas = qtd * unit;
+    const total = aulas + loc;
+    const anyFilled = qtdText.trim() !== '' || unitText.trim() !== '' || locText.trim() !== '';
+
+    setReceiptData((prev) => {
+      const updated: PaymentReceiptData = {
+        ...prev,
+        quantidadeAulasAvulsas: qtd || undefined,
+        valorUnitarioAulaCentavos: unit || undefined,
+        valorAulasCentavos: aulas,
+        valorLocacaoCentavos: loc
+      };
+      if (anyFilled && !paymentLocked) updated.valorCentavos = total;
+      if (autoDescriptionRef.current && qtd > 0) {
+        updated.descricaoServico = `${qtd} Aula(s) Prática(s) Avulsa(s) - CNH ${prev.aluno.categoriaCnh}${loc > 0 ? ' + Locação do Veículo' : ''}`;
+      }
+      return updated;
+    });
+    if (anyFilled && !paymentLocked) setValorInput(centsToInput(total));
+  };
 
   // Assinatura digital do instrutor (PNG, JPG de no máximo 2MB)
   const signatureFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -340,12 +392,14 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 <select aria-label="Modalidade do Recibo"
                   disabled={paymentLocked}
                   value={receiptData.tipoRecibo}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextTipo = e.target.value as PaymentReceiptData['tipoRecibo'];
+                    if (nextTipo === 'AVULSO' && receiptData.tipoRecibo !== 'AVULSO') autoDescriptionRef.current = true;
                     setReceiptData({
                       ...receiptData,
-                      tipoRecibo: e.target.value as any
-                    })
-                  }
+                      tipoRecibo: nextTipo
+                    });
+                  }}
                   className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs font-medium"
                 >
                   <option value="PACOTE">📦 Por Pacote Contratado (Base, Adicional ou Personalizado)</option>
@@ -483,6 +537,22 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Valor deste Recibo (R$)
+                </label>
+                <input aria-label="Valor deste Recibo (R$)"
+                  type="text"
+                  inputMode="decimal"
+                  disabled={paymentLocked}
+                  value={valorInput}
+                  onChange={(e) => applyValorInput(e.target.value)}
+                  onBlur={(e) => applyValorInput(e.target.value, true)}
+                  placeholder="0,00"
+                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold disabled:bg-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Forma de Pagamento
                 </label>
                 <select aria-label="Forma de Pagamento"
@@ -506,6 +576,59 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
               </div>
             </div>
 
+            {receiptData.tipoRecibo === 'AVULSO' && (
+              <div className="bg-white border border-amber-200 rounded-xl p-3 space-y-2">
+                <p className="text-xs font-bold text-amber-800">
+                  Composição da Aula Avulsa (somente o que está sendo pago neste recibo)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Quantidade de Aulas</label>
+                    <input aria-label="Quantidade de Aulas Avulsas"
+                      type="text"
+                      inputMode="numeric"
+                      disabled={paymentLocked}
+                      value={avulsoQtdInput}
+                      onChange={(e) => applyAvulsoBreakdown({ qtd: e.target.value.replace(/\D/g, '') })}
+                      placeholder="Ex: 2"
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Valor por Aula (R$)</label>
+                    <input aria-label="Valor por Aula (R$)"
+                      type="text"
+                      inputMode="decimal"
+                      disabled={paymentLocked}
+                      value={avulsoUnitInput}
+                      onChange={(e) => applyAvulsoBreakdown({ unit: e.target.value })}
+                      onBlur={(e) => applyAvulsoBreakdown({ unit: centsToInput(parseBRLInputToCents(e.target.value)) })}
+                      placeholder="0,00"
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Locação do Veículo (R$)</label>
+                    <input aria-label="Locação do Veículo (R$)"
+                      type="text"
+                      inputMode="decimal"
+                      disabled={paymentLocked}
+                      value={avulsoLocInput}
+                      onChange={(e) => applyAvulsoBreakdown({ loc: e.target.value })}
+                      onBlur={(e) => applyAvulsoBreakdown({ loc: centsToInput(parseBRLInputToCents(e.target.value)) })}
+                      placeholder="0,00 (opcional)"
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+                {hasAvulsoBreakdown(receiptData) && (
+                  <p className="text-[11px] text-slate-600">
+                    {describeAvulsoBreakdown(receiptData)} → <strong className="font-mono text-emerald-700">{formatCurrencyBRL(receiptData.valorCentavos)}</strong>
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -514,12 +637,13 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 <input aria-label="Descrição do Serviço Prestado"
                   type="text"
                   value={receiptData.descricaoServico}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    autoDescriptionRef.current = false;
                     setReceiptData({
                       ...receiptData,
                       descricaoServico: e.target.value
-                    })
-                  }
+                    });
+                  }}
                   placeholder="Ex: Pacote de 20 Aulas Práticas CNH B"
                   className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
                 />
@@ -950,7 +1074,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                       : receiptData.tipoRecibo === 'AULAS_MINISTRADAS'
                       ? `${receiptData.totalAulasMinistradas || 'Aulas'} Aulas Ministradas`
                       : receiptData.tipoRecibo === 'AVULSO'
-                      ? 'Aula Avulsa / Reforço'
+                      ? hasAvulsoBreakdown(receiptData)
+                        ? `Aula Avulsa: ${describeAvulsoBreakdown(receiptData)}`
+                        : 'Aula Avulsa / Reforço'
                       : 'Quitação Integral'}
                   </span>
                 </div>

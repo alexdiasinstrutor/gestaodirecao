@@ -1840,3 +1840,16 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - Separadas tabelas de cálculo e critérios de obrigatoriedade por ano-calendário: em **2025** (Exercício 2026 — `IN RFB nº 2.312/2026`), o critério de renda tributável exige valor **superior a R$ 35.584,00** (não aplicando o redutor da Lei nº 15.270/2025 em 2025); a partir de **2026** aplica-se a redução da `Lei nº 15.270/2025`, exibindo **"Regra de entrega ainda não validada"** na tela, no PDF e no CSV (`obrigatoriedadeRfbCsv`) enquanto não houver IN RFB de entrega publicada para o exercício.
   - Adicionado `evaluatePromotionalPlanSchedule` para homologação em memória de oferta fictícia (`Avançado + Gestão Pessoal` a R$ 19,90 nos 12 primeiros meses e R$ 39,90 a partir do 13º mês).
 - **Atualização do TurboAD (`inAppTurboKnowledge.ts` e `siteChatbotKnowledge.ts`):** Incorporadas todas as novidades v9.3 e as orientações por perfil do Dossiê Legislador (Carnê-Leão PF vs. PJ/CFC, `IN RFB 2.312/2026`, `Lei 15.270/2025`, recibo vs. nota fiscal/ISS, MEI/Anexo XI CGSN 140/2018, nanoempreendedor LC 214/2025 e DETRAN/MG `Portaria 129/2026` / `Resolução CONTRAN 1.020/2025`), preservando o sigilo e o RBAC.
+
+## Recibo de Aula Avulsa com Valor Correto & Menu Responsivo do Portal do Aluno — 20/12/2026
+
+- **Recibo de aula avulsa (`receiptAmounts.ts`, `packageChangeLogic.ts`, `PaymentReceiptModal.tsx`, `receiptPdfGenerator.ts`, `StudentsView.tsx`):**
+  - O recibo de uma contratação avulsa passa a usar **somente a fatura da própria contratação** (saldo pendente → diferença → valor do contrato), nunca o saldo total do aluno nem a fatura do pacote base; o fallback legado por pacote foi preservado.
+  - Composição explícita no recibo, no PDF e na mensagem de WhatsApp: **quantidade de aulas × valor unitário + locação do veículo para exame**.
+  - Campos de valor e composição no modal aceitam vazio durante a digitação (vírgula ou ponto) e normalizam apenas no `onBlur`.
+  - Nova suíte `tests/avulsa-receipt-amounts.test.ts` (8 cenários) incluída no `npm run test:all`.
+- **Menu do Portal do Aluno (`StudentPortal.tsx` e `src/index.css`):**
+  - Causa raiz: `.touch-target` (`min-width: 44px`) estava fora das camadas do Tailwind e sobrescrevia `min-w-fit`, fazendo as abas encolherem abaixo do texto e os rótulos se sobreporem. A classe foi movida para `@layer components`.
+  - Navegação em `<nav>` com `aria-current`: grade 2×2 no celular, linha única a partir de `md`, rótulos curtos abaixo de `lg` (nome completo no `title`), truncamento seguro e botão **Modo Normal** em largura total no celular.
+  - Novo teste em navegador real `npm run test:student-nav` (`tests/student-portal-nav-responsive.mjs` + `tests/ui/student-portal-nav.*`): Chrome headless via DevTools Protocol, rede externa bloqueada, 7 larguras (320–1440 px) × modo normal/simplificado = **694 verificações** (sobreposição, overflow horizontal, toque ≥ 44 px, rótulos, layout e clique em cada aba). Validado que falha com o CSS anterior.
+- **Validação:** `npm run lint`, `npm run build`, `npm run test:all` e `npm run test:student-nav` aprovados.

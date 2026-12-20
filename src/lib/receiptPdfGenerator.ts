@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { formatCurrencyBRL, formatDateBR } from './validation';
 import type { PaymentMethod, SignatureConfig } from '../types';
+import { describeAvulsoBreakdown, hasAvulsoBreakdown } from './receiptAmounts';
 
 export interface PaymentReceiptData {
   id: string;
@@ -15,6 +16,13 @@ export interface PaymentReceiptData {
   pacoteReferente?: string;
   totalAulasMinistradas?: number;
   totalAulasContratadas?: number;
+  /** Composição de aula(s) avulsa(s) + locação do veículo (centavos). */
+  quantidadeAulasAvulsas?: number;
+  valorUnitarioAulaCentavos?: number;
+  valorAulasCentavos?: number;
+  valorLocacaoCentavos?: number;
+  /** Contrato de origem do recibo (quando emitido a partir de um plano do aluno). */
+  contratoId?: string;
   descricaoServico: string;
   aluno: {
     nome: string;
@@ -143,15 +151,20 @@ export function generateReceiptPdf(data: PaymentReceiptData): jsPDF {
   } else if (data.tipoRecibo === 'PERIODO') {
     detalheModalidade = `• Modalidade: Aulas correspondentes ao período (${data.periodoReferente || 'Período'})`;
   } else if (data.tipoRecibo === 'AVULSO') {
-    detalheModalidade = '• Modalidade: Aula avulsa / Treinamento prático de reforço';
+    detalheModalidade = hasAvulsoBreakdown(data)
+      ? `• Modalidade: Aula avulsa (${describeAvulsoBreakdown(data)})`
+      : '• Modalidade: Aula avulsa / Treinamento prático de reforço';
   } else if (data.tipoRecibo === 'PACOTE') {
-    detalheModalidade = `• Modalidade: Pacote de Aulas (${data.pacoteReferente || data.descricaoServico}${data.totalAulasContratadas ? ` · ${data.totalAulasContratadas} aulas` : ''})`;
+    detalheModalidade = `• Modalidade: Pacote de Aulas (${data.pacoteReferente || data.descricaoServico}${data.totalAulasContratadas ? ` · ${data.totalAulasContratadas} aulas` : ''}${(data.valorLocacaoCentavos || 0) > 0 ? ` · inclui locação do veículo ${formatCurrencyBRL(data.valorLocacaoCentavos || 0)}` : ''})`;
   } else if (data.tipoRecibo === 'AULAS_MINISTRADAS') {
     detalheModalidade = `• Modalidade: Aulas Ministradas (${data.totalAulasMinistradas ? `${data.totalAulasMinistradas} aula(s) prática(s) cumprida(s)` : 'Aulas práticas realizadas'})`;
   } else {
     detalheModalidade = '• Modalidade: Quitação integral de pacote de aulas práticas';
   }
-  doc.text(detalheModalidade, margin + 10, y + 19);
+  // Linha de modalidade sempre em 1 linha dentro da caixa (reduz a fonte se a composição for longa)
+  if (doc.splitTextToSize(detalheModalidade, contentWidth - 20).length > 1) doc.setFontSize(7);
+  doc.text(doc.splitTextToSize(detalheModalidade, contentWidth - 20)[0] || detalheModalidade, margin + 10, y + 19);
+  doc.setFontSize(8);
 
   const metodoLabel = data.metodo === 'PIX' ? 'PIX (Transferência Instantânea)' :
                      data.metodo === 'CARTAO_CREDITO' ? 'Cartão de Crédito' :
@@ -278,9 +291,11 @@ export function generateWhatsAppReceiptMessage(data: PaymentReceiptData): string
   } else if (data.tipoRecibo === 'PERIODO') {
     modalidade = `Período: *${data.periodoReferente || 'Aulas'}*`;
   } else if (data.tipoRecibo === 'AVULSO') {
-    modalidade = 'Modalidade: *Aula Avulsa / Reforço*';
+    modalidade = hasAvulsoBreakdown(data)
+      ? `Aula Avulsa: ${describeAvulsoBreakdown(data)}`
+      : 'Modalidade: *Aula Avulsa / Reforço*';
   } else if (data.tipoRecibo === 'PACOTE') {
-    modalidade = `Pacote Contratado: *${data.pacoteReferente || data.descricaoServico}*${data.totalAulasContratadas ? ` (${data.totalAulasContratadas} aulas)` : ''}`;
+    modalidade = `Pacote Contratado: *${data.pacoteReferente || data.descricaoServico}*${data.totalAulasContratadas ? ` (${data.totalAulasContratadas} aulas)` : ''}${(data.valorLocacaoCentavos || 0) > 0 ? ` + locação do veículo ${formatCurrencyBRL(data.valorLocacaoCentavos || 0)}` : ''}`;
   } else if (data.tipoRecibo === 'AULAS_MINISTRADAS') {
     modalidade = `Aulas Ministradas: *${data.totalAulasMinistradas ? `${data.totalAulasMinistradas} aula(s) prática(s) cumprida(s)` : 'Aulas Práticas Realizadas'}*`;
   } else {

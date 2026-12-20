@@ -8,3 +8,4 @@ coverage/
 !.env.example
 
 review-artifacts/
+supabase/.temp/

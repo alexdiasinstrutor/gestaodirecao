@@ -922,13 +922,17 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         </div>
       )}
 
-      {/* NAVEGAÇÃO SEGMENTADA MODERNA (DESKTOP + MOBILE) — ZERO POLUIÇÃO NA TELA */}
-      <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* NAVEGAÇÃO SEGMENTADA RESPONSIVA — grade 2x2 no celular, linha única no tablet/desktop.
+          Rótulos curtos abaixo de lg e truncamento seguro: nenhum item pode sobrepor o vizinho. */}
+      <nav
+        aria-label="Seções do Portal do Aluno"
+        className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs grid grid-cols-2 gap-1.5 md:flex md:items-stretch"
+      >
         {[
-          { id: 'OVERVIEW' as const, label: 'Visão Geral', icon: LayoutGrid, badge: 0 },
-          { id: 'SCHEDULE' as const, label: 'Agenda & Aulas', icon: Calendar, badge: upcomingScheduledLessons.length },
-          { id: 'FINANCE' as const, label: 'Financeiro & PIX', icon: QrCode, badge: pendingAccounts.length },
-          { id: 'PROGRESS' as const, label: 'Notas, Recibos & Avaliação', icon: Award, badge: studentReceipts.length },
+          { id: 'OVERVIEW' as const, label: 'Visão Geral', shortLabel: 'Visão Geral', icon: LayoutGrid, badge: 0 },
+          { id: 'SCHEDULE' as const, label: 'Agenda & Aulas', shortLabel: 'Agenda', icon: Calendar, badge: upcomingScheduledLessons.length },
+          { id: 'FINANCE' as const, label: 'Financeiro & PIX', shortLabel: 'Financeiro', icon: QrCode, badge: pendingAccounts.length },
+          { id: 'PROGRESS' as const, label: 'Notas, Recibos & Avaliação', shortLabel: 'Notas & Recibos', icon: Award, badge: studentReceipts.length },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeSection === tab.id;
@@ -937,17 +941,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveSection(tab.id)}
-              className={`flex-1 min-w-fit flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer touch-target ${
+              aria-current={active ? 'page' : undefined}
+              title={tab.label}
+              className={`min-w-0 md:flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer touch-target ${
                 active
                   ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  : 'text-slate-600 bg-slate-50 md:bg-transparent hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-emerald-400' : 'text-slate-400'}`} />
-              <span>{tab.label}</span>
+              <span className="min-w-0 truncate lg:hidden">{tab.shortLabel}</span>
+              <span className="min-w-0 truncate hidden lg:inline">{tab.label}</span>
               {tab.badge > 0 && (
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${
+                  className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${
                     active ? 'bg-emerald-500 text-slate-950' : 'bg-slate-200 text-slate-700'
                   }`}
                 >
@@ -962,14 +969,14 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           <button
             type="button"
             onClick={onSwitchToFullMode}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-all cursor-pointer shrink-0"
+            className="col-span-2 md:col-span-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-all cursor-pointer md:shrink-0"
             title="Alternar para Modo Normal"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-sky-600 shrink-0" />
             <span>Modo Normal</span>
           </button>
         )}
-      </div>
+      </nav>
 
       {/* ABA 1: VISÃO GERAL — RESUMO LIMPO E ACIONÁVEL */}
       {activeSection === 'OVERVIEW' && (

@@ -4,6 +4,7 @@ import type {
   Student,
   StudentPackageContract
 } from '../types';
+import { resolveContractPendingAmount } from './receiptAmounts';
 
 export type PackageChangeDecision =
   | 'PAGO_TROCAR_DIFERENCA'
@@ -325,36 +326,7 @@ export function resolvePendingReceiptAmount(
   contract: StudentPackageContract,
   studentAccounts: AccountReceivable[]
 ): number {
-  const linkedAccount =
-    (contract.contaReceberId
-      ? studentAccounts.find((a) => a.id === contract.contaReceberId)
-      : undefined) ||
-    studentAccounts.find(
-      (a) =>
-        a.pacoteId === contract.pacoteId &&
-        a.status !== 'CANCELADO' &&
-        a.saldoDevedorCentavos > 0
-    );
-
-  if (linkedAccount) {
-    if (linkedAccount.saldoDevedorCentavos > 0) {
-      return linkedAccount.saldoDevedorCentavos;
-    }
-    if (
-      contract.valorDiferencaCentavos !== undefined &&
-      contract.valorDiferencaCentavos > 0
-    ) {
-      return contract.valorDiferencaCentavos;
-    }
-    return linkedAccount.valorTotalCentavos;
-  }
-
-  if (
-    contract.valorDiferencaCentavos !== undefined &&
-    contract.valorDiferencaCentavos > 0
-  ) {
-    return contract.valorDiferencaCentavos;
-  }
-
-  return contract.valorCentavos;
+  // Escopo estrito ao próprio contrato: nunca usa o saldo de outras faturas do aluno
+  // (ex.: aula avulsa sem pacoteId não pode herdar o saldo do pacote base).
+  return resolveContractPendingAmount(contract, studentAccounts);
 }

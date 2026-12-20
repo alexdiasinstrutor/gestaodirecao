@@ -13,10 +13,15 @@
   }
 }
 
-/* Touch and accessibility helpers */
-.touch-target {
-  min-height: 44px;
-  min-width: 44px;
+/* Touch and accessibility helpers
+   Em @layer components para que utilitários Tailwind (min-w-fit, min-w-0, etc.) tenham prioridade.
+   Antes, por estar fora de camada, este min-width:44px sobrescrevia min-w-fit e os menus em abas
+   encolhiam abaixo do texto, sobrepondo rótulos (Portal do Aluno). */
+@layer components {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 /* Smooth horizontal scrolling without intrusive scrollbars on navigation bars */

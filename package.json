@@ -19,7 +19,8 @@
     "test:partners": "tsx tests/partner-commissions.test.ts",
     "test:stabilization": "tsx tests/stabilization-qa.test.ts",
     "test:personal": "tsx tests/personal-wealth-irpf.test.ts",
-    "test:all": "tsx tests/plans-packages-schedule-persistence.test.ts && tsx tests/public-landing-qa.test.ts && tsx tests/site-chatbot-security.test.ts && tsx tests/partner-commissions.test.ts && tsx tests/system-manuals-rbac.test.ts && tsx tests/lesson-attendance-receipt.test.ts && tsx tests/checkin-expenses-sorting.test.ts && tsx tests/stabilization-qa.test.ts && tsx tests/personal-wealth-irpf.test.ts"
+    "test:student-nav": "node tests/student-portal-nav-responsive.mjs",
+    "test:all": "tsx tests/plans-packages-schedule-persistence.test.ts && tsx tests/public-landing-qa.test.ts && tsx tests/site-chatbot-security.test.ts && tsx tests/partner-commissions.test.ts && tsx tests/system-manuals-rbac.test.ts && tsx tests/lesson-attendance-receipt.test.ts && tsx tests/checkin-expenses-sorting.test.ts && tsx tests/stabilization-qa.test.ts && tsx tests/personal-wealth-irpf.test.ts && tsx tests/avulsa-receipt-amounts.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
