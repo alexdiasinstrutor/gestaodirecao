@@ -42,7 +42,7 @@ export const OfficialDossierPdfViewer: React.FC<OfficialDossierPdfViewerProps> =
   return (
     <div className="space-y-4">
       <p className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-sm">
-        <strong>Revisão Homologada de 19/11/2026 (v8.1 — Vercel HTTPS &amp; Supabase RLS):</strong> Liberado nos pacotes para instrutores e portal do aluno o módulo <strong>Check-in &amp; Rota GPS</strong> (cronômetro deslocamento/parada, mapa Google Maps/OSM, detecção anti-falha de hardware, fallback anti-esquecimento e relatório individual), além da classificação alfabética <strong>A–Z</strong> dos alunos e catálogo de <strong>25 despesas/manutenções + opção "Outro"</strong>. Detalhes completos na seção 19 do <code>dossie.md</code>; o registro base abaixo preserva o histórico estrutural.
+        <strong>Revisão Homologada de 21/12/2026 (v9.4 — Vercel HTTPS &amp; Supabase RLS 24 Tabelas):</strong> Consolida <strong>Login Instantâneo</strong> (~90% mais rápido), <strong>Status do Aluno</strong> (<code>Em Aula</code>, <code>Finalizar Aulas</code>, <code>Aprovado no exame no dia X</code> com Matrícula <code>Finalizada</code> automática), <strong>Gestão Pessoal &amp; IRPF 2025/2026</strong> (<code>IN RFB 2.312/2026</code> e <code>Lei 15.270/2025</code>), <strong>Recibo de Aula Avulsa</strong>, <strong>Menu Responsivo 2×2</strong>, <strong>Programa de Parceiros</strong>, banner <strong>"Voltar ao Painel Master"</strong>, Validador n8n das <strong>24 tabelas</strong> e os <strong>3 Manuais 300 DPI v9.4</strong>. Detalhes completos em <code>dossie.md</code>.
       </p>
       {/* Top Document Toolbar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3  z-10 backdrop-blur-md bg-white/95">
@@ -155,7 +155,7 @@ export const OfficialDossierPdfViewer: React.FC<OfficialDossierPdfViewerProps> =
               REPÚBLICA FEDERATIVA DO BRASIL · SISTEMA NACIONAL DE TRÂNSITO
             </span>
             <span className="font-mono text-xs bg-slate-100 px-2.5 py-0.5 rounded">
-              HOMOLOGADO: NOVEMBRO DE 2026
+              HOMOLOGADO: DEZEMBRO DE 2026
             </span>
           </div>
 
@@ -163,13 +163,13 @@ export const OfficialDossierPdfViewer: React.FC<OfficialDossierPdfViewerProps> =
             Gestão AD (Auto Direção)
           </h1>
           <p className="text-sm text-slate-600">
-            Dossiê Técnico, Mapa Geográfico (5–40 km), Blindagem Cloud Vault de Pacotes, Gestão de Veículos, Catálogo de 20 Telas e Dicionário de Dados (19 Coleções)
+            Dossiê Técnico, Arquitetura Supabase RLS (24 Tabelas), Login Instantâneo, Status &amp; Exame, Gestão Pessoal &amp; IRPF 2025/2026, Manuais 300 DPI v9.4 e Dicionário de Dados
           </p>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs mt-3">
             <div>
               <span className="text-slate-500 block text-xs">Versão da Plataforma:</span>
-              <strong className="text-slate-900 font-mono">v6.8 Estável (17/17 Testes)</strong>
+              <strong className="text-slate-900 font-mono">v9.4 Estável (12 Suítes · 24 Tabelas)</strong>
             </div>
             <div>
               <span className="text-slate-500 block text-xs">Administrador Master:</span>

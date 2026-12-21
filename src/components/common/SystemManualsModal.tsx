@@ -183,7 +183,7 @@ export const SystemManualsModal: React.FC<SystemManualsModalProps> = ({ isOpen, 
         {/* Rodapé fixo */}
         <div className="px-5 py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <p className="text-xs text-slate-500">
-            Gestão AD (Auto Direção) v9.0 · Pressione <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px]">Esc</kbd> para fechar
+            Gestão AD (Auto Direção) v9.4 · Pressione <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px]">Esc</kbd> para fechar
           </p>
           <button
             type="button"

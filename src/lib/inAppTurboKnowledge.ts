@@ -111,7 +111,16 @@ const IN_APP_TOPICS: RoleTopic[] = [
     keywords: ['recibo', 'recibos', 'comprovante', 'pdf', 'nota', 'notas', 'progresso', 'detran', 'baliza'],
     text:
       'No seu portal você acompanha a barra de carga horária cumprida e suas notas práticas por habilidade. Em "Meus Recibos / Comprovantes de Aula", clique em baixar PDF para salvar qualquer comprovante assinado pelo instrutor.',
-    suggestions: ['Como avaliar meu instrutor?', 'Abrir Manual do Aluno'],
+    suggestions: ['Como funciona o status Aprovado no Exame?', 'Abrir Manual do Aluno'],
+  },
+  {
+    id: 'aluno_status_exame',
+    roles: ['ALUNO'],
+    phrases: ['aprovado no exame', 'status da matricula', 'matricula finalizada', 'em aula', 'aulas finalizadas'],
+    keywords: ['aprovado', 'exame', 'matricula', 'finalizada', 'status', 'aula'],
+    text:
+      'No topo do seu Portal do Aluno aparece sua etapa atual: Em Aula, Aulas Finalizadas ou Aprovado no exame no dia DD/MM/AAAA. Quando seu instrutor registra a aprovação no exame com a data, o sistema passa sua matrícula automaticamente para "Matrícula: Finalizada". Se contratar novas aulas extras depois, o status reabre para Em Aula.',
+    suggestions: ['Como agendar ou remarcar aula?', 'Abrir Manual do Aluno'],
   },
   {
     id: 'aluno_avaliar_instrutor',
@@ -313,7 +322,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['auditar perfil', 'acessar perfil', 'trocar de perfil', 'entrar como aluno', 'entrar como instrutor'],
     keywords: ['auditar', 'perfil', 'perfis', 'impersonar', 'acessar'],
     text:
-      'Clique no seu perfil no topo direito → seção "Auditar Perfil (Master)" → botão "Acessar Perfil". Na modal, escolha o tipo (Aluno, Instrutor, Admin ou Todos), digite o nome para filtrar instantaneamente e clique em "Acessar Perfil".',
+      'Clique no seu perfil no topo direito → seção "Auditar Perfil (Master)" → botão "Acessar Perfil" (ou use os atalhos no topo do Console Master). Na modal, escolha o tipo (Aluno, Instrutor, Admin ou Todos), digite o nome para filtrar e clique em "Acessar Perfil". Enquanto estiver visualizando outro perfil, o banner superior exibe o botão "Voltar ao Painel Master" para retornar com 1 clique.',
     suggestions: ['Onde ver Denúncias e Avaliações?', 'Abrir Manuais do Sistema'],
   },
   {

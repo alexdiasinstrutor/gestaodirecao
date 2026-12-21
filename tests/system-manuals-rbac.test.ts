@@ -68,15 +68,28 @@ test('Usuário sem perfil autenticado não recebe manuais', () => {
   assert.deepEqual(getAuthorizedManualsForRole(undefined), []);
 });
 
-test('Todos os 3 PDFs existem em public/manuais e manuais/ e possuem cabeçalho PDF válido', () => {
+test('Todos os 3 PDFs existem em public/manuais e manuais/, possuem cabeçalho PDF válido, tamanho idêntico e contagem exata v9.4', () => {
   const rootDir = path.resolve(process.cwd());
   for (const manual of Object.values(SYSTEM_MANUALS)) {
     const publicPath = path.join(rootDir, 'public', 'manuais', manual.fileName);
     const docsPath = path.join(rootDir, 'manuais', manual.fileName);
     assert.equal(fs.existsSync(publicPath), true, `Arquivo ausente: ${publicPath}`);
     assert.equal(fs.existsSync(docsPath), true, `Arquivo ausente: ${docsPath}`);
-    const header = fs.readFileSync(publicPath).subarray(0, 5).toString('ascii');
+    assert.equal(
+      fs.statSync(publicPath).size,
+      fs.statSync(docsPath).size,
+      `Tamanho divergente entre public/manuais e manuais para ${manual.fileName}`
+    );
+    const buf = fs.readFileSync(publicPath);
+    const header = buf.subarray(0, 5).toString('ascii');
     assert.equal(header, '%PDF-', `Cabeçalho PDF inválido em ${publicPath}`);
+    const pageMatches = buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
+    assert.equal(
+      pageMatches.length,
+      manual.pages,
+      `Contagem de páginas divergente em ${manual.fileName}: PDF=${pageMatches.length}, SYSTEM_MANUALS=${manual.pages}`
+    );
+    assert.match(manual.subtitle, /v9\.4/, `Subtítulo deve referenciar v9.4 em ${manual.id}`);
   }
 });
 

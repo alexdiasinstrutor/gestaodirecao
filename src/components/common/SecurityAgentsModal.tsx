@@ -167,12 +167,12 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
 
   const handleDownloadPdf = () => {
     setIsPrinting(true);
-    setPrintSuccessFeedback('Compilando e gerando arquivo PDF oficial v6.8 com 19 coleções e 20 telas...');
+    setPrintSuccessFeedback('Compilando e gerando arquivo PDF oficial v9.4 com 24 tabelas e fluxos homologados...');
     setTimeout(() => {
-      const ok = downloadOfficialDossierPdf('DOSSIE_OFICIAL_GESTAO_AD_v6.8.pdf');
+      const ok = downloadOfficialDossierPdf('DOSSIE_OFICIAL_GESTAO_AD_v9.4.pdf');
       setIsPrinting(false);
       if (ok) {
-        setPrintSuccessFeedback('Arquivo PDF oficial v6.8 gerado e baixado com sucesso no seu dispositivo!');
+        setPrintSuccessFeedback('Arquivo PDF oficial v9.4 gerado e baixado com sucesso no seu dispositivo!');
       } else {
         setPrintSuccessFeedback('Erro ao compilar o PDF.');
       }
@@ -417,7 +417,7 @@ export const SecurityAgentsModal: React.FC<SecurityAgentsModalProps> = ({
                     Gestão AD (Auto Direção)
                   </h1>
                   <p className="text-xs text-slate-500 mt-1">
-                    Versão 6.8 Estável, Com Mapa Geográfico (5–40 km), Blindagem Cloud Vault de Pacotes, Gestão de Veículos, Auditada (17/17 Testes) e Sincronizada no Supabase · Novembro de 2026
+                    Versão 9.4 Estável, RLS 24 Tabelas, Login Instantâneo, Status &amp; Aprovação no Exame, Gestão Pessoal &amp; IRPF 2025/2026 e Manuais 300 DPI · Dezembro de 2026
                   </p>
                 </div>
 

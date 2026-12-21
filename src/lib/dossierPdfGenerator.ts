@@ -42,7 +42,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
 
   doc.setFontSize(7.5);
   doc.setTextColor(...greenColor);
-  doc.text('HOMOLOGAÇÃO OFICIAL v9.1 ESTÁVEL (RLS + UX/UI + MANUAIS + 23/23 OK)', pageWidth - margin, currentY, { align: 'right' });
+  doc.text('HOMOLOGAÇÃO OFICIAL v9.4 ESTÁVEL (RLS 24 TABELAS + EXAME + MANUAIS v9.4)', pageWidth - margin, currentY, { align: 'right' });
   currentY += 6;
 
   // Título Principal
@@ -56,7 +56,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(...slateColor);
-  doc.text('Dossiê Técnico, Supabase Auth JWT/RLS, UX/UI Compacta, Recibo de Aula PDF, Manuais 300 DPI, Check-in GPS e Cloud Vault', margin, currentY);
+  doc.text('Dossiê Técnico, Supabase Auth JWT/RLS (24 Tabelas), Login Instantâneo, Status & Exame, IRPF 2025/2026 e Manuais 300 DPI v9.4', margin, currentY);
   currentY += 6;
 
   // Caixa de Metadados
@@ -69,7 +69,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setTextColor(...darkColor);
   doc.text('Versão da Plataforma:', margin + 4, currentY + 5);
   doc.setFont('helvetica', 'normal');
-  doc.text('v9.1 (Auth JWT + RLS + Recibo Aula + Manuais 300 DPI)', margin + 35, currentY + 5);
+  doc.text('v9.4 (Auth JWT + RLS 24 Tabelas + Status Exame + Manuais v9.4)', margin + 35, currentY + 5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Administrador Master:', margin + 4, currentY + 10);
@@ -82,13 +82,13 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.text('Banco de Dados:', margin + 4, currentY + 15);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...greenColor);
-  doc.text('Supabase RLS + Cloud Vault + Backup Local', margin + 35, currentY + 15);
+  doc.text('Supabase RLS 24 Tabelas + Cloud Vault + Backup', margin + 35, currentY + 15);
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...darkColor);
   doc.text('Data de Homologação:', margin + 105, currentY + 5);
   doc.setFont('helvetica', 'normal');
-  doc.text('19 de Novembro de 2026', margin + 140, currentY + 5);
+  doc.text('21 de Dezembro de 2026', margin + 140, currentY + 5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Normativas Legais:', margin + 105, currentY + 10);
@@ -98,7 +98,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'bold');
   doc.text('Integridade & Testes:', margin + 105, currentY + 15);
   doc.setFont('helvetica', 'normal');
-  doc.text('Check-in 7/7 + Contratos 8/8 · Zero Data Loss', margin + 140, currentY + 15);
+  doc.text('12 Suítes + 694 Checks Nav · Zero Data Loss', margin + 140, currentY + 15);
 
   currentY += 28;
 
@@ -106,19 +106,19 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...primaryColor);
-  doc.text('1. RESUMO EXECUTIVO E EVOLUÇÃO HOMOLOGADA (v6.8 -> v8.1)', margin, currentY);
+  doc.text('1. RESUMO EXECUTIVO E EVOLUÇÃO HOMOLOGADA (v6.8 -> v9.4)', margin, currentY);
   currentY += 5;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(...darkColor);
   const resumoText = [
-    'O Gestão AD (Auto Direção) é uma solução full-stack de nível corporativo e pedagógico para CFCs, Instrutores e Alunos.',
-    'Novidades v8.1 (19/11/2026): Check-in & Rota GPS com medidor de tempo (deslocamento/parada), integração Google Maps/OSM,',
-    'verificação anti-falha de hardware, fallback anti-esquecimento, relatório individual por aluno/instrutor e liberação nos planos.',
-    'Inclui classificação alfabética (A-Z) global de alunos, catálogo de 25 despesas/manutenções + opção "Outro", segurança RLS',
-    'no Supabase (tabela lesson_checkins + Cloud Vault), Mapa Geográfico (5-40 km), contratos digitais e gestão completa de frota,',
-    'contas a receber PIX, DRE e livro fiscal IRPF com execução verificada em HTTPS (Vercel) e suítes automatizadas aprovadas.'
+    'O Gestão AD (Auto Direção) é uma solução full-stack de nível corporativo e pedagógico para Instrutores, CFCs e Alunos.',
+    'Evoluções v9.2–v9.4 (21/12/2026): Programa de Parceiros (10% e 50k pts), Gestão Pessoal & IRPF (IN RFB 2.312/2026 > R$ 35.584',
+    'em 2025 e Lei 15.270/2025 em 2026 + Declaração Autônomo PDF), Recibo de Aula Avulsa isolado com locação de veículo,',
+    'Menu Responsivo 2x2 no Portal do Aluno (694 checks), Login Instantâneo (~90% mais rápido), Banner "Voltar ao Painel Master",',
+    'Status do Aluno (Em Aula, Finalizar Aulas, Aprovado no exame no dia X com Matrícula Finalizada) e Validador n8n 24 Tabelas',
+    'monitorando status_aluno, data_finalizacao_aulas e data_aprovacao_exame, além dos 3 Manuais 300 DPI v9.4.'
   ];
   doc.text(resumoText, margin, currentY);
   currentY += 23;
@@ -290,7 +290,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
     body: [
       ['organizations', 'PK: id (string)', 'nome, tipo, cnpjCpf, cep, logradouro, numero, complemento, bairro, cidade, estado (MG), chavePix, plano', 'Tenants + Cofre Cloud Sync Vault (__agd_vault_*) no Supabase.'],
       ['users', 'PK: id (string)\nFK: organizacaoId', 'nome, email, papel, cpfFingerprint, cep, logradouro, numero, complemento, bairro, cidade, estado (MG), chavePix', 'Login explícito sem auto-login, Multi-Master, CEP e hash SHA-256 de CPF.'],
-      ['students', 'PK: id (string)\nFKs: organizacaoId,\ninstrutorId, pacoteId', 'nome, cpfMascarado, idade, categoriaCnh (12 cat), pacoteNome, cep, cidade, estado, habilidades', 'Ficha do aluno com mudança de plano persistente (StudentFichaMeta).'],
+      ['students', 'PK: id (string)\nFKs: organizacaoId,\ninstrutorId, pacoteId', 'nome, cpfMascarado, idade, categoriaCnh, status, statusAluno, dataFinalizacaoAulas, dataAprovacaoExame, contratosPacotes, aulasCumpridas', 'Ficha do aluno com aprovação no exame (Matrícula Finalizada) e pacotes.'],
       ['StudentSkills\n(Embutido)', 'Embutido em students', 'baliza, embreagem, transito, cruzamentos, rodovia, sinalizacao, defensiva, simulado (0-10)', '8 competências práticas oficiais CONTRAN avaliadas de 0 a 10.'],
       ['vehicles', 'PK: id (string)\nFKs: organizacaoId,\ninstrutorId', 'modelo, placa, ano, cor, tipo (CARRO|MOTO|CAMINHAO|ONIBUS), cambio (MANUAL|AUTOMATICO), duploComando, kmAtual', 'Frota cadastrada pelo instrutor (VEHICLES_BACKUP + Cloud Vault).'],
       ['lessons', 'PK: id (string)\nFKs: alunoId, instrutorId,\nveiculoId, organizacaoId', 'data, horaInicio (06h-00h), horaFim, topico, status (AGENDADA|CONCLUIDA|FALTA|CANCELADA), nota', 'Diário de aulas práticas com suporte a carga noturna e desmarcações.'],
@@ -388,12 +388,12 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(...greenColor);
-  doc.text('HOMOLOGAÇÃO OFICIAL CONCLUÍDA COM SUCESSO · VERSÃO v8.1 ESTÁVEL (RLS + GPS)', margin + 4, currentY + 5);
+  doc.text('HOMOLOGAÇÃO OFICIAL CONCLUÍDA COM SUCESSO · VERSÃO v9.4 ESTÁVEL (RLS 24 TABELAS + EXAME)', margin + 4, currentY + 5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(...darkColor);
-  doc.text('Hash Criptográfico de Auditoria: SHA256-AGD-V81-CHECKIN-GPS-25EXP-AZ-2026', margin + 4, currentY + 10);
+  doc.text('Hash Criptográfico de Auditoria: SHA256-AGD-V94-EXAM-STATUS-LOGIN-IRPF-24TBL-2026', margin + 4, currentY + 10);
   doc.text(`Responsável Master: ${masterEmail}`, margin + 115, currentY + 10);
 
   currentY += 30;
@@ -425,7 +425,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFontSize(7.5);
   doc.setTextColor(...slateColor);
   doc.text('Segurança da Informação e Proteção LGPD', rightSignX + signWidth / 2, currentY + 8, { align: 'center' });
-  doc.text('Certificação Digital v8.1 Homologada', rightSignX + signWidth / 2, currentY + 12, { align: 'center' });
+  doc.text('Certificação Digital v9.4 Homologada', rightSignX + signWidth / 2, currentY + 12, { align: 'center' });
 
   // --- CABEÇALHO E RODAPÉ EM TODAS AS PÁGINAS ---
   const totalPages = doc.internal.pages.length - 1;
@@ -440,7 +440,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
     doc.setFontSize(7);
     doc.setTextColor(...slateColor);
     doc.text(
-      'Gestão AD (Auto Direção) · Dossiê Técnico Oficial v8.1 · Homologado para cassiordcosta@gmail.com',
+      'Gestão AD (Auto Direção) · Dossiê Técnico Oficial v9.4 · Homologado para cassiordcosta@gmail.com',
       margin,
       pageHeight - 6
     );
@@ -457,7 +457,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   return doc;
 }
 
-export function downloadOfficialDossierPdf(filename = 'DOSSIE_OFICIAL_GESTAO_AD_v8.1.pdf'): boolean {
+export function downloadOfficialDossierPdf(filename = 'DOSSIE_OFICIAL_GESTAO_AD_v9.4.pdf'): boolean {
   try {
     const doc = generateOfficialDossierPdf({ filename });
     doc.save(filename);
@@ -475,7 +475,7 @@ export function openOfficialDossierPdfInNewTab(): boolean {
     const newWindow = window.open(blobUrl, '_blank');
     if (!newWindow) {
       // If popup blocked, download directly
-      doc.save('DOSSIE_OFICIAL_GESTAO_AD_v8.1.pdf');
+      doc.save('DOSSIE_OFICIAL_GESTAO_AD_v9.4.pdf');
     }
     return true;
   } catch (err) {

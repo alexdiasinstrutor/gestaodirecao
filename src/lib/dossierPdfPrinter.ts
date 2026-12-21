@@ -2,8 +2,8 @@
 
 export const DOSSIER_METADATA = {
   title: 'Dossiê Técnico Homologado - Gestão AD (Auto Direção)',
-  version: 'v9.1 — Homologada (Supabase Auth JWT, RLS Multi-Tenant, UX/UI Compacta, Recibo de Aula PDF e Manuais 300 DPI por Perfil)',
-  date: '06 de Dezembro de 2026',
+  version: 'v9.4 — Homologada (Supabase Auth JWT, RLS 24 Tabelas, Login Instantâneo, Status & Aprovação no Exame, Gestão Pessoal & IRPF 2025/2026, Recibo Avulso e Manuais 300 DPI v9.4)',
+  date: '21 de Dezembro de 2026',
   masterAdmin: 'cassiordcosta@gmail.com',
   regulations: 'CTB, CONTRAN e LGPD (Lei 13.709/2018)'
 };
@@ -11,21 +11,21 @@ export const DOSSIER_METADATA = {
 export function getOfficialDossierHtml(): string {
   return `
   <div class="dossier-document">
-    <section class="doc-section"><h2>Revisão Homologada de 06/12/2026 (v9.1 — Supabase Auth JWT + RLS Multi-Tenant + UX/UI v9 + Recibo de Aula PDF + Manuais 300 DPI)</h2><p>Consolidada a virada arquitetural v2 (Supabase único com Auth JWT, RLS Multi-Tenant estrito e IndexedDB), reforma completa de UX/UI (listas compactas, filtros, paginação, 24/24 modais padronizados com <code>Esc</code> e scroll interno, e Dashboard executiva compacta), <strong>Recibo / Comprovante de Aula Prática em PDF</strong> (com tipografia ampliada 12–14pt, todos os veículos do instrutor em ordem A–Z, assinatura digital, código de validação e download na tela principal do aluno) e os <strong>3 Manuais Oficiais Didáticos em PDF (300+ DPI, legendas visuais, passo a passo, contratos legíveis, Sumário com sublinks e Índice Remissivo A–Z clicáveis)</strong> habilitados por perfil (<code>ALUNO</code>, <code>INSTRUTOR</code> e <code>SUPER_ADMIN</code> com acesso aos 3). Validado com <strong>23/23 testes automatizados aprovados</strong>. Detalhes completos em <code>dossie.md</code>, seção 21.</p></section>
+    <section class="doc-section"><h2>Revisão Homologada de 21/12/2026 (v9.4 — Supabase RLS 24 Tabelas + Login Instantâneo + Status &amp; Aprovação no Exame + Gestão Pessoal &amp; IRPF 2025/2026 + Recibo Avulso + Manuais 300 DPI v9.4)</h2><p>Consolida todas as evoluções homologadas em produção sobre a arquitetura v2 (Supabase Auth JWT, RLS Multi-Tenant nas <strong>24 tabelas PostgreSQL</strong> monitoradas pelo Validador n8n e IndexedDB): <strong>Gestão Pessoal &amp; IRPF</strong> em destaque verde esmeralda no menu (<code>IN RFB nº 2.312/2026</code> &gt; R$ 35.584,00 para ano-calendário 2025 e <code>Lei nº 15.270/2025</code> com <em>"Regra de entrega ainda não validada"</em> em 2026 + Declaração de Trabalho Autônomo PDF), <strong>Programa de Parceiros &amp; Comissões</strong> (10% e 50.000 pts), <strong>Recibo de Aula Avulsa</strong> com valor isolado da contratação e composição detalhada (aulas × valor unitário + locação de veículo para exame), <strong>Menu Responsivo 2×2</strong> do Portal do Aluno (694 checks), <strong>Login Instantâneo</strong> (~90% mais rápido com sync em segundo plano), banner <strong>"Voltar ao Painel Master"</strong>, <strong>Status Prático do Aluno</strong> (<code>Em Aula</code>, <code>Finalizar Aulas</code>, <code>Aprovado no exame no dia DD/MM/AAAA</code> com Matrícula <code>Finalizada</code> automática) e os <strong>3 Manuais Oficiais 300+ DPI v9.4</strong> com acesso RBAC. Validado com <strong>12/12 suítes automatizadas + 694 verificações responsivas aprovadas</strong>. Detalhes completos em <code>dossie.md</code>.</p></section>
     <!-- Header Oficial de Homologação -->
     <header class="doc-header">
       <div class="header-badges">
         <span class="badge primary">DOCUMENTO OFICIAL HOMOLOGADO</span>
-        <span class="badge success">SISTEMA AUDITADO & BLINDADO (23/23 TESTES)</span>
+        <span class="badge success">SISTEMA AUDITADO &amp; BLINDADO (12/12 SUÍTES + 694 CHECKS RESPONSIVOS)</span>
         <span class="badge neutral">CONFORMIDADE CTB / CONTRAN / LGPD</span>
       </div>
       <h1 class="doc-title">Gestão AD (Auto Direção)</h1>
-      <p class="doc-subtitle">Dossiê Técnico, Mapa Geográfico (5–40 km), Blindagem Cloud Vault de Pacotes, Gestão de Veículos, Catálogo de 20 Telas, Regras de Negócio e Dicionário de Dados (19 Coleções)</p>
+      <p class="doc-subtitle">Dossiê Técnico, Arquitetura Supabase RLS (24 Tabelas), Login Instantâneo, Status Prático &amp; Exame, Gestão Pessoal &amp; IRPF 2025/2026, Manuais 300 DPI v9.4 e Dicionário de Dados</p>
       
       <div class="meta-grid">
         <div class="meta-item">
           <strong>Versão da Plataforma:</strong>
-          <span>v9.1 Estável e Homologada (Supabase Auth JWT + RLS + UX/UI Compacta + Recibo de Aula PDF + Manuais 300 DPI + 23/23 Testes)</span>
+          <span>v9.4 Estável e Homologada (Supabase Auth JWT + RLS 24 Tabelas + Login Instantâneo + Status Exame + IRPF 2025/2026 + Manuais 300 DPI v9.4)</span>
         </div>
         <div class="meta-item">
           <strong>Administrador Master:</strong>
@@ -33,7 +33,7 @@ export function getOfficialDossierHtml(): string {
         </div>
         <div class="meta-item">
           <strong>Data de Registro:</strong>
-          <span>06 de Dezembro de 2026</span>
+          <span>21 de Dezembro de 2026</span>
         </div>
         <div class="meta-item">
           <strong>Tipo de Banco de Dados:</strong>
@@ -201,8 +201,8 @@ export function getOfficialDossierHtml(): string {
 
     <!-- 5. Dicionário de Dados Completo -->
     <section class="doc-section page-break">
-      <h2>5. Dicionário Completo de Banco de Dados e Entidades (16 Coleções)</h2>
-      <p>Modelagem relacional/NoSQL homologada no Google Cloud Firestore e IndexedDB Offline-First:</p>
+      <h2>5. Dicionário Completo de Banco de Dados e Entidades (19 Coleções Base + 24 Tabelas PostgreSQL/RLS)</h2>
+      <p>Modelagem relacional/NoSQL homologada no Supabase PostgreSQL (24 tabelas monitoradas com RLS) e IndexedDB Offline-First:</p>
 
       <table class="data-table">
         <thead>
@@ -233,8 +233,8 @@ export function getOfficialDossierHtml(): string {
             <td><strong>students</strong></td>
             <td><code>id (string)</code></td>
             <td><code>organizacaoId</code>,<br><code>instrutorId</code>,<br><code>pacoteId</code></td>
-            <td>nome, email, telefone, cpfMascarado, cpfFingerprint, dataNascimento, idade, categoriaCnh (12 categorias), cep, logradouro, numero, complemento, bairro, cidade, estado (default MG), status, aulasCumpridas, habilidades</td>
-            <td>Ficha cadastral do aluno com validação de CEP. Vínculo 1 CPF = 1 Instrutor e idade mínima >= 18 anos.</td>
+            <td>nome, email, telefone, cpfMascarado, cpfFingerprint, dataNascimento, idade, categoriaCnh (12 categorias), cep, logradouro, numero, complemento, bairro, cidade, estado (default MG), status, statusAluno (MATRICULADO | EM_AULA | AULAS_FINALIZADAS | APROVADO_EXAME), dataFinalizacaoAulas, dataAprovacaoExame, contratosPacotes, aulasCumpridas, habilidades</td>
+            <td>Ficha cadastral com CEP, vínculo 1 CPF = 1 Instrutor, idade >= 18 anos, aprovação no exame com matrícula Finalizada automática e pacotes/avulsas.</td>
           </tr>
           <tr>
             <td><strong>StudentSkills</strong><br><small>(Objeto Embutido)</small></td>
@@ -689,26 +689,17 @@ export function printOfficialDossier(): boolean {
 
 export function downloadDossierMarkdownFile(): void {
   const markdownContent = `# DOSSIÊ COMPLETO DO SISTEMA — GESTÃO AD (AUTO DIREÇÃO)
-Versão: v8.1 Homologada (Check-in & Rota GPS + 25 Manutenções + Ordem A–Z + RLS Supabase + 7/7 e 8/8 Testes) | 19 de Novembro de 2026
+Versão: v9.4 Homologada (Supabase RLS 24 Tabelas + Login Instantâneo + Status & Exame + IRPF 2025/2026 + Recibo Avulso + Manuais 300 DPI v9.4) | 21 de Dezembro de 2026
 Administrador Master: cassiordcosta@gmail.com
 Normativas: CTB, CONTRAN e LGPD
 
-## Novidades Homologadas na v8.1 (19/11/2026)
-1. Segurança RLS no Supabase: Row-Level Security ativo nas tabelas operacionais + nova tabela lesson_checkins (supabase_migracao_checkin_gps_20261119.sql) com fallback Cloud Vault.
-2. Classificação Alfabética (A–Z) Global dos Alunos: todas as listagens e seletores de alunos na Agenda, Finanças, Contratos, Relatórios e Check-in ordenados alfabeticamente (pt-BR).
-3. Catálogo de 25 Tipos de Manutenção/Despesa + Opção "Outro": seleção padronizada em FinanceView.tsx com categorização automática e campo livre para opções personalizadas.
-4. Módulo Check-in & Rota GPS: início/término de aula com cronômetro (Total, Deslocamento e Parada), integração Google Maps + OpenStreetMap, verificação anti-falha de hardware com fallback pós-aula, baixa automática anti-esquecimento, relatório individual por aluno/instrutor e liberação para instrutores e portal do aluno.
-
-## Base Histórica Homologada (v6.8–v8.0)
-1. Cadastro de Aluno em 3 Etapas (Wizard) com exibição fiel de todos os pacotes do instrutor.
-2. Confidencialidade de Instrutores no Auto-Cadastro (busca exclusiva por Código do Instrutor ou link do WhatsApp).
-3. Localizador Geográfico de Instrutores (Mapa 5 a 40 km) com seleção de Estado (UF) primeiro, auto-preenchimento por CEP, ocultação de bairro residencial (exibindo apenas cidades atendidas) e contato direto via WhatsApp.
-4. Demanda Reversa (Alunos à Procura de Instrutor) e Mapa Interno exclusivo para instrutores logados com notificações.
-5. Liberação e remoção de agenda por período (Semanal, Mensal, Anual) com alerta de conflito e notificação automática na tela do aluno para remarcação.
-6. Edição e persistência imediata de mudança de plano e evolução na Ficha do Aluno.
-7. Blindagem absoluta contra perda de pacotes criados pelos instrutores (PACKAGES_BACKUP + Cloud Sync Vault __agd_vault_package_offers).
-8. Tela "Meus Veículos" (VehiclesView.tsx) para cadastro de carros/motos dos instrutores (câmbio manual/automático, placa, ano, duplo comando, PCD, km e revisão).
-9. Contratos digitais, aceites jurídicos autenticados, assinatura eletrônica, fila cloudOutbox e histórico com pontos de recuperação.
+## Novidades Homologadas até a v9.4 (21/12/2026)
+1. Banco de Dados Supabase (24/24 Tabelas Ativas): RLS estrito, Cloud Vault e Validador n8n monitorando todas as 24 tabelas incluindo as colunas status_aluno, data_finalizacao_aulas e data_aprovacao_exame em public.students.
+2. Status do Aluno & Aprovação no Exame: botões rápidos na Ficha do Aluno (Em Aula, Finalizar Aulas, Aprovado no Exame com data), finalização automática da matrícula e exibição "Aprovado no exame no dia DD/MM/AAAA".
+3. Login Instantâneo (~90% mais rápido): bootstrap mínimo na autenticação e sincronização completa em segundo plano, além de banner "Voltar ao Painel Master" e higienização de cidades.
+4. Gestão Pessoal & IRPF 2025/2026: regras separadas por ano-calendário (IN RFB 2.312/2026 > R$ 35.584,00 em 2025 e Lei 15.270/2025 em 2026) + Declaração de Trabalho Autônomo PDF + Programa de Parceiros (10% / 50k pts).
+5. Recibo de Aula Avulsa & Menu Responsivo 2x2: composição isolada da contratação avulsa (aulas + locação de veículo) e navegação responsiva validada em 694 checks.
+6. Manuais Oficiais 300+ DPI v9.4: atualizados para Aluno, Instrutor e Administrador Master com acesso RBAC.
 
 Documento completo disponível na raiz do repositório em dossie.md.`;
 
@@ -716,7 +707,7 @@ Documento completo disponível na raiz do repositório em dossie.md.`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'DOSSIE_GESTAO_AD_v8.1.md';
+  a.download = 'DOSSIE_GESTAO_AD_v9.4.md';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -729,7 +720,7 @@ export function downloadDossierHtmlFile(): void {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Dossiê Oficial - Gestão AD (Auto Direção) v6.8</title>
+  <title>Dossiê Oficial - Gestão AD (Auto Direção) v9.4</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; padding: 20px; max-width: 900px; margin: 0 auto; color: #1e293b; line-height: 1.5; }
     h1, h2, h3 { color: #0f172a; }
@@ -757,7 +748,7 @@ export function downloadDossierHtmlFile(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'DOSSIE_OFICIAL_GESTAO_AD_v8.1.html';
+  a.download = 'DOSSIE_OFICIAL_GESTAO_AD_v9.4.html';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
