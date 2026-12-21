@@ -32,6 +32,7 @@ import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { getPlanDetails, canAccessModule } from '../../lib/saasPlans';
 import { buildWhatsAppLink } from '../../lib/whatsapp';
 import { LessonAttendanceReceiptModal } from '../common/LessonAttendanceReceiptModal';
+import { formatStudentStageBadge, matchesStudentStatusFilter } from '../../lib/studentStatus';
 import { User, Organization } from '../../types';
 
 interface InstructorDashboardProps {
@@ -788,8 +789,11 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                 className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 cursor-pointer"
               >
                 <option value="ALL">Status: Todos</option>
-                <option value="EM_ANDAMENTO">Em Treinamento</option>
-                <option value="CONCLUIDO">Formados</option>
+                <option value="EM_AULA">Em Aula</option>
+                <option value="AULAS_FINALIZADAS">Aulas Finalizadas</option>
+                <option value="APROVADO_EXAME">Aprovados no Exame</option>
+                <option value="EM_ANDAMENTO">Matrícula: Em Andamento</option>
+                <option value="CONCLUIDO">Matrícula: Finalizada</option>
               </select>
               <button
                 type="button"
@@ -804,7 +808,7 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
           <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
             {students
               .filter((s) => {
-                if (dashStudentStatus !== 'ALL' && s.status !== dashStudentStatus) return false;
+                if (!matchesStudentStatusFilter(s, dashStudentStatus)) return false;
                 const q = dashStudentSearch.trim().toLowerCase();
                 return !q || s.nome.toLowerCase().includes(q) || (s.pacoteNome || '').toLowerCase().includes(q);
               })
@@ -812,6 +816,7 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
               .map((student) => {
                 const studentLessons = lessons.filter((l) => l.alunoId === student.id && l.status === 'CONCLUIDA');
                 const whatsappUrl = buildWhatsAppLink(student.telefone, `Olá ${student.nome}, sou seu instrutor!`) || null;
+                const stageBadge = formatStudentStageBadge(student);
                 return (
                   <div key={student.id} className="px-3 py-2.5 bg-white hover:bg-slate-50 flex items-center justify-between gap-2 text-xs">
                     <div className="min-w-0 flex-1">
@@ -819,6 +824,19 @@ export const InstructorDashboard: React.FC<InstructorDashboardProps> = ({
                         <span className="font-bold text-slate-900 truncate">{student.nome}</span>
                         <span className="px-1.5 py-0.2 rounded bg-slate-900 text-white font-mono text-[10px]">
                           CNH {student.categoriaCnh}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded font-bold text-[10px] ${
+                            stageBadge.tone === 'emerald'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : stageBadge.tone === 'blue'
+                              ? 'bg-blue-100 text-blue-800'
+                              : stageBadge.tone === 'amber'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {stageBadge.label}
                         </span>
                         <span className="text-[11px] text-slate-500 truncate">
                           · {student.pacoteNome || `Pacote CNH ${student.categoriaCnh}`}

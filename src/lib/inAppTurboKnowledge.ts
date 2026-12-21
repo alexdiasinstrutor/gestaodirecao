@@ -146,10 +146,10 @@ const IN_APP_TOPICS: RoleTopic[] = [
   {
     id: 'instrutor_alunos_ficha',
     roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
-    phrases: ['cadastrar aluno', 'link de convite', 'ficha do aluno', 'pacote adicional', 'aulas avulsas'],
-    keywords: ['aluno', 'alunos', 'convite', 'codigo', 'ficha', 'avulsa', 'avulsas', 'matricula'],
+    phrases: ['cadastrar aluno', 'link de convite', 'ficha do aluno', 'pacote adicional', 'aulas avulsas', 'aprovado no exame', 'finalizar aulas', 'em aula'],
+    keywords: ['aluno', 'alunos', 'convite', 'codigo', 'ficha', 'avulsa', 'avulsas', 'matricula', 'aprovado', 'exame', 'finalizada'],
     text:
-      'Em "Alunos", envie o link/código de convite pelo WhatsApp para o aluno se cadastrar grátis. Na Ficha do Aluno você edita notas das 8 habilidades, adiciona novos pacotes ou aulas avulsas, edita ou exclui planos contratados (botões "Editar Plano" e "Excluir") e emite o Comprovante de Aula Prática em PDF.',
+      'Em "Alunos", envie o link/código de convite pelo WhatsApp para o aluno se cadastrar grátis. Na Ficha do Aluno você edita notas das 8 habilidades, adiciona novos pacotes ou aulas avulsas, edita ou exclui planos contratados, emite o Comprovante de Aula Prática em PDF e atualiza o Status do Aluno para "Em Aula", "Finalizar Aulas" ou "Aprovado no Exame" (informando a data — o que finaliza a matrícula automaticamente e exibe "Aprovado no exame no dia DD/MM/AAAA").',
     navTab: { label: 'Ir para Alunos', tab: 'STUDENTS' },
     suggestions: ['Como emitir recibo em PDF?', 'Como configurar meu PIX?'],
   },

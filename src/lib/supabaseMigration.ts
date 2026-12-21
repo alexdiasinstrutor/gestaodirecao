@@ -182,6 +182,9 @@ ALTER TABLE public.students ADD COLUMN IF NOT EXISTS bairro VARCHAR(120);
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS logradouro VARCHAR(255);
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS numero VARCHAR(30);
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS complemento VARCHAR(150);
+ALTER TABLE public.students ADD COLUMN IF NOT EXISTS status_aluno VARCHAR(40);
+ALTER TABLE public.students ADD COLUMN IF NOT EXISTS data_finalizacao_aulas DATE;
+ALTER TABLE public.students ADD COLUMN IF NOT EXISTS data_aprovacao_exame DATE;
 
 -- 6. Tabela: LESSONS (Agenda e Histórico de Aulas Práticas das 06h às 00h)
 CREATE TABLE IF NOT EXISTS public.lessons (

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
+import { formatStudentStageBadge } from '../../lib/studentStatus';
 import { Organization, User, Student } from '../../types';
 
 interface ReportsViewProps {
@@ -67,11 +68,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
     let csvContent = '';
 
     if (reportType === 'PERFORMANCE') {
-      csvContent = 'Nome;CPF;Idade;Categoria;Aulas Cumpridas;Total Aulas;Media Habilidades;Status\n';
+      csvContent = 'Nome;CPF;Idade;Categoria;Aulas Cumpridas;Total Aulas;Media Habilidades;Status do Aluno;Matricula\n';
       students.forEach((s) => {
         const skillsVals = Object.values(s.habilidades);
         const avg = (skillsVals.reduce((a, b) => a + b, 0) / skillsVals.length).toFixed(1);
-        csvContent += `${s.nome};${s.cpfMascarado};${s.idade};${s.categoriaCnh};${s.aulasCumpridas};${s.totalAulasContratadas};${avg};${s.status}\n`;
+        const badge = formatStudentStageBadge(s);
+        csvContent += `${s.nome};${s.cpfMascarado};${s.idade};${s.categoriaCnh};${s.aulasCumpridas};${s.totalAulasContratadas};${avg};${badge.label};${badge.enrollmentLabel}\n`;
       });
     } else if (reportType === 'BILLING') {
       csvContent = 'Data;Tipo;Descricao;Valor (R$);Metodo/Categoria;Status\n';

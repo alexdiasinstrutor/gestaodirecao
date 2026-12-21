@@ -1126,6 +1126,14 @@ export async function syncFromSupabase(options?: {
             ...st,
             ...(metaExisting
               ? {
+                status: metaExisting.status || st.status,
+                statusAluno: metaExisting.statusAluno ?? st.statusAluno ?? localExisting?.statusAluno,
+                dataFinalizacaoAulas: metaExisting.statusAluno
+                  ? metaExisting.dataFinalizacaoAulas
+                  : (st.dataFinalizacaoAulas ?? localExisting?.dataFinalizacaoAulas),
+                dataAprovacaoExame: metaExisting.statusAluno
+                  ? metaExisting.dataAprovacaoExame
+                  : (st.dataAprovacaoExame ?? localExisting?.dataAprovacaoExame),
                 categoriaCnh: metaExisting.categoriaCnh || st.categoriaCnh,
                 pacoteId: metaExisting.pacoteId ?? st.pacoteId ?? localExisting?.pacoteId,
                 pacoteNome: metaExisting.pacoteNome ?? st.pacoteNome ?? localExisting?.pacoteNome,
@@ -1158,6 +1166,9 @@ export async function syncFromSupabase(options?: {
                         : []
               }
               : {
+                statusAluno: st.statusAluno ?? localExisting?.statusAluno,
+                dataFinalizacaoAulas: st.dataFinalizacaoAulas ?? localExisting?.dataFinalizacaoAulas,
+                dataAprovacaoExame: st.dataAprovacaoExame ?? localExisting?.dataAprovacaoExame,
                 pacoteId: st.pacoteId || localExisting?.pacoteId,
                 pacoteNome: st.pacoteNome || localExisting?.pacoteNome,
                 cep: st.cep || localExisting?.cep,
@@ -2786,6 +2797,8 @@ export const db = {
     // Se o aluno estava com status CONCLUIDO, ao adquirir mais aulas ele reabre para EM_ANDAMENTO
     if (currentStudent.status === 'CONCLUIDO' && currentStudent.aulasCumpridas < novoTotalAulas) {
       currentStudent.status = 'EM_ANDAMENTO';
+      currentStudent.statusAluno = 'EM_AULA';
+      currentStudent.dataAprovacaoExame = undefined;
     }
 
     list[index] = currentStudent;
@@ -2941,6 +2954,8 @@ export const db = {
     currentStudent.contratosPacotes = contratos;
     if (currentStudent.status === 'CONCLUIDO' && currentStudent.aulasCumpridas < novoTotalAulas) {
       currentStudent.status = 'EM_ANDAMENTO';
+      currentStudent.statusAluno = 'EM_AULA';
+      currentStudent.dataAprovacaoExame = undefined;
     }
 
     list[index] = currentStudent;
@@ -4179,7 +4194,16 @@ export const db = {
       if (student) {
         ledger.add(updated.id);
         writeList(CREDITED_LESSONS_KEY, Array.from(ledger).slice(-5000));
-        this.saveStudent({ ...student, aulasCumpridas: (Number(student.aulasCumpridas) || 0) + 1 }, actorId);
+        this.saveStudent(
+          {
+            ...student,
+            aulasCumpridas: (Number(student.aulasCumpridas) || 0) + 1,
+            ...((!student.statusAluno || student.statusAluno === 'MATRICULADO') && student.status === 'EM_ANDAMENTO'
+              ? { statusAluno: 'EM_AULA' as const }
+              : {})
+          },
+          actorId
+        );
         credited = true;
       }
     }

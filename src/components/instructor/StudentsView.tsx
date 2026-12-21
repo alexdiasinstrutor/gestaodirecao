@@ -50,8 +50,16 @@ import {
   type PendingPackageChangeInfo
 } from '../../lib/packageChangeLogic';
 import { formatDateBR, formatCurrencyBRL, validateMinimumAge } from '../../lib/validation';
-import type { Student, User, Organization, StudentSkills, PaymentRecord, CnhCategory, AddressFields, AccountReceivable, StudentPackageContract } from '../../types';
+import type { Student, User, Organization, StudentSkills, PaymentRecord, CnhCategory, AddressFields, AccountReceivable, StudentPackageContract, StudentPracticalStage } from '../../types';
 import { CNH_CATEGORIES } from '../../types';
+import {
+  applyStudentStageTransition,
+  formatEnrollmentStatusLabel,
+  formatStudentStageBadge,
+  getTodayLocalISO,
+  matchesStudentStatusFilter,
+  resolveStudentStage
+} from '../../lib/studentStatus';
 import { StudentTransferModal } from './StudentTransferModal';
 import { PaymentReceiptModal } from '../common/PaymentReceiptModal';
 import { LessonAttendanceReceiptModal } from '../common/LessonAttendanceReceiptModal';
@@ -81,7 +89,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'EM_ANDAMENTO' | 'CONCLUIDO' | 'PAUSADO'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [pendingFilter, setPendingFilter] = useState<'ALL' | 'AULAS_PENDENTES' | 'FINANCEIRO_PENDENTE'>('ALL');
   const [viewMode, setViewMode] = useState<'LIST' | 'CARDS'>('LIST');
   const [attendanceReceiptStudentId, setAttendanceReceiptStudentId] = useState<string | null>(null);
@@ -109,6 +117,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [editingTelefone, setEditingTelefone] = useState<string>('');
   const [editingDataNascimento, setEditingDataNascimento] = useState<string>('');
   const [editingStatus, setEditingStatus] = useState<Student['status']>('EM_ANDAMENTO');
+  const [editingStage, setEditingStage] = useState<StudentPracticalStage>('MATRICULADO');
+  const [editingFinishedDate, setEditingFinishedDate] = useState<string>('');
+  const [editingExamDate, setEditingExamDate] = useState<string>('');
   const [editingCategory, setEditingCategory] = useState<CnhCategory>('B');
   const [editingPackageId, setEditingPackageId] = useState<string>('');
   const [editingPackageName, setEditingPackageName] = useState<string>('');
@@ -213,7 +224,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       s.telefone.includes(term);
 
     const matchCategory = selectedCategory === 'ALL' || s.categoriaCnh === selectedCategory;
-    const matchStatus = statusFilter === 'ALL' || s.status === statusFilter;
+    const matchStatus = matchesStudentStatusFilter(s, statusFilter);
 
     let matchPending = true;
     if (pendingFilter === 'AULAS_PENDENTES') {
@@ -255,6 +266,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setEditingTelefone(student.telefone || '');
     setEditingDataNascimento(student.dataNascimento || '');
     setEditingStatus(student.status || 'EM_ANDAMENTO');
+    setEditingStage(resolveStudentStage(student));
+    setEditingFinishedDate(student.dataFinalizacaoAulas || '');
+    setEditingExamDate(student.dataAprovacaoExame || '');
     setEditingCategory(student.categoriaCnh || matchedPkg?.categoriaCnh || 'B');
     setEditingPackageId(student.pacoteId || matchedPkg?.id || '');
     setEditingPackageName(
@@ -275,6 +289,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     });
     setInstructorNotes(student.observacoesInstrutor || '');
     setSavedSuccess(false);
+  };
+
+  const handleChangeStudentStage = (nextStage: StudentPracticalStage) => {
+    const transition = applyStudentStageTransition({
+      currentEnrollmentStatus: editingStatus,
+      currentExamDate: editingExamDate,
+      currentFinishedDate: editingFinishedDate,
+      nextStage,
+      todayISO: getTodayLocalISO(),
+    });
+    setEditingStage(transition.statusAluno);
+    setEditingStatus(transition.enrollmentStatus);
+    setEditingFinishedDate(transition.dataFinalizacaoAulas || '');
+    setEditingExamDate(transition.dataAprovacaoExame || '');
   };
 
   const getAdditionalLessons = (student: Student, offers: ReturnType<typeof getInstructorPackagesForStudent>) => {
@@ -359,6 +387,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         calculatedAge = ageCheck.age;
       }
 
+      const effectiveExamDate =
+        editingStage === 'APROVADO_EXAME' ? editingExamDate.trim() || getTodayLocalISO() : undefined;
+      const effectiveFinishedDate =
+        editingStage === 'AULAS_FINALIZADAS' || editingStage === 'APROVADO_EXAME'
+          ? editingFinishedDate.trim() || effectiveExamDate || getTodayLocalISO()
+          : undefined;
+      const effectiveEnrollmentStatus: Student['status'] =
+        editingStage === 'APROVADO_EXAME' && editingStatus !== 'CANCELADO'
+          ? 'CONCLUIDO'
+          : editingStatus;
+      if (effectiveExamDate && effectiveExamDate !== editingExamDate) {
+        setEditingExamDate(effectiveExamDate);
+      }
+      if (effectiveEnrollmentStatus !== editingStatus) {
+        setEditingStatus(effectiveEnrollmentStatus);
+      }
+
       const availablePkgs = getInstructorPackagesForStudent(activeStudent);
       const selectedPkg = availablePkgs.find((p) => p.id === editingPackageId);
       let finalCategory = selectedPkg ? selectedPkg.categoriaCnh : editingCategory;
@@ -428,7 +473,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             telefone: editingTelefone.trim(),
             dataNascimento: editingDataNascimento || activeStudent.dataNascimento,
             idade: calculatedAge,
-            status: editingStatus,
+            status: effectiveEnrollmentStatus,
+            statusAluno: editingStage,
+            dataFinalizacaoAulas: effectiveFinishedDate,
+            dataAprovacaoExame: effectiveExamDate,
             categoriaCnh: finalCategory,
             pacoteId: finalPackageId,
             pacoteNome: finalPackageName,
@@ -484,7 +532,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         telefone: editingTelefone.trim(),
         dataNascimento: editingDataNascimento || activeStudent.dataNascimento,
         idade: calculatedAge,
-        status: editingStatus,
+        status: effectiveEnrollmentStatus,
+        statusAluno: editingStage,
+        dataFinalizacaoAulas: effectiveFinishedDate,
+        dataAprovacaoExame: effectiveExamDate,
         categoriaCnh: finalCategory,
         pacoteId: finalPackageId,
         pacoteNome: finalPackageName,
@@ -844,13 +895,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <select
               aria-label="Filtrar por status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700 focus:border-blue-600 focus:outline-none cursor-pointer"
             >
               <option value="ALL">Status: Todos</option>
-              <option value="EM_ANDAMENTO">Em Andamento</option>
-              <option value="CONCLUIDO">Concluídos</option>
-              <option value="PAUSADO">Pausados</option>
+              <option value="MATRICULADO">Matriculado</option>
+              <option value="EM_AULA">Em Aula</option>
+              <option value="AULAS_FINALIZADAS">Aulas Finalizadas</option>
+              <option value="APROVADO_EXAME">Aprovado no Exame</option>
+              <option value="EM_ANDAMENTO">Matrícula: Em Andamento</option>
+              <option value="CONCLUIDO">Matrícula: Finalizada</option>
+              <option value="CANCELADO">Matrícula: Cancelada</option>
             </select>
 
             <select
@@ -938,6 +993,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 <tr>
                   <th className="py-3 px-4">Aluno</th>
                   <th className="py-3 px-3">Categoria</th>
+                  <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3">Aulas</th>
                   <th className="py-3 px-3">Financeiro</th>
                   <th className="py-3 px-4 text-right">Ações</th>
@@ -951,6 +1007,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   );
                   const studentAccs = accounts.filter((a) => a.alunoId === student.id);
                   const saldoDevedor = studentAccs.reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
+                  const stageBadge = formatStudentStageBadge(student);
+                  const badgeToneClass =
+                    stageBadge.tone === 'emerald'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : stageBadge.tone === 'blue'
+                      ? 'bg-blue-100 text-blue-800 border-blue-200'
+                      : stageBadge.tone === 'amber'
+                      ? 'bg-amber-100 text-amber-800 border-amber-200'
+                      : stageBadge.tone === 'rose'
+                      ? 'bg-rose-100 text-rose-800 border-rose-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200';
 
                   return (
                     <tr
@@ -975,6 +1042,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-[11px]">
                           {CNH_CATEGORIES.find((c) => c.value === student.categoriaCnh)?.badge || `Cat. ${student.categoriaCnh}`}
                         </span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className={`px-2 py-0.5 rounded-md border font-bold text-[11px] ${badgeToneClass}`}>
+                            {stageBadge.label}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500">
+                            Matrícula: {stageBadge.enrollmentLabel}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
@@ -1037,6 +1114,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           // Contas do aluno
           const studentAccs = accounts.filter((a) => a.alunoId === student.id);
           const saldoDevedor = studentAccs.reduce((acc, a) => acc + a.saldoDevedorCentavos, 0);
+          const cardStageBadge = formatStudentStageBadge(student);
+          const cardToneClass =
+            cardStageBadge.tone === 'emerald'
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+              : cardStageBadge.tone === 'blue'
+              ? 'bg-blue-100 text-blue-800 border-blue-200'
+              : cardStageBadge.tone === 'amber'
+              ? 'bg-amber-100 text-amber-800 border-amber-200'
+              : cardStageBadge.tone === 'rose'
+              ? 'bg-rose-100 text-rose-800 border-rose-200'
+              : 'bg-slate-100 text-slate-700 border-slate-200';
 
           return (
             <div
@@ -1072,6 +1160,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
               {/* Course Progress */}
               <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1">
+                  <span className={`px-2 py-0.5 rounded-md border font-bold text-[11px] ${cardToneClass}`}>
+                    {cardStageBadge.label}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    Matrícula: <strong className="text-slate-700">{cardStageBadge.enrollmentLabel}</strong>
+                  </span>
+                </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-500 flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -1157,7 +1253,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       {/* STUDENT DETAIL MODAL */}
       {activeStudent && editingSkills && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-4xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] sm:max-h-[90vh] flex flex-col">
+          <div className="bg-white w-full max-w-4xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] flex flex-col">
             {/* Modal Header */}
             <div className="bg-slate-900 text-white p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
@@ -1257,7 +1353,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
 
             {/* Modal Body */}
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-6 text-xs text-slate-700">
+            <div className="p-4 sm:p-6 min-h-0 flex-1 overflow-y-auto space-y-6 text-xs text-slate-700">
               {savedSuccess && (
                 <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -1269,7 +1365,24 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
               {/* Instructor & Editable Package / Plan Info */}
               {(() => {
-                const availablePkgs = getInstructorPackagesForStudent(activeStudent);
+                const effectiveExamDate =
+        editingStage === 'APROVADO_EXAME' ? editingExamDate.trim() || getTodayLocalISO() : undefined;
+      const effectiveFinishedDate =
+        editingStage === 'AULAS_FINALIZADAS' || editingStage === 'APROVADO_EXAME'
+          ? editingFinishedDate.trim() || effectiveExamDate || getTodayLocalISO()
+          : undefined;
+      const effectiveEnrollmentStatus: Student['status'] =
+        editingStage === 'APROVADO_EXAME' && editingStatus !== 'CANCELADO'
+          ? 'CONCLUIDO'
+          : editingStatus;
+      if (effectiveExamDate && effectiveExamDate !== editingExamDate) {
+        setEditingExamDate(effectiveExamDate);
+      }
+      if (effectiveEnrollmentStatus !== editingStatus) {
+        setEditingStatus(effectiveEnrollmentStatus);
+      }
+
+      const availablePkgs = getInstructorPackagesForStudent(activeStudent);
                 const planChanged =
                   editingCategory !== activeStudent.categoriaCnh ||
                   (editingPackageId && editingPackageId !== (activeStudent.pacoteId || '')) ||
@@ -1446,12 +1559,163 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       onChange={(e) => setEditingStatus(e.target.value as Student['status'])}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-blue-600 cursor-pointer"
                     >
-                      <option value="EM_ANDAMENTO">EM ANDAMENTO</option>
-                      <option value="CONCLUIDO">CONCLUÍDO</option>
-                      <option value="CANCELADO">CANCELADO</option>
+                      <option value="EM_ANDAMENTO">Em Andamento</option>
+                      <option value="CONCLUIDO">Finalizada</option>
+                      <option value="CANCELADO">Cancelada</option>
                     </select>
                   </div>
                 </div>
+
+                {/* Bloco Dedicado: Status do Aluno (Em Aula / Finalizar Aulas / Aprovado no Exame) */}
+                {(() => {
+                  const previewBadge = formatStudentStageBadge({
+                    status: editingStatus,
+                    statusAluno: editingStage,
+                    aulasCumpridas: activeStudent.aulasCumpridas,
+                    dataFinalizacaoAulas: editingFinishedDate || undefined,
+                    dataAprovacaoExame: editingExamDate || undefined,
+                  });
+                  const statusDirty =
+                    editingStage !== resolveStudentStage(activeStudent) ||
+                    editingStatus !== activeStudent.status ||
+                    (editingFinishedDate || '') !== (activeStudent.dataFinalizacaoAulas || '') ||
+                    (editingExamDate || '') !== (activeStudent.dataAprovacaoExame || '');
+
+                  return (
+                    <div className="mt-2 p-3.5 bg-white border border-blue-200 rounded-xl space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] uppercase font-bold text-slate-900 tracking-wider block">
+                            Status do Aluno (Aulas &amp; Exame) e Matrícula
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            Ao marcar <strong>Aprovado no Exame</strong> com a data, a matrícula passa automaticamente para <strong>Finalizada</strong>.
+                          </span>
+                        </div>
+                        {statusDirty && (
+                          <button
+                            type="button"
+                            disabled={isSavingFicha}
+                            onClick={() => void handleSaveStudentProgress()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{isSavingFicha ? 'Salvando...' : 'Salvar Status'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Ações rápidas */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleChangeStudentStage('EM_AULA')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            editingStage === 'EM_AULA'
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+                          }`}
+                        >
+                          Em Aula
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeStudentStage('AULAS_FINALIZADAS')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            editingStage === 'AULAS_FINALIZADAS'
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                              : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                          }`}
+                        >
+                          Finalizar Aulas
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeStudentStage('APROVADO_EXAME')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            editingStage === 'APROVADO_EXAME'
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                          }`}
+                        >
+                          Aprovado no Exame
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className={editingStage === 'APROVADO_EXAME' || editingStage === 'AULAS_FINALIZADAS' ? 'sm:col-span-6' : 'sm:col-span-12'}>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Status do Aluno
+                          </label>
+                          <select
+                            aria-label="Status do Aluno"
+                            value={editingStage}
+                            onChange={(e) => handleChangeStudentStage(e.target.value as StudentPracticalStage)}
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold focus:outline-none focus:border-blue-600 cursor-pointer"
+                          >
+                            <option value="MATRICULADO">Matriculado (Aguardando Início)</option>
+                            <option value="EM_AULA">Em Aula</option>
+                            <option value="AULAS_FINALIZADAS">Aulas Finalizadas</option>
+                            <option value="APROVADO_EXAME">Aprovado no Exame</option>
+                          </select>
+                        </div>
+
+                        {editingStage === 'APROVADO_EXAME' && (
+                          <div className="sm:col-span-6">
+                            <label className="block text-xs font-semibold text-emerald-800 mb-1">
+                              Dia da Aprovação no Exame *
+                            </label>
+                            <input
+                              type="date"
+                              aria-label="Data da aprovação no exame"
+                              value={editingExamDate}
+                              onChange={(e) => setEditingExamDate(e.target.value)}
+                              className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                            />
+                          </div>
+                        )}
+
+                        {editingStage === 'AULAS_FINALIZADAS' && (
+                          <div className="sm:col-span-6">
+                            <label className="block text-xs font-semibold text-amber-800 mb-1">
+                              Data de Finalização das Aulas
+                            </label>
+                            <input
+                              type="date"
+                              aria-label="Data de finalização das aulas"
+                              value={editingFinishedDate}
+                              onChange={(e) => setEditingFinishedDate(e.target.value)}
+                              className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-600"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Prévia Ao Vivo */}
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                        <span className="text-slate-500 font-semibold">Exibição atual:</span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold border ${
+                            previewBadge.tone === 'emerald'
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                              : previewBadge.tone === 'blue'
+                              ? 'bg-blue-100 text-blue-800 border-blue-200'
+                              : previewBadge.tone === 'amber'
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : previewBadge.tone === 'rose'
+                              ? 'bg-rose-100 text-rose-800 border-rose-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {previewBadge.label}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-bold">
+                          Matrícula: {formatEnrollmentStatusLabel(editingStatus)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
               {/* SEÇÃO: PACOTES, AULAS EXTRAS & CONTRATAÇÕES DO ALUNO */}
               {(() => {

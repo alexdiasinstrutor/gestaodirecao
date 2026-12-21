@@ -26,6 +26,7 @@ import { supabaseAdapter } from '../../lib/supabaseAdapter';
 import { db } from '../../lib/storage';
 import { User, Organization, Student, PackageOffer, DiscountCoupon } from '../../types';
 import { formatCurrencyBRL } from '../../lib/validation';
+import { formatStudentStageBadge } from '../../lib/studentStatus';
 import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { SupabaseFlowTester } from './SupabaseFlowTester';
 
@@ -621,9 +622,19 @@ export const SupabaseLiveView: React.FC<SupabaseLiveViewProps> = ({
                               {s.aulasCumpridas || 0} / {s.totalAulasContratadas || 20}
                             </td>
                             <td className="p-3">
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
-                                {s.status}
-                              </span>
+                              {(() => {
+                                const badge = formatStudentStageBadge(s);
+                                return (
+                                  <div className="flex flex-col items-start gap-0.5">
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
+                                      {badge.label}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-slate-500">
+                                      Matrícula: {badge.enrollmentLabel}
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </td>
                           </tr>
                         );

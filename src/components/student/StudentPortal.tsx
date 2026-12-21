@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { ListPaginationBar, paginateList } from '../common/ListPaginationBar';
 import { db, syncFromSupabase } from '../../lib/storage';
+import { formatStudentStageBadge } from '../../lib/studentStatus';
 import { canAccessModule } from '../../lib/saasPlans';
 import { LessonCheckinView } from '../common/LessonCheckinView';
 import { StudentInstructorReviewCard } from './StudentInstructorReviewCard';
@@ -654,6 +655,29 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 <Car className="w-3.5 h-3.5" />
                 Portal do Aluno · CNH {student.categoriaCnh}
               </span>
+              {(() => {
+                const badge = formatStudentStageBadge(student);
+                const pillClass =
+                  badge.tone === 'emerald'
+                    ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-100'
+                    : badge.tone === 'blue'
+                    ? 'bg-sky-500/20 border-sky-300/40 text-sky-100'
+                    : badge.tone === 'amber'
+                    ? 'bg-amber-500/20 border-amber-300/40 text-amber-100'
+                    : badge.tone === 'rose'
+                    ? 'bg-rose-500/20 border-rose-300/40 text-rose-100'
+                    : 'bg-white/10 border-white/20 text-slate-100';
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${pillClass}`}
+                  >
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {badge.label} · Matrícula: {badge.enrollmentLabel}
+                    </span>
+                  </span>
+                );
+              })()}
               <button
                 type="button"
                 onClick={handleManualSync}

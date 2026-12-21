@@ -182,6 +182,9 @@ function studentToRow(s: Student): Record<string, any> {
     numero: s.numero || null,
     complemento: s.complemento || null,
     status: s.status,
+    status_aluno: s.statusAluno || null,
+    data_finalizacao_aulas: s.dataFinalizacaoAulas || null,
+    data_aprovacao_exame: s.dataAprovacaoExame || null,
     aulas_cumpridas: s.aulasCumpridas || 0,
     total_aulas_contratadas: s.totalAulasContratadas || 20,
     habilidades: s.habilidades || {},
@@ -227,6 +230,9 @@ function rowToStudent(r: any): Student {
     numero: r.numero || undefined,
     complemento: r.complemento || undefined,
     status: r.status,
+    statusAluno: r.status_aluno || r.statusAluno || undefined,
+    dataFinalizacaoAulas: r.data_finalizacao_aulas || r.dataFinalizacaoAulas || undefined,
+    dataAprovacaoExame: r.data_aprovacao_exame || r.dataAprovacaoExame || undefined,
     aulasCumpridas: r.aulas_cumpridas,
     totalAulasContratadas: r.total_aulas_contratadas,
     habilidades: r.habilidades,
@@ -1075,6 +1081,8 @@ async function tryResolveFkOrVaultConstraint(
   return false;
 }
 
+const discoveredMissingColumns = new Map<string, Set<string>>();
+
 async function performSupabaseUpsert(table: string, rawRow: Record<string, any>): Promise<void> {
   if (!supabase) return;
   const row = normalizeRowForNativeUpsert(table, rawRow);
@@ -1089,7 +1097,11 @@ async function performSupabaseUpsert(table: string, rawRow: Record<string, any>)
       console.warn(`[SupabaseVault] Aviso ao gravar cofre de "${table}":`, vaultErr);
     }
   }
-  const { error } = await supabase.from(table).upsert(row, { onConflict: 'id' });
+  const knownMissing = discoveredMissingColumns.get(table);
+  const nativeRow = knownMissing && knownMissing.size > 0
+    ? Object.fromEntries(Object.entries(row).filter(([k]) => !knownMissing.has(k)))
+    : row;
+  const { error } = await supabase.from(table).upsert(nativeRow, { onConflict: 'id' });
   if (error && table === 'audit_logs' && isVaultSafeError(table, error)) {
     try {
       await upsertVaultRowsBatch(table, [row]);
@@ -1128,6 +1140,9 @@ async function performSupabaseUpsert(table: string, rawRow: Record<string, any>)
           lastColMsg.match(/column "([^"]+)"/i);
         const missingCol = match?.[1];
         if (!missingCol || missingCol === 'id' || !(missingCol in surgicalRow)) break;
+        const missingSet = discoveredMissingColumns.get(table) || new Set<string>();
+        missingSet.add(missingCol);
+        discoveredMissingColumns.set(table, missingSet);
         delete surgicalRow[missingCol];
         const stepRes = await supabase.from(table).upsert(surgicalRow, { onConflict: 'id' });
         if (!stepRes.error) return;
@@ -1163,6 +1178,9 @@ async function performSupabaseUpsert(table: string, rawRow: Record<string, any>)
       }
       if (table === 'students') {
         delete fallbackRow.contratos_pacotes;
+        delete fallbackRow.status_aluno;
+        delete fallbackRow.data_finalizacao_aulas;
+        delete fallbackRow.data_aprovacao_exame;
       }
       if (table === 'vehicles') {
         delete fallbackRow.instrutor_id;

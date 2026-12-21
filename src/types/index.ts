@@ -176,6 +176,14 @@ export interface StudentPackageContract {
   criadoEm?: string;
 }
 
+export type StudentEnrollmentStatus = 'EM_ANDAMENTO' | 'CONCLUIDO' | 'CANCELADO';
+
+export type StudentPracticalStage =
+  | 'MATRICULADO'
+  | 'EM_AULA'
+  | 'AULAS_FINALIZADAS'
+  | 'APROVADO_EXAME';
+
 export interface Student {
   id: string;
   organizacaoId: string;
@@ -196,7 +204,10 @@ export interface Student {
   logradouro?: string;
   numero?: string;
   complemento?: string;
-  status: 'EM_ANDAMENTO' | 'CONCLUIDO' | 'CANCELADO';
+  status: StudentEnrollmentStatus;
+  statusAluno?: StudentPracticalStage;
+  dataFinalizacaoAulas?: string; // YYYY-MM-DD
+  dataAprovacaoExame?: string; // YYYY-MM-DD
   aulasCumpridas: number;
   totalAulasContratadas: number; // Tipicamente 20 aulas
   habilidades: StudentSkills;

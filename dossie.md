@@ -1868,3 +1868,17 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - **TurboAD Interno (`inAppTurboKnowledge.ts`):** aprimorado o matching de `"regras do IRPF 2026"` para responder com o card completo do módulo `Gestão Pessoal & IRPF` (`Lei nº 15.270/2025` e `IN RFB nº 2.312/2026`).
   - **Higienização de Cidades (`geoService.ts`, `storage.ts`, `InstructorLocatorMapModal.tsx`):** `isValidCityName` e `sanitizeCityDisplayName` bloqueiam entradas numéricas no campo Cidade e higienizam registros legados (ex.: `"1486 / MG"`).
 - **Validação:** `npm run lint`, `npm run build`, `npm run test:student-nav` (694 verificações) e `npm run test:all` (incluindo `tests/login-speed-and-audit-fixes.test.ts`) aprovados.
+
+## Status do Aluno (`Em Aula`, `Finalizar Aulas`, `Aprovado no Exame no dia X`) & Matrícula `Finalizada` — 21/12/2026
+
+- **Motor de Status & Tipos (`src/types/index.ts` e `src/lib/studentStatus.ts`):**
+  - Criado o estágio prático do aluno (`StudentPracticalStage`: `MATRICULADO` | `EM_AULA` | `AULAS_FINALIZADAS` | `APROVADO_EXAME`) separado e integrado ao `StudentEnrollmentStatus` (`EM_ANDAMENTO` | `CONCLUIDO` / **Finalizada** | `CANCELADO`), com os campos `statusAluno`, `dataFinalizacaoAulas` e `dataAprovacaoExame`.
+  - Ao selecionar **`Aprovado no Exame`** informando a data da aprovação, o sistema passa automaticamente o **Status da Matrícula** para **`Finalizada`** (`CONCLUIDO`) e exibe **`Aprovado no exame no dia DD/MM/AAAA`**.
+  - Ao concluir aula (`completeLesson`), alunos em `MATRICULADO` avançam automaticamente para `EM_AULA`; ao contratar novas aulas extras que reabram matrícula concluída, o estágio retorna para `EM_AULA`.
+- **Interface Completa (`StudentsView.tsx`, `StudentPortal.tsx`, `InstructorDashboard.tsx`, `ReportsView.tsx`, `SupabaseLiveView.tsx` e `inAppTurboKnowledge.ts`):**
+  - Na **Ficha do Aluno**, adicionados botões rápidos (**`Em Aula`**, **`Finalizar Aulas`**, **`Aprovado no Exame`**), seletor de etapa, campo de data dedicado, prévia ao vivo dos badges e botão contextual **`Salvar Status`**.
+  - Na **Lista** (nova coluna `Status`), **Cards**, **Filtros**, **Painel Geral**, **Portal do Aluno**, **Relatórios/CSV** e **Console Master (`SupabaseLiveView`)**, o sistema exibe o estágio prático e o status da matrícula (`Finalizada` / `Em Andamento` / `Cancelada`).
+  - Atualizado o tópico `instrutor_alunos_ficha` do TurboAD interno.
+- **Persistência & Migração SQL (`supabaseAdapter.ts`, `storage.ts`, `supabaseMigration.ts` e `supabase/migrations/202612200001_student_stage_and_exam_approval.sql`):**
+  - Persistência híbrida garantida na tabela `public.students` (`status_aluno`, `data_finalizacao_aulas`, `data_aprovacao_exame`), no Cloud Vault e no histórico `StudentFichaMeta`, com cache `discoveredMissingColumns` para evitar round-trips repetidos caso a migração SQL ainda não tenha sido aplicada.
+- **Validação:** `npm run lint`, `npm run build`, `npm run test:student-nav` (694 verificações), `npm run test:all` (12 suítes, incluindo `tests/student-exam-approval-status.test.ts`) e teste real em navegador headless (`review-artifacts/student-status-browser.mjs`) aprovados.
