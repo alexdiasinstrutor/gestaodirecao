@@ -72,7 +72,7 @@ const TABLE_SPECS: TableProbeSpec[] = [
     label: 'Alunos',
     category: 'CORE',
     localKey: 'agd_students',
-    expectedColumns: ['id', 'organizacao_id', 'instrutor_id', 'nome', 'email', 'cpf_mascarado', 'categoria_cnh', 'status', 'aulas_cumpridas', 'total_aulas_contratadas', 'contratos_pacotes']
+    expectedColumns: ['id', 'organizacao_id', 'instrutor_id', 'nome', 'email', 'cpf_mascarado', 'categoria_cnh', 'status', 'status_aluno', 'data_finalizacao_aulas', 'data_aprovacao_exame', 'aulas_cumpridas', 'total_aulas_contratadas', 'contratos_pacotes']
   },
   {
     table: 'vehicles',
