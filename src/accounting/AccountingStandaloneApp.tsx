@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   Building2,
   CheckCircle2,
   Database,
@@ -441,7 +442,18 @@ export const AccountingStandaloneApp: React.FC<AccountingStandaloneAppProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!isStudent && (
+              <a
+                href="/manuais/Manual_Modulo_Contabil_NFSe_GestaoAD.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold border border-emerald-400/40 transition-colors"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Manual NFS-e (PDF)
+              </a>
+            )}
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">
               <Lock className="w-3.5 h-3.5" />
               AMBIENTE: MOCK_LOCAL (SEFIN REAL DESLIGADA)

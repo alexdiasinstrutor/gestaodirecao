@@ -1919,3 +1919,16 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
 - **Motor DPS v1.02, Segurança e Catálogo 5.571 IBGE:**
   - Catálogo completo em `public/fiscal/municipios_nfse_5571.json` (`3.550` com Emissor Nacional, `1.995` sem, `26` inativos; `habilitacaoIndividualPf` sempre `VERIFICAR`).
   - Emissão real na SEFIN Nacional bloqueada (*fail-closed*, modo `MOCK_LOCAL` apenas) até credenciamento, procuração e-CAC e Produção Restrita; parser XML com proteção anti-XXE (`<!DOCTYPE>` / `<!ENTITY>` bloqueados), gerador de PDF DANFSe e exportador Kit Contador (CSV/JSON).
+
+## Documentação, Manuais 300+ DPI (v9.5) e Validação E2E no Navegador — 27/12/2026
+
+- **Documentação Técnica & Operacional Completa:**
+  - [MANUAL_MODULO_CONTABIL_NFSE.md](docs/fiscal/nfse/MANUAL_MODULO_CONTABIL_NFSE.md) descrevendo arquitetura isolada `/contabil`, regra comercial (`ACCOUNTING_NFSE` avulso), separação `emissao_nf_instrutor` vs. `emissao_nf_sistema`, passo a passo por perfil (`SUPER_ADMIN`, `INSTRUTOR`, `ALUNO`), catálogo 5.571 IBGE (`VERIFICAR`), DPS v1.02, Anti-XXE e modo `MOCK_LOCAL` (*fail-closed*).
+  - Botão **Manual NFS-e (PDF)** adicionado ao cabeçalho de `/contabil` para `SUPER_ADMIN` e `INSTRUTOR`.
+- **Manuais Oficiais Ilustrados 300+ DPI (v9.5 em `manuais/` e `public/manuais/`):**
+  - `Manual_Modulo_Contabil_NFSe_GestaoAD.pdf` (**8 páginas**): manual dedicado ilustrado com capa, Sumário clicável, guias Master/Instrutor/Aluno e Índice Remissivo A–Z.
+  - `Manual_do_Aluno_GestaoAD.pdf` (**35 páginas**): adicionado Capítulo 15 (*Notas Fiscais de Serviço Liberadas — DANFSe em `/contabil`*).
+  - `Manual_do_Instrutor_GestaoAD.pdf` (**55 páginas**): adicionado Capítulo 17 (*Módulo Contábil & Emissão Nacional de NFS-e — `/contabil`*).
+  - `Manual_do_Administrador_GestaoAD.pdf` (**36 páginas**): adicionado Capítulo 14 (*Governança do Módulo Contábil & Faturamento `emissao_nf_sistema`*).
+- **Suíte E2E Automatizada no Navegador Chrome (`tests/accounting-nfse-browser-e2e.mjs`):**
+  - Validou 12 cenários reais no navegador (site `/site` A/B, login instantâneo, navegação core, bloqueio comercial sem contratação, habilitação avulsa no Master, `emissao_nf_sistema`, saúde das 4 tabelas SQL, catálogo 5.571 IBGE, `emissao_nf_instrutor`, XML DPS v1.02, bloqueio Anti-XXE, Kit Contador, responsividade mobile 390 px e visão isolada do Aluno), gerando `tests/reports/accounting-nfse-browser-validation.json`.

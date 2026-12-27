@@ -1,0 +1,68 @@
+{
+  "executedAt": "2026-12-27T21:00:23.536Z",
+  "baseUrl": "http://127.0.0.1:54454",
+  "checks": [
+    {
+      "name": "Site Público (/site)",
+      "status": "PASS",
+      "detail": "Busca de instrutores autônomos restrita às categorias A e B"
+    },
+    {
+      "name": "Login & Bootstrap",
+      "status": "PASS",
+      "detail": "Menu principal carregado em 1135ms"
+    },
+    {
+      "name": "Regressão Navegação Core",
+      "status": "PASS",
+      "detail": "Painel Geral, Agenda, Alunos, Finanças e Gestão Pessoal & IRPF navegáveis"
+    },
+    {
+      "name": "Gate Comercial (Bloqueio Padrão)",
+      "status": "PASS",
+      "detail": "Sem contratação avulsa: atalho oculto e /contabil bloqueado com retorno seguro"
+    },
+    {
+      "name": "Console Master — Habilitação Avulsa",
+      "status": "PASS",
+      "detail": "Badge ADICIONAL CONTRATADO À PARTE e ativação em Editar Organização validados"
+    },
+    {
+      "name": "Master — emissao_nf_sistema",
+      "status": "PASS",
+      "detail": "Emissão, Esc, normalização numérica e cancelamento validados"
+    },
+    {
+      "name": "Master — Saúde SQL & Auditoria",
+      "status": "PASS",
+      "detail": "4 tabelas SQL e trilha de auditoria verificadas"
+    },
+    {
+      "name": "Catálogo Nacional 5.571 IBGE",
+      "status": "PASS",
+      "detail": "Busca Betim/MG (3106705) com habilitação PF VERIFICAR"
+    },
+    {
+      "name": "Instrutor — emissao_nf_instrutor",
+      "status": "PASS",
+      "detail": "Config fiscal, emissão simulada, XML DPS v1.02, bloqueio Anti-XXE e importação XML validados"
+    },
+    {
+      "name": "Instrutor — Kit Contador",
+      "status": "PASS",
+      "detail": "Exportação CSV/JSON e recebimento de emissao_nf_sistema validados"
+    },
+    {
+      "name": "Responsividade Mobile (390px)",
+      "status": "PASS",
+      "detail": "Zero overflow horizontal em /contabil"
+    },
+    {
+      "name": "Visão Aluno (RBAC)",
+      "status": "PASS",
+      "detail": "Aluno visualiza apenas suas notas liberadas e baixa DANFSe PDF"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": []
+}

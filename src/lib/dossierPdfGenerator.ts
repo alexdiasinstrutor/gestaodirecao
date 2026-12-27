@@ -42,7 +42,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
 
   doc.setFontSize(7.5);
   doc.setTextColor(...greenColor);
-  doc.text('HOMOLOGAÇÃO OFICIAL v9.4 ESTÁVEL (RLS 24 TABELAS + EXAME + MANUAIS v9.4)', pageWidth - margin, currentY, { align: 'right' });
+  doc.text('HOMOLOGAÇÃO OFICIAL v9.5 ESTÁVEL (RLS + MÓDULO CONTÁBIL/NFS-e + MANUAIS v9.5)', pageWidth - margin, currentY, { align: 'right' });
   currentY += 6;
 
   // Título Principal
@@ -56,7 +56,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(...slateColor);
-  doc.text('Dossiê Técnico, Supabase Auth JWT/RLS (24 Tabelas), Login Instantâneo, Status & Exame, IRPF 2025/2026 e Manuais 300 DPI v9.4', margin, currentY);
+  doc.text('Dossiê Técnico, Supabase Auth JWT/RLS, Módulo Contábil/NFS-e (/contabil), Status & Exame, IRPF 2025/2026 e Manuais 300 DPI v9.5', margin, currentY);
   currentY += 6;
 
   // Caixa de Metadados
@@ -69,7 +69,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setTextColor(...darkColor);
   doc.text('Versão da Plataforma:', margin + 4, currentY + 5);
   doc.setFont('helvetica', 'normal');
-  doc.text('v9.4 (Auth JWT + RLS 24 Tabelas + Status Exame + Manuais v9.4)', margin + 35, currentY + 5);
+  doc.text('v9.5 (Auth JWT + RLS + Módulo Contábil/NFS-e + Manuais v9.5)', margin + 35, currentY + 5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Administrador Master:', margin + 4, currentY + 10);
@@ -457,7 +457,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   return doc;
 }
 
-export function downloadOfficialDossierPdf(filename = 'DOSSIE_OFICIAL_GESTAO_AD_v9.4.pdf'): boolean {
+export function downloadOfficialDossierPdf(filename = 'DOSSIE_OFICIAL_GESTAO_AD_v9.5.pdf'): boolean {
   try {
     const doc = generateOfficialDossierPdf({ filename });
     doc.save(filename);
@@ -475,7 +475,7 @@ export function openOfficialDossierPdfInNewTab(): boolean {
     const newWindow = window.open(blobUrl, '_blank');
     if (!newWindow) {
       // If popup blocked, download directly
-      doc.save('DOSSIE_OFICIAL_GESTAO_AD_v9.4.pdf');
+      doc.save('DOSSIE_OFICIAL_GESTAO_AD_v9.5.pdf');
     }
     return true;
   } catch (err) {

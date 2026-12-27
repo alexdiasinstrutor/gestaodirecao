@@ -19,11 +19,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ALUNO: {
     id: 'ALUNO',
     title: 'Manual do Aluno',
-    subtitle: 'Guia Completo do Portal do Aluno — v9.4',
+    subtitle: 'Guia Completo do Portal do Aluno — v9.5',
     audience: 'Perfil Aluno',
     description:
-      'Cobre 100% do Portal do Aluno v9.4: Dashboard com Próxima Aula, Status Prático até Aprovado no exame no dia X (Matrícula Finalizada), menu responsivo 2×2 no celular, Check-in GPS com Modo Teste, recuperação CPF+E-mail, Alterar Minha Senha, Login Instantâneo, recibos PDF detalhados, notas DETRAN, avaliação (1–5★), PIX/cupom e PWA.',
-    pages: 34,
+      'Cobre 100% do Portal do Aluno v9.5: Dashboard com Próxima Aula, Status Prático até Aprovado no exame no dia X (Matrícula Finalizada), menu responsivo 2×2 no celular, Check-in GPS com Modo Teste, recuperação CPF+E-mail, Alterar Minha Senha, Login Instantâneo, recibos PDF detalhados, notas DETRAN, avaliação (1–5★), PIX/cupom, PWA e Notas Fiscais liberadas (DANFSe em /contabil).',
+    pages: 35,
     fileName: 'Manual_do_Aluno_GestaoAD.pdf',
     url: '/manuais/Manual_do_Aluno_GestaoAD.pdf',
     accent: 'emerald',
@@ -36,11 +36,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   INSTRUTOR: {
     id: 'INSTRUTOR',
     title: 'Manual do Instrutor / CFC',
-    subtitle: 'Guia Operacional, Financeiro, Patrimonial & IRPF 2025/2026 — v9.4',
+    subtitle: 'Guia Operacional, Financeiro, Patrimonial, IRPF & NFS-e — v9.5',
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
-      'Cobre todos os módulos da barra lateral v9.4: Painel Geral, Agenda (novas cores), Alunos (Em Aula, Finalizar Aulas, Aprovado no Exame com Matrícula Finalizada e edição/exclusão de contratos), Recibo de Aula Avulsa isolado (aulas + locação), Check-in GPS avulso, Veículos, Mapa, Cobrança PIX, Finanças/DRE/Despesas, Parceiros (10% e 50k pts), Login Instantâneo e Gestão Pessoal & IRPF (2025 IN RFB 2.312/2026 vs. 2026 Lei 15.270/2025).',
-    pages: 53,
+      'Cobre todos os módulos da barra lateral v9.5: Painel Geral, Agenda, Alunos (Em Aula, Finalizar Aulas, Aprovado no Exame com Matrícula Finalizada), Recibo de Aula Avulsa isolado, Check-in GPS, Veículos, Mapa (Cat. A e B), Cobrança PIX, Finanças/DRE, Parceiros, Login Instantâneo, Gestão Pessoal & IRPF (2025 IN RFB 2.312/2026 vs. 2026 Lei 15.270/2025) e Módulo Contábil & NFS-e (/contabil — emissao_nf_instrutor, XML anti-XXE, DANFSe e Kit Contador).',
+    pages: 55,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',
@@ -53,11 +53,11 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
   ADMIN: {
     id: 'ADMIN',
     title: 'Manual do Administrador Master',
-    subtitle: 'Governança SaaS Multi-Tenant, Parceiros e Segurança — v9.4',
+    subtitle: 'Governança SaaS Multi-Tenant, Parceiros, Segurança & NFS-e — v9.5',
     audience: 'Perfil Administrador Master',
     description:
-      'Cobre todas as abas do Console Master v9.4 (Verificador, Instrutores, Parceiros/Comissões/Recibo PDF, Denúncias Jurídicas, Avaliações & Depoimentos, Planos SaaS com Gestão Pessoal & IRPF, Cupons, Equipe Master, Supabase Live com credenciais mascaradas, Validador n8n 24 Tabelas monitorando colunas de exame em students e Backups), Auditar Perfil com banner Voltar ao Painel Master, Login Instantâneo, Dossiê e LGPD.',
-    pages: 34,
+      'Cobre todas as abas do Console Master v9.5 (Verificador, Instrutores, Parceiros, Denúncias, Avaliações, Planos SaaS e módulo adicional ACCOUNTING_NFSE, Cupons, Equipe Master, Supabase Live com credenciais mascaradas, Validador n8n e Backups), Auditar Perfil com banner Voltar ao Painel Master, Login Instantâneo, Dossiê, LGPD e Governança /contabil (emissao_nf_sistema, Saúde das 4 tabelas SQL e Catálogo 5.571 IBGE).',
+    pages: 36,
     fileName: 'Manual_do_Administrador_GestaoAD.pdf',
     url: '/manuais/Manual_do_Administrador_GestaoAD.pdf',
     accent: 'purple',

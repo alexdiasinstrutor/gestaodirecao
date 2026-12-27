@@ -68,7 +68,7 @@ test('Usuário sem perfil autenticado não recebe manuais', () => {
   assert.deepEqual(getAuthorizedManualsForRole(undefined), []);
 });
 
-test('Todos os 3 PDFs existem em public/manuais e manuais/, possuem cabeçalho PDF válido, tamanho idêntico e contagem exata v9.4', () => {
+test('Todos os 3 PDFs existem em public/manuais e manuais/, possuem cabeçalho PDF válido, tamanho idêntico e contagem exata v9.5', () => {
   const rootDir = path.resolve(process.cwd());
   for (const manual of Object.values(SYSTEM_MANUALS)) {
     const publicPath = path.join(rootDir, 'public', 'manuais', manual.fileName);
@@ -89,8 +89,22 @@ test('Todos os 3 PDFs existem em public/manuais e manuais/, possuem cabeçalho P
       manual.pages,
       `Contagem de páginas divergente em ${manual.fileName}: PDF=${pageMatches.length}, SYSTEM_MANUALS=${manual.pages}`
     );
-    assert.match(manual.subtitle, /v9\.4/, `Subtítulo deve referenciar v9.4 em ${manual.id}`);
+    assert.match(manual.subtitle, /v9\.5/, `Subtítulo deve referenciar v9.5 em ${manual.id}`);
   }
+});
+
+test('Manual dedicado do Módulo Contábil & NFS-e existe em manuais/ e public/manuais/ com 8 páginas e cabeçalho PDF válido', () => {
+  const rootDir = path.resolve(process.cwd());
+  const fileName = 'Manual_Modulo_Contabil_NFSe_GestaoAD.pdf';
+  const publicPath = path.join(rootDir, 'public', 'manuais', fileName);
+  const docsPath = path.join(rootDir, 'manuais', fileName);
+  assert.equal(fs.existsSync(publicPath), true, `Arquivo ausente: ${publicPath}`);
+  assert.equal(fs.existsSync(docsPath), true, `Arquivo ausente: ${docsPath}`);
+  assert.equal(fs.statSync(publicPath).size, fs.statSync(docsPath).size, 'Tamanhos divergentes no manual contábil');
+  const buf = fs.readFileSync(publicPath);
+  assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-', 'Cabeçalho PDF inválido no manual contábil');
+  const pageMatches = buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
+  assert.equal(pageMatches.length, 8, `Contagem esperada: 8 páginas, obtida: ${pageMatches.length}`);
 });
 
 console.log(`\nTotal: ${passed} teste(s) aprovado(s).`);

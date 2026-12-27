@@ -2,8 +2,8 @@
 
 export const DOSSIER_METADATA = {
   title: 'Dossiê Técnico Homologado - Gestão AD (Auto Direção)',
-  version: 'v9.4 — Homologada (Supabase Auth JWT, RLS 24 Tabelas, Login Instantâneo, Status & Aprovação no Exame, Gestão Pessoal & IRPF 2025/2026, Recibo Avulso e Manuais 300 DPI v9.4)',
-  date: '21 de Dezembro de 2026',
+  version: 'v9.5 — Homologada (Supabase Auth JWT, RLS, Módulo Contábil/NFS-e /contabil, Cat. A/B CONTRAN 1.020/2025, Status & Exame, IRPF 2025/2026 e Manuais 300 DPI v9.5)',
+  date: '27 de Dezembro de 2026',
   masterAdmin: 'cassiordcosta@gmail.com',
   regulations: 'CTB, CONTRAN e LGPD (Lei 13.709/2018)'
 };
@@ -25,7 +25,7 @@ export function getOfficialDossierHtml(): string {
       <div class="meta-grid">
         <div class="meta-item">
           <strong>Versão da Plataforma:</strong>
-          <span>v9.4 Estável e Homologada (Supabase Auth JWT + RLS 24 Tabelas + Login Instantâneo + Status Exame + IRPF 2025/2026 + Manuais 300 DPI v9.4)</span>
+          <span>v9.5 Estável e Homologada (Supabase Auth JWT + RLS + Módulo Contábil/NFS-e /contabil + Cat. A/B CONTRAN 1.020/2025 + Manuais 300 DPI v9.5)</span>
         </div>
         <div class="meta-item">
           <strong>Administrador Master:</strong>
@@ -33,7 +33,7 @@ export function getOfficialDossierHtml(): string {
         </div>
         <div class="meta-item">
           <strong>Data de Registro:</strong>
-          <span>21 de Dezembro de 2026</span>
+          <span>27 de Dezembro de 2026</span>
         </div>
         <div class="meta-item">
           <strong>Tipo de Banco de Dados:</strong>
@@ -707,7 +707,7 @@ Documento completo disponível na raiz do repositório em dossie.md.`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'DOSSIE_GESTAO_AD_v9.4.md';
+  a.download = 'DOSSIE_GESTAO_AD_v9.5.md';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -720,7 +720,7 @@ export function downloadDossierHtmlFile(): void {
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Dossiê Oficial - Gestão AD (Auto Direção) v9.4</title>
+  <title>Dossiê Oficial - Gestão AD (Auto Direção) v9.5</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; padding: 20px; max-width: 900px; margin: 0 auto; color: #1e293b; line-height: 1.5; }
     h1, h2, h3 { color: #0f172a; }
@@ -748,7 +748,7 @@ export function downloadDossierHtmlFile(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'DOSSIE_OFICIAL_GESTAO_AD_v9.4.html';
+  a.download = 'DOSSIE_OFICIAL_GESTAO_AD_v9.5.html';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
