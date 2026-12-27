@@ -754,7 +754,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                 <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed">
                   <strong>O aluno não paga nada para usar a plataforma.</strong> Use o mesmo mapa interativo do app:
                   escolha seu <strong>Estado</strong>, digite seu <strong>CEP</strong>, filtre por{' '}
-                  <strong>categoria CNH (A, B, AB, C, D, E)</strong>, tipo de veículo e câmbio (manual ou automático) em
+                  <strong>categoria CNH (A e B)</strong>, tipo de veículo e câmbio (manual ou automático) em
                   um raio de <strong>5 a 40 km</strong>.
                 </p>
 
@@ -844,7 +844,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
                   <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
                     Já é instrutor cadastrado? Clique abaixo, faça login com seu e-mail e senha e o Gestão AD abrirá
                     diretamente o seu painel <strong>Mapa &amp; Notificações</strong> com a lista de alunos buscando
-                    instrutor na sua área de cobertura e categorias (A, B, AB, C, D, E).
+                    instrutor na sua área de cobertura e categorias (A e B).
                   </p>
                 </div>
 

@@ -188,8 +188,8 @@ runTest(
 
 runTest(
   'T06',
-  'Mapa do Aluno & Filtros Completos',
-  'InstructorLocatorMapModal possui slider 5-40km, filtro de Cidade, Categoria CNH, Câmbio (Manual/Automático) e Tipo de Veículo (Moto, Carro, Caminhão, Ônibus)',
+  'Mapa do Aluno & Filtros Autônomos (Cat. A e B)',
+  'InstructorLocatorMapModal possui slider 5-40km, filtro de Cidade, Categorias CNH restritas a A e B (CONTRAN 1.020/2025), Câmbio (Manual/Automático) e Tipo de Veículo (Moto e Carro)',
   () => {
     assert.equal(
       locatorModalFile.includes('min={5}') && locatorModalFile.includes('max={40}'),
@@ -205,12 +205,18 @@ runTest(
       'Todos os filtros (Cidade, Categoria, Tipo de Veículo e Tipo de Câmbio) devem estar presentes'
     );
     assert.equal(
+      locatorModalFile.includes('AUTONOMOUS_CNH_OPTIONS') &&
+      locatorModalFile.includes("c.value === 'A' || c.value === 'B'"),
+      true,
+      'Busca pública de instrutores autônomos deve restringir categorias a A e B'
+    );
+    assert.equal(
       locatorModalFile.includes('MOTO') &&
       locatorModalFile.includes('CARRO') &&
-      locatorModalFile.includes('CAMINHAO') &&
-      locatorModalFile.includes('ONIBUS'),
+      !locatorModalFile.includes('value="CAMINHAO"') &&
+      !locatorModalFile.includes('value="ONIBUS"'),
       true,
-      'Filtro de veículos deve contemplar Moto, Carro, Caminhão e Ônibus'
+      'Filtro de veículos da busca autônoma deve contemplar apenas Moto e Carro (sem Caminhão/Ônibus)'
     );
     assert.equal(
       locatorModalFile.includes('MANUAL') && locatorModalFile.includes('AUTOMATICO'),

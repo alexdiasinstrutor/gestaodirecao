@@ -1895,3 +1895,13 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - `Manual_do_Administrador_GestaoAD.pdf` (**34 páginas**): atualizado com Capítulo 13 ilustrando o monitoramento das colunas de exame de `students` no **Supabase Live / Validador n8n 24 Tabelas**, banner **`Voltar ao Painel Master`** na auditoria de perfis, credenciais mascaradas (`•••••••• (Protegida)`), higienização de cidades e Login Instantâneo.
 - **Sincronia de Conhecimento & Testes (`systemManuals.ts`, `inAppTurboKnowledge.ts` e `tests/system-manuals-rbac.test.ts`):**
   - Atualizadas contagens exatas de páginas (`34 / 53 / 34`), descrições v9.4, orientações do TurboAD interno (status de aprovação do aluno e banner Master) e validação automatizada de integridade e contagem real de páginas dos PDFs.
+
+## Adequação Legal da Busca de Instrutores Autônomos às Categorias A e B (Resolução CONTRAN nº 1.020/2025) — 27/12/2026
+
+- **Base Normativa Verificada:**
+  - **Federal (`Resolução CONTRAN nº 1.020/2025`, DOU 09/12/2025):** regulamentou a atuação do instrutor de trânsito autônomo restringindo-a exclusivamente às **Categorias A** (duas ou três rodas) e **B** (passeio/utilitários leves), mantendo C, D e E fora da modalidade autônoma.
+  - **Estadual MG (`Portaria DETRAN/MG nº 129/2026`):** credenciamento de instrutores autônomos no SCE (`mg.gov.br`) seguindo o mesmo escopo de **Categorias A e B**.
+- **Alterações Aplicadas (`geoService.ts`, `InstructorLocatorMapModal.tsx`, `PublicLandingPage.tsx`, Dossiê Legislador e TurboAD):**
+  - Criados `normalizeAutonomousCategories` e `normalizeAutonomousVehicleTypes` em `src/lib/geoService.ts`, mantendo compatibilidade automática em `filterInstructorsForStudentMap` para coberturas/pacotes `'AB'` quando o aluno filtra por `'A'` ou `'B'`.
+  - Na tela pública de busca (`InstructorLocatorMapModal.tsx`), os seletores **Filtro por Categoria CNH** e **Categoria CNH Pretendida** exibem exclusivamente **Categoria A** e **Categoria B**, e os seletores de **Tipo de Veículo** e badges de card/pino restringem a **MOTO** (Cat. A) e **CARRO** (Cat. B), removendo `CAMINHAO`, `ONIBUS` e demais categorias.
+  - Atualizados os textos do site (`PublicLandingPage.tsx`), o Dossiê Legislador (`.agents/dossie-legislador-turboad.md` e `_reversa_sdd/addenda/dossie-legislador-turboad.md`), o TurboAD (`siteChatbotKnowledge.ts` e `inAppTurboKnowledge.ts`) e as suítes `tests/public-landing-qa.test.ts` e `run_automated_tests.mjs`.

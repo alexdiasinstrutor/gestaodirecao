@@ -35,6 +35,8 @@ import {
   isTestOrDemoInstructor,
   isValidCityName,
   LocatedInstructorResult,
+  normalizeAutonomousCategories,
+  normalizeAutonomousVehicleTypes,
   normalizeTextKey,
   resolveCoordinatesForLocation
 } from '../../lib/geoService';
@@ -63,6 +65,11 @@ interface InstructorLocatorMapModalProps {
   onClose: () => void;
   onSelectInstructor?: (instructor: User, code: string) => void;
 }
+
+// Resolução CONTRAN nº 1.020/2025: instrutores autônomos atuam exclusivamente nas Categorias A e B
+const AUTONOMOUS_CNH_OPTIONS = CNH_CATEGORIES.filter(
+  (c) => c.value === 'A' || c.value === 'B'
+);
 
 export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps> = ({
   onClose
@@ -411,13 +418,14 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
         item.coverage.cidadesAtendidas.length > 0
           ? item.coverage.cidadesAtendidas.join(', ')
           : item.coverage.cidadeBase;
+      const autonomousCats = normalizeAutonomousCategories(item.coverage.categoriasAtendidas);
       return {
         id: item.instructor.id,
         latitude: item.coverage.latitude ?? referenceCoords.latitude,
         longitude: item.coverage.longitude ?? referenceCoords.longitude,
         title: item.instructor.nome,
         subtitle: `${cidadesExibidas}/${item.coverage.estadoBase} · Atende até ${item.coverage.raioAtendimentoKm} km`,
-        badgeText: `CNH ${item.coverage.categoriasAtendidas.join(', ')}`,
+        badgeText: `CNH ${autonomousCats.join(', ')}`,
         distanceKm: item.distanceKm,
         type: 'INSTRUCTOR',
         meta: item
@@ -751,15 +759,15 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Filtro por Categoria CNH
+                  Filtro por Categoria CNH (Autônomos)
                 </label>
                 <select aria-label="Filtro por Categoria CNH"
                   value={categoriaFiltro}
                   onChange={(e) => setCategoriaFiltro(e.target.value as CnhCategory | 'TODAS')}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium text-xs focus:border-blue-600 focus:outline-none cursor-pointer"
                 >
-                  <option value="TODAS">Todas as Categorias (A, B, AB, C, D, E...)</option>
-                  {CNH_CATEGORIES.map((c) => (
+                  <option value="TODAS">Categorias A e B (Todas)</option>
+                  {AUTONOMOUS_CNH_OPTIONS.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
                     </option>
@@ -776,11 +784,9 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                   onChange={(e) => setTipoVeiculoFiltro(e.target.value as LocatorVehicleType | 'TODOS')}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-medium text-xs focus:border-blue-600 focus:outline-none cursor-pointer"
                 >
-                  <option value="TODOS">Todos os Veículos (Moto, Carro, Caminhão, Ônibus)</option>
-                  <option value="MOTO">🏍️ Moto / Motocicleta</option>
-                  <option value="CARRO">🚗 Carro / Automóvel</option>
-                  <option value="CAMINHAO">🚚 Caminhão / Carga</option>
-                  <option value="ONIBUS">🚌 Ônibus / Micro-ônibus / Van</option>
+                  <option value="TODOS">Todos os Veículos (Moto e Carro)</option>
+                  <option value="MOTO">🏍️ Moto / Motocicleta (Cat. A)</option>
+                  <option value="CARRO">🚗 Carro / Automóvel (Cat. B)</option>
                 </select>
               </div>
 
@@ -923,13 +929,13 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                         {/* Badges de Categoria, Veículo, Câmbio e Raio */}
                         <div className="flex flex-wrap gap-1">
                           <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[10px] font-bold">
-                            CNH {item.coverage.categoriasAtendidas.join(', ')}
+                            CNH {normalizeAutonomousCategories(item.coverage.categoriasAtendidas).join(', ')}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold">
                             Câmbio: {item.coverage.tipoCambio === 'AMBOS' ? 'Manual e Automático' : item.coverage.tipoCambio}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
-                            Veículos: {item.coverage.tiposVeiculo.join(', ')}
+                            Veículos: {normalizeAutonomousVehicleTypes(item.coverage.tiposVeiculo, item.coverage.categoriasAtendidas).join(', ')}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-medium">
                             Atende até {item.coverage.raioAtendimentoKm} km
@@ -1171,10 +1177,15 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                       <label className="block font-bold text-slate-700 mb-1">Categoria CNH Pretendida</label>
                       <select aria-label="Categoria CNH Pretendida"
                         value={leadCategoria}
-                        onChange={(e) => setLeadCategoria(e.target.value as CnhCategory)}
+                        onChange={(e) => {
+                          const cat = e.target.value as CnhCategory;
+                          setLeadCategoria(cat);
+                          if (cat === 'A') setLeadTipoVeiculo('MOTO');
+                          if (cat === 'B') setLeadTipoVeiculo('CARRO');
+                        }}
                         className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-medium focus:border-indigo-600 focus:outline-none"
                       >
-                        {CNH_CATEGORIES.map((c) => (
+                        {AUTONOMOUS_CNH_OPTIONS.map((c) => (
                           <option key={c.value} value={c.value}>
                             {c.label}
                           </option>
@@ -1189,10 +1200,8 @@ export const InstructorLocatorMapModal: React.FC<InstructorLocatorMapModalProps>
                         onChange={(e) => setLeadTipoVeiculo(e.target.value as LocatorVehicleType)}
                         className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs font-medium focus:border-indigo-600 focus:outline-none"
                       >
-                        <option value="CARRO">Carro / Utilitário</option>
-                        <option value="MOTO">Moto / Motocicleta</option>
-                        <option value="CAMINHAO">Caminhão</option>
-                        <option value="ONIBUS">Ônibus / Van</option>
+                        <option value="CARRO">Carro / Utilitário (Cat. B)</option>
+                        <option value="MOTO">Moto / Motocicleta (Cat. A)</option>
                       </select>
                     </div>
 

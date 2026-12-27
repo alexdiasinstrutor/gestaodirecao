@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  filterInstructorsForStudentMap,
+  normalizeAutonomousCategories,
+  normalizeAutonomousVehicleTypes,
+  resolveCoordinatesForLocation,
+} from '../src/lib/geoService.ts';
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -79,6 +85,82 @@ test('Preços padrão dos planos SaaS configurados para 19,90 (Básico), 39,90 (
   assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 3990'), 'Preço Avançado deve ser 39,90');
   assert.ok(saasSrc.includes('precoSugeridoMensalCentavos: 5990'), 'Preço Master deve ser 59,90');
   assert.ok(landingSrc.includes('wa.me/5531993963275'), 'Link WhatsApp do atendimento +5531993963275 ausente');
+});
+
+test('Busca de instrutores autônomos no site restringe categorias a A e B (Resolução CONTRAN nº 1.020/2025)', () => {
+  const locatorSrc = fs.readFileSync(
+    path.join(root, 'src/components/auth/InstructorLocatorMapModal.tsx'),
+    'utf8'
+  );
+  assert.ok(landingSrc.includes('(A e B)'), 'Landing Page deve informar categorias (A e B) para autônomos');
+  assert.equal(
+    landingSrc.includes('(A, B, AB, C, D, E)'),
+    false,
+    'Landing Page não deve listar categorias C, D e E para instrutores autônomos'
+  );
+  assert.ok(
+    locatorSrc.includes("c.value === 'A' || c.value === 'B'"),
+    'InstructorLocatorMapModal deve filtrar CNH_CATEGORIES exclusivamente para A e B'
+  );
+  assert.equal(
+    locatorSrc.includes('value="CAMINHAO"') || locatorSrc.includes('value="ONIBUS"'),
+    false,
+    'InstructorLocatorMapModal não deve exibir opções de Caminhão ou Ônibus'
+  );
+
+  assert.deepEqual(normalizeAutonomousCategories(['B', 'AB', 'D', 'C']), ['A', 'B']);
+  assert.deepEqual(normalizeAutonomousVehicleTypes(['CARRO', 'ONIBUS'], ['B', 'D']), ['CARRO']);
+
+  const refCoords = resolveCoordinatesForLocation({ cidade: 'Betim', estado: 'MG' });
+  const makeCandidate = (id: string, cats: any[]) => ({
+    instructor: {
+      id,
+      organizacaoId: `org_${id}`,
+      nome: `Instrutor ${id}`,
+      email: `${id}@direcao.com.br`,
+      papel: 'INSTRUTOR' as const,
+      telefone: '(31) 99999-0000',
+      cpfUltimos4: '0000',
+      cpfFingerprint: `fp_${id}`,
+      twoFactorAtivo: false,
+    },
+    coverage: {
+      instrutorId: id,
+      organizacaoId: `org_${id}`,
+      raioAtendimentoKm: 20,
+      cidadeBase: 'Betim',
+      estadoBase: 'MG',
+      cidadesAtendidas: ['Betim'],
+      bairrosAtendidos: ['Centro'],
+      categoriasAtendidas: cats,
+      tiposVeiculo: normalizeAutonomousVehicleTypes([], cats),
+      tipoCambio: 'AMBOS' as const,
+      latitude: refCoords.latitude,
+      longitude: refCoords.longitude,
+      atualizadoEm: new Date().toISOString(),
+    },
+    packages: [],
+  });
+
+  const candidates = [
+    makeCandidate('inst_a', ['A']),
+    makeCandidate('inst_b', ['B']),
+    makeCandidate('inst_ab', ['AB']),
+  ];
+
+  const onlyA = filterInstructorsForStudentMap(candidates, {
+    referenceCoords: refCoords,
+    maxDistanceKm: 20,
+    categoriaFiltro: 'A',
+  }).map((r) => r.instructor.id);
+  assert.deepEqual(onlyA, ['inst_a', 'inst_ab']);
+
+  const onlyB = filterInstructorsForStudentMap(candidates, {
+    referenceCoords: refCoords,
+    maxDistanceKm: 20,
+    categoriaFiltro: 'B',
+  }).map((r) => r.instructor.id);
+  assert.deepEqual(onlyB, ['inst_b', 'inst_ab']);
 });
 
 console.log(`\nTotal QA Landing Page: ${passed} teste(s) aprovado(s).`);

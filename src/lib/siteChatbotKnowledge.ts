@@ -162,7 +162,7 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['mapa', 'achar', 'encontrar', 'buscar', 'cep', 'cidade', 'regiao', 'raio', 'categoria', 'cnh', 'cambio', 'automatico'],
     text:
-      'No mapa "Ache um Instrutor", você escolhe seu Estado, informa o CEP e filtra por categoria CNH e câmbio (manual/automático) em um raio de 5 a 40 km, falando direto no WhatsApp.',
+      'No mapa "Ache um Instrutor", você escolhe seu Estado, informa o CEP e filtra pelas categorias CNH A e B (Moto e Carro) e câmbio (manual/automático) em um raio de 5 a 40 km, falando direto no WhatsApp.',
     actions: [{ label: 'Abrir Mapa', type: 'OPEN_MAP' }],
     suggestions: ['Aluno paga alguma coisa?', 'Como funciona o Check-in GPS?'],
   },
@@ -226,7 +226,7 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     ],
     keywords: ['mei', 'cnae', 'iss', 'prefeitura', 'nota', 'nanoempreendedor', 'detran', 'contran', 'declarar', '35584', '2312'],
     text:
-      '• Recibos do sistema comprovam pagamentos, mas não substituem nota fiscal municipal.\n• Autorização no DETRAN (Lei 12.302/2010 e Resolução CONTRAN 1.020/2025; em MG pelo Portal MG) é etapa distinta do regime fiscal.\n• Imposto zero não significa dispensa automática de DIRPF (em 2025/ex. 2026 a IN RFB 2.312/2026 exige renda tributável acima de R$ 35.584,00, além de outros critérios). Para MEI ou nanoempreendedor (LC 214/2025), confirme sua atividade com um contador.',
+      '• Recibos do sistema comprovam pagamentos, mas não substituem nota fiscal municipal.\n• Autorização no DETRAN para instrutor autônomo (Lei 12.302/2010 e Resolução CONTRAN 1.020/2025; em MG pelo Portal MG) abrange exclusivamente as categorias A e B e é etapa distinta do regime fiscal.\n• Imposto zero não significa dispensa automática de DIRPF (em 2025/ex. 2026 a IN RFB 2.312/2026 exige renda tributável acima de R$ 35.584,00, além de outros critérios). Para MEI ou nanoempreendedor (LC 214/2025), confirme sua atividade com um contador.',
     suggestions: ['Quais os planos e preços?', 'Falar no WhatsApp'],
   },
   {

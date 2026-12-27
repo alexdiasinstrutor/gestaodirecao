@@ -263,7 +263,7 @@ const IN_APP_TOPICS: RoleTopic[] = [
     phrases: ['instrutor autonomo em minas', 'trabalhar como instrutor autonomo', 'portaria detran mg', 'resolucao 1020'],
     keywords: ['minas', 'mg', 'detran', 'contran', '1020', '12302', 'autorizacao', 'credenciamento'],
     text:
-      'Para dar aulas na formação de candidatos à CNH em Minas Gerais, confira a autorização no Portal MG (mg.gov.br — Portaria DETRAN/MG 129/2026, além da Lei 12.302/2010 art. 4º e Resolução CONTRAN 1.020/2025). A autorização de trânsito é uma etapa distinta da regularização fiscal (Carnê-Leão/ISS/INSS).\nSe você atua fora de MG ou ministra aulas apenas para quem já possui CNH, informe a UF e o tipo de aula para apontarmos a referência oficial correspondente.',
+      'Para dar aulas na formação de candidatos à CNH em Minas Gerais como instrutor autônomo (atuação limitada às categorias A e B pela Resolução CONTRAN 1.020/2025), confira a autorização no Portal MG (mg.gov.br — Portaria DETRAN/MG 129/2026, além da Lei 12.302/2010 art. 4º). A autorização de trânsito é uma etapa distinta da regularização fiscal (Carnê-Leão/ISS/INSS).\nSe você atua fora de MG ou ministra aulas apenas para quem já possui CNH, informe a UF e o tipo de aula para apontarmos a referência oficial correspondente.',
     suggestions: ['Dou aula e recebo de aluno ou CFC. Como começo?', 'O recibo é nota fiscal? Posso abrir MEI?'],
   },
   {

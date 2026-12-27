@@ -393,6 +393,43 @@ export function findNearestCityFromCoords(latitude: number, longitude: number): 
   return best;
 }
 
+export const AUTONOMOUS_CNH_CATEGORY_VALUES: readonly ('A' | 'B')[] = ['A', 'B'];
+export const AUTONOMOUS_VEHICLE_TYPES: readonly ('MOTO' | 'CARRO')[] = ['MOTO', 'CARRO'];
+
+/**
+ * Normaliza categorias atendidas para o escopo legal de instrutores autônomos
+ * (Resolução CONTRAN nº 1.020/2025: exclusivamente Categorias A e B).
+ */
+export function normalizeAutonomousCategories(categories: CnhCategory[]): ('A' | 'B')[] {
+  const set = new Set<'A' | 'B'>();
+  for (const cat of categories || []) {
+    if (cat === 'A' || cat === 'AB') set.add('A');
+    if (cat === 'B' || cat === 'AB') set.add('B');
+  }
+  if (set.size === 0) set.add('B');
+  return AUTONOMOUS_CNH_CATEGORY_VALUES.filter((c) => set.has(c));
+}
+
+/**
+ * Normaliza tipos de veículo para o escopo legal de instrutores autônomos (MOTO e CARRO).
+ */
+export function normalizeAutonomousVehicleTypes(
+  types: LocatorVehicleType[],
+  categories?: CnhCategory[]
+): ('MOTO' | 'CARRO')[] {
+  const set = new Set<'MOTO' | 'CARRO'>();
+  for (const t of types || []) {
+    if (t === 'MOTO' || t === 'CARRO') set.add(t);
+  }
+  if (set.size === 0 && categories) {
+    const normCats = normalizeAutonomousCategories(categories);
+    if (normCats.includes('A')) set.add('MOTO');
+    if (normCats.includes('B')) set.add('CARRO');
+  }
+  if (set.size === 0) set.add('CARRO');
+  return AUTONOMOUS_VEHICLE_TYPES.filter((t) => set.has(t));
+}
+
 /**
  * Infere os tipos de veículo a partir das categorias de CNH atendidas
  */
@@ -628,11 +665,14 @@ export function filterInstructorsForStudentMap(
       continue;
     }
 
-    // 3. Filtro de Categoria CNH
+    // 3. Filtro de Categoria CNH (compatível com seleção A / B e cobertura combinada AB)
     if (filters.categoriaFiltro && filters.categoriaFiltro !== 'TODAS') {
+      const matchesTargetCategory = (cat: CnhCategory) =>
+        cat === filters.categoriaFiltro ||
+        ((filters.categoriaFiltro === 'A' || filters.categoriaFiltro === 'B') && cat === 'AB');
       const hasCat =
-        coverage.categoriasAtendidas.includes(filters.categoriaFiltro) ||
-        packages.some((p) => p.ativo && p.categoriaCnh === filters.categoriaFiltro);
+        coverage.categoriasAtendidas.some(matchesTargetCategory) ||
+        packages.some((p) => p.ativo && matchesTargetCategory(p.categoriaCnh));
       if (!hasCat) continue;
     }
 
