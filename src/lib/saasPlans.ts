@@ -8,6 +8,7 @@ export interface SystemModule {
   categoria: 'ESSENCIAL' | 'FINANCEIRO' | 'COMUNICACAO' | 'ESTRATEGICO' | 'CFC_ENTERPRISE';
   descricao: string;
   badge?: string;
+  contratacaoAvulsa?: boolean;
 }
 
 export const ALL_SYSTEM_MODULES: SystemModule[] = [
@@ -110,6 +111,14 @@ export const ALL_SYSTEM_MODULES: SystemModule[] = [
     categoria: 'ESTRATEGICO',
     descricao: 'Gestão de rendas e despesas pessoais a partir do líquido das aulas, aplicações (curto/longo prazo e ações), IRPF 2026 (Lei 15.270/2025) e Declaração de Autônomo em PDF.',
     badge: 'NOVO'
+  },
+  {
+    id: 'ACCOUNTING_NFSE',
+    nome: 'Módulo Contábil & Emissão Nacional de NFS-e',
+    categoria: 'FINANCEIRO',
+    descricao: 'Rota isolada /contabil para NFS-e Padrão Nacional (DPS v1.02), catálogo de 5.571 municípios, simulação local, importação XML, DANFSe e Kit Contador.',
+    badge: 'ADICIONAL',
+    contratacaoAvulsa: true
   },
 
   // CFC Enterprise
@@ -250,8 +259,8 @@ const DEFAULT_SAAS_PLANS: Record<string, SaaSPlanDefinition> = {
     limiteInstrutores: 0, // Ilimitado
     diasValidadePadrao: 30,
     corBadge: 'bg-gradient-to-r from-amber-50 to-orange-50 text-amber-900 border-amber-300 font-black',
-    // Todos os módulos homologados ativos por padrão no Plano Master
-    modulosPermitidos: ALL_SYSTEM_MODULES.map((m) => m.id),
+    // Todos os módulos homologados ativos por padrão no Plano Master (exceto contratação avulsa)
+    modulosPermitidos: ALL_SYSTEM_MODULES.filter((m) => !m.contratacaoAvulsa).map((m) => m.id),
     destaques: [
       'Alunos ILIMITADOS',
       'Tudo do Plano Avançado +',

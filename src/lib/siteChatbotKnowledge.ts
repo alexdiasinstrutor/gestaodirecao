@@ -198,6 +198,22 @@ const PUBLIC_KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
     suggestions: ['Quais os planos e preços?', 'Como funciona a Gestão Pessoal?'],
   },
   {
+    id: 'public_accounting_nfse_addon',
+    phrases: [
+      'modulo contabil',
+      'módulo contábil',
+      'emissao de nota fiscal',
+      'emissão de nota fiscal',
+      'nfse nacional',
+      'nfs-e nacional',
+    ],
+    keywords: ['contabil', 'nfse', 'nfs-e', 'nota fiscal', 'emissor nacional', 'danfse'],
+    text:
+      'O Gestão AD conta com o Módulo Contábil & Emissão Nacional de NFS-e como serviço adicional contratado à parte, operando em ambiente isolado com catálogo dos 5.571 municípios brasileiros, rascunho assistido e preparação para o Padrão Nacional (DPS v1.02). A habilitação individual e municipal depende de confirmação na prefeitura.',
+    actions: [{ label: 'Falar no WhatsApp', type: 'OPEN_WHATSAPP' }],
+    suggestions: ['Quais os planos e preços?', 'O recibo substitui nota fiscal?'],
+  },
+  {
     id: 'public_personal_wealth_module',
     phrases: [
       'gestao pessoal',

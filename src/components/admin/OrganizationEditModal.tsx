@@ -87,7 +87,9 @@ export const OrganizationEditModal: React.FC<OrganizationEditModalProps> = ({
   };
 
   const handleSelectAll = () => {
-    setSelectedModules(ALL_SYSTEM_MODULES.map((m) => m.id));
+    setSelectedModules((prev) =>
+      ALL_SYSTEM_MODULES.filter((m) => !m.contratacaoAvulsa || prev.includes(m.id)).map((m) => m.id)
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -401,9 +403,16 @@ export const OrganizationEditModal: React.FC<OrganizationEditModalProps> = ({
                       )}
                     </div>
                     <div>
-                      <span className={`font-semibold block ${isSelected ? 'text-slate-900' : 'text-slate-500'}`}>
-                        {mod.nome}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`font-semibold ${isSelected ? 'text-slate-900' : 'text-slate-500'}`}>
+                          {mod.nome}
+                        </span>
+                        {mod.contratacaoAvulsa && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                            ADICIONAL CONTRATADO À PARTE
+                          </span>
+                        )}
+                      </div>
                       <span className="text-xs text-slate-600 font-medium line-clamp-1">{mod.descricao}</span>
                     </div>
                   </button>

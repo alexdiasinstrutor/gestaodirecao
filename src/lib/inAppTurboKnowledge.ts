@@ -76,6 +76,27 @@ interface RoleTopic {
 }
 
 const IN_APP_TOPICS: RoleTopic[] = [
+  {
+    id: 'instrutor_modulo_contabil_nfse',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: [
+      'modulo contabil',
+      'módulo contábil',
+      'emissao nfse',
+      'emissão nfs-e',
+      'nfse nacional',
+      'dps 1.02',
+      'procuracao ecac',
+      'procuração e-cac',
+      'emissao_nf_instrutor',
+      'emissao_nf_sistema',
+      'rota contabil',
+      '/contabil',
+    ],
+    keywords: ['contabil', 'nfse', 'nfs-e', 'dps', 'sefin', 'ecac', 'danfse', 'ibge'],
+    text:
+      'O **Módulo Contábil & Emissão Nacional de NFS-e** é um serviço adicional contratado à parte (`ACCOUNTING_NFSE`), isolado na rota `/contabil`. Ele separa `emissao_nf_instrutor` (instrutor → aluno) de `emissao_nf_sistema` (Gestão AD → contratante), possui catálogo de 5.571 municípios IBGE, gerador DPS v1.02, importação XML anti-XXE, DANFSe e Kit Contador. A emissão real na SEFIN permanece bloqueada (`MOCK_LOCAL`) até credenciamento e procuração eletrônica no e-CAC.',
+  },
   // ================= ALUNO =================
   {
     id: 'aluno_agenda_remarcar',

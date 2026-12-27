@@ -1905,3 +1905,17 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - Criados `normalizeAutonomousCategories` e `normalizeAutonomousVehicleTypes` em `src/lib/geoService.ts`, mantendo compatibilidade automática em `filterInstructorsForStudentMap` para coberturas/pacotes `'AB'` quando o aluno filtra por `'A'` ou `'B'`.
   - Na tela pública de busca (`InstructorLocatorMapModal.tsx`), os seletores **Filtro por Categoria CNH** e **Categoria CNH Pretendida** exibem exclusivamente **Categoria A** e **Categoria B**, e os seletores de **Tipo de Veículo** e badges de card/pino restringem a **MOTO** (Cat. A) e **CARRO** (Cat. B), removendo `CAMINHAO`, `ONIBUS` e demais categorias.
   - Atualizados os textos do site (`PublicLandingPage.tsx`), o Dossiê Legislador (`.agents/dossie-legislador-turboad.md` e `_reversa_sdd/addenda/dossie-legislador-turboad.md`), o TurboAD (`siteChatbotKnowledge.ts` e `inAppTurboKnowledge.ts`) e as suítes `tests/public-landing-qa.test.ts` e `run_automated_tests.mjs`.
+
+
+## Módulo Contábil & Emissão Nacional de NFS-e (Rota `/contabil` — 27/12/2026)
+
+- **Arquitetura Isolada e Garantia de Não-Quebra (`src/accounting/`):**
+  - Carregamento *lazy* (`React.lazy`) na rota `/contabil`, com atalho condicional no menu lateral apenas para `SUPER_ADMIN` ou organizações que contrataram o módulo adicional (`ACCOUNTING_NFSE`).
+  - Ponte de leitura (`src/accounting/dbReadBridge.ts`) exclusivamente *read-only* sobre `students`, `payment_records` e `organizations`, sem alterar nem gravar em nenhuma tabela pré-existente.
+- **Gate Comercial Avulso (`src/lib/saasPlans.ts` e `OrganizationEditModal.tsx`):**
+  - `ACCOUNTING_NFSE` marcado com `contratacaoAvulsa: true`, **desativado por padrão em todos os planos** (`DEMO`, `BASICO`, `AVANCADO`, `MASTER`), habilitado individualmente pelo `SUPER_ADMIN`.
+- **Banco de Dados Dedicado (`supabase/migrations/202612270001_modulo_contabil_nfse.sql`):**
+  - `public.fiscal_perfis_instrutor`, `public.emissao_nf_instrutor` (instrutor → aluno), `public.emissao_nf_sistema` (sistema Gestão AD → contratante) e `public.fiscal_auditoria_log` com RLS multi-tenant estrito.
+- **Motor DPS v1.02, Segurança e Catálogo 5.571 IBGE:**
+  - Catálogo completo em `public/fiscal/municipios_nfse_5571.json` (`3.550` com Emissor Nacional, `1.995` sem, `26` inativos; `habilitacaoIndividualPf` sempre `VERIFICAR`).
+  - Emissão real na SEFIN Nacional bloqueada (*fail-closed*, modo `MOCK_LOCAL` apenas) até credenciamento, procuração e-CAC e Produção Restrita; parser XML com proteção anti-XXE (`<!DOCTYPE>` / `<!ENTITY>` bloqueados), gerador de PDF DANFSe e exportador Kit Contador (CSV/JSON).

@@ -44,3 +44,14 @@ Em perguntas individuais, peça apenas UF/município, período, tipo de atividad
 
 ## Entrega ao repositório
 Caminho recomendado: `_reversa_sdd/addenda/dossie-legislador-turboad.md`. Quando permitido, incluir no dossiê principal: “O [Dossiê Legislador](_reversa_sdd/addenda/dossie-legislador-turboad.md) centraliza fontes oficiais, vigência por perfil e procedimento de revisão da base do TurboAD.”
+
+
+## Módulo Contábil & Emissão Nacional de NFS-e (DPS v1.02 — 27/12/2026)
+- **Natureza Comercial:** Módulo adicional contratado à parte (`ACCOUNTING_NFSE`, `contratacaoAvulsa: true`), desativado por padrão em todos os planos (`DEMO`, `BASICO`, `AVANCADO`, `MASTER`), habilitado por organização via `SUPER_ADMIN` em `org.modulosCustomizados`.
+- **Separação Estrita de Emissões:**
+  - `emissao_nf_instrutor`: NFS-e emitida/importada pelo instrutor para o aluno (`prestador` = instrutor PF/PJ; `tomador` = aluno).
+  - `emissao_nf_sistema`: NFS-e emitida pela operadora Gestão AD para instrutores/organizações contratantes.
+- **Regras Normativas & Segurança:**
+  - Catálogo completo de **5.571 municípios IBGE** (`public/fiscal/municipios_nfse_5571.json`); habilitação individual de PF permanece `VERIFICAR` até confirmação municipal.
+  - Emissão real na SEFIN Nacional (`HOMOLOGACAO_SEFIN` / `PRODUCAO_SEFIN`) bloqueada (*fail-closed*, modo `MOCK_LOCAL` apenas) até credenciamento oficial, procuração eletrônica no e-CAC e homologação em Produção Restrita.
+  - Reforma Tributária (LC 214/2025): transição 2026 monitorada sem automação tributária não validada.

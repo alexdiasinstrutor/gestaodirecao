@@ -1,5 +1,5 @@
 import { DataUpdateBar } from './components/common/DataUpdateBar';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard,
   DollarSign,
@@ -24,8 +24,11 @@ import {
   ChevronsRight,
   Plus,
   ChevronUp,
-  Wallet
+  Wallet,
+  Receipt
 } from 'lucide-react';
+
+const AccountingStandaloneApp = React.lazy(() => import('./accounting/AccountingStandaloneApp'));
 import {
   db,
   initDatabase,
@@ -192,6 +195,10 @@ export default function App() {
     return import.meta.env.VITE_DEFAULT_PUBLIC_VIEW === 'LANDING' ? 'LANDING' : 'LOGIN';
   });
   const [postLoginTargetTab, setPostLoginTargetTab] = useState<string | null>(null);
+  const [isAccountingRoute, setIsAccountingRoute] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.pathname.toLowerCase().startsWith('/contabil');
+  });
   const [selectedRegisterPlanId, setSelectedRegisterPlanId] = useState<SaaSPlanType | undefined>(undefined);
   const [showPublicLocatorMap, setShowPublicLocatorMap] = useState<boolean>(false);
   const [showInstructorRegisterModal, setShowInstructorRegisterModal] = useState<boolean>(false);
@@ -605,6 +612,51 @@ export default function App() {
 
   const isStudent = currentUser.papel === 'ALUNO';
   const isSuperAdmin = currentUser.papel === 'SUPER_ADMIN';
+  const canAccessAccounting = isSuperAdmin || canAccessModule(currentOrg, 'ACCOUNTING_NFSE', currentUser);
+
+  if (isAccountingRoute && currentOrg) {
+    if (!canAccessAccounting && !isStudent) {
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4 shadow-sm">
+            <Shield className="w-10 h-10 text-amber-600 mx-auto" />
+            <h2 className="text-lg font-bold text-slate-900">Módulo Contábil & NFS-e (Contratação Adicional)</h2>
+            <p className="text-sm text-slate-600">
+              Este módulo é um serviço adicional contratado à parte e ainda não está habilitado para a sua organização.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') window.history.pushState({}, '', '/');
+                setIsAccountingRoute(false);
+              }}
+              className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold cursor-pointer"
+            >
+              Voltar ao Sistema Principal
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center text-sm font-semibold">
+            Carregando Módulo Contábil & NFS-e...
+          </div>
+        }
+      >
+        <AccountingStandaloneApp
+          currentUser={currentUser}
+          currentOrg={currentOrg}
+          onBackToMainApp={() => {
+            if (typeof window !== 'undefined') window.history.pushState({}, '', '/');
+            setIsAccountingRoute(false);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   const DeviceIcon =
     deviceType === 'MOBILE'
@@ -629,6 +681,7 @@ export default function App() {
     { id: 'FINANCE', label: 'Finanças & DRE', shortLabel: 'Finanças', icon: DollarSign, moduleId: 'FINANCE_RECEIVABLES', essential: false },
     { id: 'FINANCIAL_HEALTH', label: 'Saúde Financeira', shortLabel: 'Saúde', icon: HeartPulse, moduleId: 'FINANCIAL_HEALTH', essential: false },
     { id: 'PERSONAL_WEALTH', label: 'Gestão Pessoal & IRPF', shortLabel: 'Vida Pessoal', icon: Wallet, moduleId: 'PERSONAL_WEALTH', essential: false },
+    { id: 'ACCOUNTING_NFSE', label: 'Contábil & NFS-e', shortLabel: 'NFS-e', icon: Receipt, moduleId: 'ACCOUNTING_NFSE', essential: false },
     { id: 'REPORTS', label: 'Relatórios Automáticos', shortLabel: 'Relatórios', icon: FileText, moduleId: 'REPORTS', essential: false },
     ...(isSuperAdmin ? [{ id: 'ADMIN', label: 'Console Master', shortLabel: 'Master', icon: Shield, moduleId: 'ADMIN', essential: true }] : [])
   ].filter((item) => item.id === 'ADMIN' || item.id === 'PARTNER_NETWORK' || canAccessModule(currentOrg, item.moduleId, currentUser));
@@ -768,7 +821,14 @@ export default function App() {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setActiveTab(item.id)}
+                      onClick={() => {
+                        if (item.id === 'ACCOUNTING_NFSE') {
+                          if (typeof window !== 'undefined') window.history.pushState({}, '', '/contabil');
+                          setIsAccountingRoute(true);
+                        } else {
+                          setActiveTab(item.id);
+                        }
+                      }}
                       aria-current={isActive ? 'page' : undefined}
                       className={`workspace-nav-item ${
                         isPersonalWealth
