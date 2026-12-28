@@ -93,7 +93,7 @@ test('Todos os 3 PDFs existem em public/manuais e manuais/, possuem cabeçalho P
   }
 });
 
-test('Manual dedicado do Módulo Contábil & NFS-e existe em manuais/ e public/manuais/ com 8 páginas e cabeçalho PDF válido', () => {
+test('Manual dedicado do Módulo Contábil & NFS-e existe em manuais/ e public/manuais/ com 14 páginas e cabeçalho PDF válido', () => {
   const rootDir = path.resolve(process.cwd());
   const fileName = 'Manual_Modulo_Contabil_NFSe_GestaoAD.pdf';
   const publicPath = path.join(rootDir, 'public', 'manuais', fileName);
@@ -104,7 +104,7 @@ test('Manual dedicado do Módulo Contábil & NFS-e existe em manuais/ e public/m
   const buf = fs.readFileSync(publicPath);
   assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-', 'Cabeçalho PDF inválido no manual contábil');
   const pageMatches = buf.toString('latin1').match(/\/Type\s*\/Page\b/g) || [];
-  assert.equal(pageMatches.length, 8, `Contagem esperada: 8 páginas, obtida: ${pageMatches.length}`);
+  assert.equal(pageMatches.length, 14, `Contagem esperada: 14 páginas, obtida: ${pageMatches.length}`);
 });
 
 console.log(`\nTotal: ${passed} teste(s) aprovado(s).`);

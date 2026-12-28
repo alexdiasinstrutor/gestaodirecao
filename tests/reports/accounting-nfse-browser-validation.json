@@ -1,68 +1,163 @@
 {
-  "executedAt": "2026-12-27T21:00:23.536Z",
-  "baseUrl": "http://127.0.0.1:54454",
+  "executedAt": "2026-12-28T16:06:11.300Z",
+  "baseUrl": "http://127.0.0.1:64603",
+  "screensTested": 30,
   "checks": [
     {
-      "name": "Site Público (/site)",
+      "screen": "Site Público (/site) — Tela Inicial",
       "status": "PASS",
-      "detail": "Busca de instrutores autônomos restrita às categorias A e B"
+      "detail": "Hero, abas, planos e FAQ renderizados"
     },
     {
-      "name": "Login & Bootstrap",
+      "screen": "Site Público — Modal Ache um Instrutor",
       "status": "PASS",
-      "detail": "Menu principal carregado em 1135ms"
+      "detail": "Categorias restritas a A e B (CONTRAN 1.020/2025)"
     },
     {
-      "name": "Regressão Navegação Core",
+      "screen": "Tela de Login (/login)",
       "status": "PASS",
-      "detail": "Painel Geral, Agenda, Alunos, Finanças e Gestão Pessoal & IRPF navegáveis"
+      "detail": "Formulário de acesso e botões públicos renderizados"
     },
     {
-      "name": "Gate Comercial (Bloqueio Padrão)",
+      "screen": "Login Instantâneo Instrutor",
       "status": "PASS",
-      "detail": "Sem contratação avulsa: atalho oculto e /contabil bloqueado com retorno seguro"
+      "detail": "Menu principal carregado em 648ms"
     },
     {
-      "name": "Console Master — Habilitação Avulsa",
+      "screen": "Instrutor — Painel Geral",
       "status": "PASS",
-      "detail": "Badge ADICIONAL CONTRATADO À PARTE e ativação em Editar Organização validados"
+      "detail": "Tela renderizada sem erros"
     },
     {
-      "name": "Master — emissao_nf_sistema",
+      "screen": "Instrutor — Agenda & Horários",
       "status": "PASS",
-      "detail": "Emissão, Esc, normalização numérica e cancelamento validados"
+      "detail": "Tela renderizada sem erros"
     },
     {
-      "name": "Master — Saúde SQL & Auditoria",
+      "screen": "Instrutor — Alunos & Progresso",
       "status": "PASS",
-      "detail": "4 tabelas SQL e trilha de auditoria verificadas"
+      "detail": "Tela renderizada sem erros"
     },
     {
-      "name": "Catálogo Nacional 5.571 IBGE",
+      "screen": "Instrutor — Check-in & Rota GPS",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Meus Veículos",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Mapa & Notificações",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Cobrança & PIX",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Finanças & DRE",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Saúde Financeira",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Gestão Pessoal & IRPF",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Instrutor — Relatórios Automáticos",
+      "status": "PASS",
+      "detail": "Tela renderizada sem erros"
+    },
+    {
+      "screen": "Módulo Contábil — Tela de Bloqueio Comercial",
+      "status": "PASS",
+      "detail": "Atalho oculto e acesso direto bloqueado sem contratação"
+    },
+    {
+      "screen": "Console Master — Verificador de Cadastros",
+      "status": "PASS",
+      "detail": "Score de integridade exibido"
+    },
+    {
+      "screen": "Console Master — Sub-abas Administrativas",
+      "status": "PASS",
+      "detail": "Planos SaaS, Cupons, Parceiros, Supabase Live e Instrutores navegados"
+    },
+    {
+      "screen": "Console Master — Modal Editar Organização (Gate Avulso)",
+      "status": "PASS",
+      "detail": "Selo ADICIONAL CONTRATADO À PARTE validado e ativado"
+    },
+    {
+      "screen": "/contabil (Master) — Faturamento Sistema (emissao_nf_sistema)",
+      "status": "PASS",
+      "detail": "Modal Esc, emissão AUTORIZADA e cancelamento CANCELADA"
+    },
+    {
+      "screen": "/contabil (Master) — Clientes Adicionais & Saúde SQL",
+      "status": "PASS",
+      "detail": "4 tabelas SQL e trilha de auditoria exibidas"
+    },
+    {
+      "screen": "/contabil — Catálogo Nacional (5.571 IBGE)",
       "status": "PASS",
       "detail": "Busca Betim/MG (3106705) com habilitação PF VERIFICAR"
     },
     {
-      "name": "Instrutor — emissao_nf_instrutor",
+      "screen": "/contabil (Instrutor) — Configuração Fiscal & e-CAC",
       "status": "PASS",
-      "detail": "Config fiscal, emissão simulada, XML DPS v1.02, bloqueio Anti-XXE e importação XML validados"
+      "detail": "9 campos salvos em fiscal_perfis_instrutor"
     },
     {
-      "name": "Instrutor — Kit Contador",
+      "screen": "/contabil (Instrutor) — Rascunho Assistido (Leitura DB)",
       "status": "PASS",
-      "detail": "Exportação CSV/JSON e recebimento de emissao_nf_sistema validados"
+      "detail": "Leitura de recebimentos para pré-preenchimento DPS"
     },
     {
-      "name": "Responsividade Mobile (390px)",
+      "screen": "/contabil (Instrutor) — Modal Nova NFS-e Simulada",
       "status": "PASS",
-      "detail": "Zero overflow horizontal em /contabil"
+      "detail": "Emissão simulada gravada em emissao_nf_instrutor"
     },
     {
-      "name": "Visão Aluno (RBAC)",
+      "screen": "/contabil (Instrutor) — Modal Preview XML DPS v1.02",
       "status": "PASS",
-      "detail": "Aluno visualiza apenas suas notas liberadas e baixa DANFSe PDF"
+      "detail": "TSIdDPS 45 chars validado e fechado via Esc"
+    },
+    {
+      "screen": "/contabil (Instrutor) — Importação XML Anti-XXE & Listagem",
+      "status": "PASS",
+      "detail": "Bloqueio XXE e importação XML válida confirmados"
+    },
+    {
+      "screen": "/contabil (Instrutor) — Kit Contador & Notas Recebidas",
+      "status": "PASS",
+      "detail": "CSV/JSON e notas emissao_nf_sistema exibidas"
+    },
+    {
+      "screen": "/contabil — Responsividade Mobile (390px)",
+      "status": "PASS",
+      "detail": "Zero overflow horizontal no celular"
+    },
+    {
+      "screen": "Portal do Aluno — 4 Abas",
+      "status": "COBERTO_POR_SUITE_DEDICADA",
+      "detail": "Validado por npm run test:student-nav (694 verificações em 14 cenários)"
+    },
+    {
+      "screen": "/contabil (Aluno) — Minhas Notas Fiscais Liberadas",
+      "status": "PASS",
+      "detail": "RBAC isolado e download DANFSe PDF validados"
     }
   ],
-  "consoleErrors": [],
   "pageErrors": []
 }

@@ -23,7 +23,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Aluno',
     description:
       'Cobre 100% do Portal do Aluno v9.5: Dashboard com Próxima Aula, Status Prático até Aprovado no exame no dia X (Matrícula Finalizada), menu responsivo 2×2 no celular, Check-in GPS com Modo Teste, recuperação CPF+E-mail, Alterar Minha Senha, Login Instantâneo, recibos PDF detalhados, notas DETRAN, avaliação (1–5★), PIX/cupom, PWA e Notas Fiscais liberadas (DANFSe em /contabil).',
-    pages: 35,
+    pages: 36,
     fileName: 'Manual_do_Aluno_GestaoAD.pdf',
     url: '/manuais/Manual_do_Aluno_GestaoAD.pdf',
     accent: 'emerald',
@@ -40,7 +40,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
       'Cobre todos os módulos da barra lateral v9.5: Painel Geral, Agenda, Alunos (Em Aula, Finalizar Aulas, Aprovado no Exame com Matrícula Finalizada), Recibo de Aula Avulsa isolado, Check-in GPS, Veículos, Mapa (Cat. A e B), Cobrança PIX, Finanças/DRE, Parceiros, Login Instantâneo, Gestão Pessoal & IRPF (2025 IN RFB 2.312/2026 vs. 2026 Lei 15.270/2025) e Módulo Contábil & NFS-e (/contabil — emissao_nf_instrutor, XML anti-XXE, DANFSe e Kit Contador).',
-    pages: 55,
+    pages: 59,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',
@@ -57,7 +57,7 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     audience: 'Perfil Administrador Master',
     description:
       'Cobre todas as abas do Console Master v9.5 (Verificador, Instrutores, Parceiros, Denúncias, Avaliações, Planos SaaS e módulo adicional ACCOUNTING_NFSE, Cupons, Equipe Master, Supabase Live com credenciais mascaradas, Validador n8n e Backups), Auditar Perfil com banner Voltar ao Painel Master, Login Instantâneo, Dossiê, LGPD e Governança /contabil (emissao_nf_sistema, Saúde das 4 tabelas SQL e Catálogo 5.571 IBGE).',
-    pages: 36,
+    pages: 38,
     fileName: 'Manual_do_Administrador_GestaoAD.pdf',
     url: '/manuais/Manual_do_Administrador_GestaoAD.pdf',
     accent: 'purple',
