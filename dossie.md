@@ -1932,3 +1932,20 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   - `Manual_do_Administrador_GestaoAD.pdf` (**38 páginas**): adicionado Capítulo 14 (*Governança do Módulo Contábil & Faturamento `emissao_nf_sistema`* em 4 páginas).
 - **Suíte E2E Automatizada no Navegador Chrome (`tests/accounting-nfse-browser-e2e.mjs`):**
   - Validou **30 telas/fluxos reais tela por tela** no navegador (`/site`, `/login`, 11 módulos do Instrutor, bloqueio comercial `/contabil`, Console Master, habilitação avulsa, `emissao_nf_sistema`, saúde das 4 tabelas SQL, catálogo 5.571 IBGE, `emissao_nf_instrutor`, XML DPS v1.02, bloqueio Anti-XXE, Rascunho Assistido, Kit Contador, responsividade mobile 390 px e visão isolada do Aluno), gerando `tests/reports/accounting-nfse-browser-validation.json`.
+
+## Central de Relatórios Gerenciais (15 Relatórios em `ReportsView.tsx`) — 28/12/2026
+
+- **Motor Puro (`src/lib/managementReports.ts`):** mantém os 3 relatórios originais (`PERFORMANCE`, `BILLING`, `STUDENT_CARD` com seletor de aluno A–Z) e adiciona **12 novos relatórios gerenciais** exportáveis em **CSV (UTF-8 BOM)** e **PDF/Impressão A4**, com filtros por período, busca, cidade, veículo e paginação:
+  1. `DELINQUENTS`: Inadimplentes & Cobranças em Atraso.
+  2. `EXAMS_APPROVED`: Exames Finalizados & Taxa de Aprovação.
+  3. `PAYMENTS_RECEIVED`: Pagamentos Recebidos (Bruto, Taxa e Líquido).
+  4. `EXPENSES_STATEMENT`: Extrato de Despesas por Categoria/Status.
+  5. `VEHICLE_COSTS`: Gastos por Veículos & Custo Médio por Aula.
+  6. `STUDENTS_BY_CITY`: Registro de Alunos por Cidade Atendida.
+  7. `PENDING_LESSONS_BALANCE`: Saldo de Aulas a Cumprir (Passivo Operacional).
+  8. `SCHEDULE_PRODUCTIVITY`: Produtividade da Agenda (Realizadas × Faltas × Ocupação).
+  9. `GPS_CHECKINS_MILEAGE`: Check-ins GPS & Quilometragem por Rota.
+  10. `PACKAGES_AVULSAS_SALES`: Vendas por Pacote vs. Aulas Avulsas & Locação de Exame.
+  11. `CASHFLOW_FORECAST`: Previsão de Fluxo de Caixa (30 / 60 / 90 dias).
+  12. `NFSE_COMPETENCIA`: Resumo de NFS-e por Competência (`/contabil`).
+- **Suíte Automatizada:** `tests/management-reports.test.ts` integrada ao `npm run test:all`.

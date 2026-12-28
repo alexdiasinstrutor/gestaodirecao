@@ -1,6 +1,6 @@
 {
-  "executedAt": "2026-12-28T16:06:11.300Z",
-  "baseUrl": "http://127.0.0.1:64603",
+  "executedAt": "2026-12-28T18:29:46.010Z",
+  "baseUrl": "http://127.0.0.1:65472",
   "screensTested": 30,
   "checks": [
     {
@@ -21,7 +21,7 @@
     {
       "screen": "Login Instantâneo Instrutor",
       "status": "PASS",
-      "detail": "Menu principal carregado em 648ms"
+      "detail": "Menu principal carregado em 575ms"
     },
     {
       "screen": "Instrutor — Painel Geral",

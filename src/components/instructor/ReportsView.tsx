@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FileText,
   Printer,
@@ -17,11 +17,21 @@ import {
   GraduationCap,
   History,
   ArrowRightLeft,
-  Package
+  Package,
+  Filter,
+  Search
 } from 'lucide-react';
 import { db } from '../../lib/storage';
 import { formatCurrencyBRL, formatDateBR } from '../../lib/validation';
 import { formatStudentStageBadge } from '../../lib/studentStatus';
+import {
+  ManagementReportId,
+  REPORT_CATALOG,
+  ReportCategory,
+  buildManagementReport,
+  paginateReportRows,
+} from '../../lib/managementReports';
+import { listInstructorNotes } from '../../accounting/accountingStore';
 import { Organization, User, Student } from '../../types';
 
 interface ReportsViewProps {
@@ -29,21 +39,114 @@ interface ReportsViewProps {
   currentUser: User;
 }
 
-type ReportType = 'PERFORMANCE' | 'BILLING' | 'STUDENT_CARD';
-
 export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUser }) => {
   const orgId = currentOrg.id;
-  const [reportType, setReportType] = useState<ReportType>('PERFORMANCE');
+  const [reportType, setReportType] = useState<ManagementReportId>('PERFORMANCE');
+  const [categoryFilter, setCategoryFilter] = useState<'TODOS' | ReportCategory>('TODOS');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cityFilter, setCityFilter] = useState('TODAS');
+  const [vehicleFilter, setVehicleFilter] = useState('TODOS');
+  const [statusFilter, setStatusFilter] = useState('TODOS');
+  const [page, setPage] = useState(1);
 
   const students = db.getStudents(orgId);
+  const sortedStudents = useMemo(
+    () => students.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    [students]
+  );
   const lessons = db.getLessons(orgId);
+  const slots = db.getSlots(orgId);
   const accounts = db.getAccountsReceivable(orgId);
   const payments = db.getPayments(orgId);
   const expenses = db.getExpenses(orgId);
+  const vehicles = db.getVehicles(orgId);
+  const checkins = db.getLessonCheckins(orgId);
+  const packages = db.getPackages(orgId);
+  const nfseNotes = useMemo(
+    () =>
+      listInstructorNotes({
+        userId: currentUser.id,
+        organizationId: orgId,
+        role: currentUser.papel === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'INSTRUCTOR',
+      }),
+    [currentUser.id, currentUser.papel, orgId]
+  );
 
   // Selected student for individual report
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
-  const selectedStudent = students.find((s) => s.id === selectedStudentId) || students[0];
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(sortedStudents[0]?.id || '');
+  const selectedStudent = sortedStudents.find((s) => s.id === selectedStudentId) || sortedStudents[0];
+
+  const isLegacyReport =
+    reportType === 'PERFORMANCE' || reportType === 'BILLING' || reportType === 'STUDENT_CARD';
+
+  const managementDataset = useMemo(() => {
+    if (isLegacyReport) return null;
+    return buildManagementReport(
+      reportType,
+      {
+        students,
+        lessons,
+        slots,
+        accounts,
+        payments,
+        expenses,
+        vehicles,
+        checkins,
+        packages,
+        nfseNotes,
+      },
+      {
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        cityFilter,
+        vehicleId: vehicleFilter,
+        statusFilter,
+        searchQuery,
+      }
+    );
+  }, [
+    isLegacyReport,
+    reportType,
+    students,
+    lessons,
+    slots,
+    accounts,
+    payments,
+    expenses,
+    vehicles,
+    checkins,
+    packages,
+    nfseNotes,
+    startDate,
+    endDate,
+    cityFilter,
+    vehicleFilter,
+    statusFilter,
+    searchQuery,
+  ]);
+
+  const paginatedRows = useMemo(() => {
+    if (!managementDataset) return null;
+    return paginateReportRows(managementDataset.rows, page, 15);
+  }, [managementDataset, page]);
+
+  const availableCities = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of students) {
+      set.add(s.cidade ? `${s.cidade}${s.estado ? ` / ${s.estado}` : ''}` : 'Não informada');
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [students]);
+
+  const filteredCatalog = useMemo(
+    () =>
+      categoryFilter === 'TODOS'
+        ? REPORT_CATALOG
+        : REPORT_CATALOG.filter((item) => item.category === categoryFilter),
+    [categoryFilter]
+  );
 
   // Financial aggregates
   const totalRecebidoCentavos = payments.reduce((acc, p) => acc + p.valorCentavos, 0);
@@ -88,6 +191,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
       Object.entries(selectedStudent.habilidades).forEach(([key, val]) => {
         csvContent += `${selectedStudent.nome};${key};${val}\n`;
       });
+    } else if (managementDataset) {
+      csvContent = managementDataset.csvContent;
     }
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -147,59 +252,188 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
         </div>
       </div>
 
-      {/* Report Switcher Tabs (Hidden during PDF print) */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-1.5 bg-slate-200/80 rounded-2xl">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full min-w-0 sm:flex-1 pb-1 sm:pb-0">
-          <button
-            onClick={() => setReportType('PERFORMANCE')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              reportType === 'PERFORMANCE'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="sm:hidden">1. Desempenho Alunos</span>
-            <span className="hidden sm:inline">1. Desempenho Geral dos Alunos</span>
-          </button>
-          <button
-            onClick={() => setReportType('BILLING')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              reportType === 'BILLING'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="sm:hidden">2. Faturamento & DRE</span>
-            <span className="hidden sm:inline">2. Faturamento & DRE Contábil</span>
-          </button>
-          <button
-            onClick={() => setReportType('STUDENT_CARD')}
-            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              reportType === 'STUDENT_CARD'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="sm:hidden">3. Boletim Detran</span>
-            <span className="hidden sm:inline">3. Boletim Individual do Aluno (Ficha Detran)</span>
-          </button>
-        </div>
+      {/* Report Switcher & Management Hub (Hidden during PDF print) */}
+      <div className="no-print space-y-3 p-3 bg-slate-100 border border-slate-200 rounded-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'TODOS', label: 'Todos (15)' },
+                { id: 'FINANCEIRO', label: 'Financeiro' },
+                { id: 'PEDAGOGICO', label: 'Pedagógico' },
+                { id: 'OPERACIONAL', label: 'Operacional' },
+                { id: 'FISCAL', label: 'Fiscal / NFS-e' },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setCategoryFilter(cat.id);
+                  setPage(1);
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  categoryFilter === cat.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
 
-        {/* Student picker if individual report selected */}
-        {reportType === 'STUDENT_CARD' && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded-xl border border-slate-300 w-full sm:w-auto">
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Aluno:</span>
-            <select aria-label="Selecionar aluno"
-              value={selectedStudentId}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="text-xs font-bold text-slate-900 bg-transparent focus:outline-none w-full"
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              aria-label="Selecionar tipo de relatório"
+              value={reportType}
+              onChange={(e) => {
+                setReportType(e.target.value as ManagementReportId);
+                setPage(1);
+                setStatusFilter('TODOS');
+              }}
+              className="text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-80 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome} (CNH {s.categoriaCnh})
+              {filteredCatalog.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
                 </option>
               ))}
             </select>
+
+            {reportType === 'STUDENT_CARD' && (
+              <select
+                aria-label="Selecionar aluno"
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 w-full sm:w-64 focus:outline-none"
+              >
+                {sortedStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nome} (CNH {s.categoriaCnh})
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {/* Quick tabs for the 3 core reports */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {filteredCatalog.slice(0, 6).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setReportType(item.id);
+                setPage(1);
+                setStatusFilter('TODOS');
+              }}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                reportType === item.id
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'
+              }`}
+            >
+              {item.shortTitle}
+            </button>
+          ))}
+        </div>
+
+        {/* Filters bar for the 12 management reports */}
+        {!isLegacyReport && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-200 text-xs">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Buscar aluno, descrição..."
+                className="w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-1.5"
+              />
+            </div>
+            <input
+              type="date"
+              aria-label="Data inicial"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+            <input
+              type="date"
+              aria-label="Data final"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            />
+            {reportType === 'STUDENTS_BY_CITY' ? (
+              <select
+                aria-label="Filtrar cidade"
+                value={cityFilter}
+                onChange={(e) => {
+                  setCityFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+              >
+                <option value="TODAS">Todas as cidades</option>
+                {availableCities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            ) : reportType === 'VEHICLE_COSTS' ? (
+              <select
+                aria-label="Filtrar veículo"
+                value={vehicleFilter}
+                onChange={(e) => {
+                  setVehicleFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+              >
+                <option value="TODOS">Todos os veículos</option>
+                {vehicles
+                  .slice()
+                  .sort((a, b) => a.modelo.localeCompare(b.modelo, 'pt-BR'))
+                  .map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.modelo} ({v.placa})
+                    </option>
+                  ))}
+              </select>
+            ) : (
+              <div className="flex items-center gap-1.5 text-slate-500 px-2">
+                <Filter className="w-3.5 h-3.5" />
+                <span>{managementDataset?.rows.length ?? 0} registro(s)</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setStartDate('');
+                setEndDate('');
+                setSearchQuery('');
+                setCityFilter('TODAS');
+                setVehicleFilter('TODOS');
+                setStatusFilter('TODOS');
+                setPage(1);
+              }}
+              className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 font-semibold text-slate-700 cursor-pointer"
+            >
+              Limpar Filtros
+            </button>
           </div>
         )}
       </div>
@@ -586,6 +820,88 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* ------------------------------------------------------------- */}
+        {/* NOVOS RELATÓRIOS GERENCIAIS (4 a 15)                          */}
+        {/* ------------------------------------------------------------- */}
+        {!isLegacyReport && managementDataset && paginatedRows && (
+          <div className="space-y-5">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 uppercase tracking-wide">
+                {managementDataset.title}
+              </h3>
+              <p className="text-xs text-slate-600">{managementDataset.subtitle}</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:gap-2">
+              {managementDataset.kpis.map((kpi) => (
+                <div key={kpi.label} className="p-3 bg-slate-50 rounded-xl border border-slate-200 print-card">
+                  <span className="text-xs text-slate-600 font-semibold block">{kpi.label}</span>
+                  <p className="text-lg sm:text-xl font-black text-slate-900 font-mono mt-0.5">{kpi.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="border border-slate-200 rounded-xl overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    {managementDataset.columns.map((col) => (
+                      <th key={col} className="px-3 py-2.5 whitespace-nowrap">
+                        {col}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedRows.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={managementDataset.columns.length} className="px-4 py-8 text-center text-slate-500">
+                        Nenhum registro encontrado para os filtros selecionados.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedRows.items.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50">
+                        {row.map((cell, cIdx) => (
+                          <td key={cIdx} className="px-3 py-2 text-slate-800 whitespace-nowrap">
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {paginatedRows.totalPages > 1 && (
+              <div className="no-print flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  Página {paginatedRows.page} de {paginatedRows.totalPages} ({paginatedRows.total} registros)
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={paginatedRows.page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1 rounded-lg border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    disabled={paginatedRows.page >= paginatedRows.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="px-3 py-1 rounded-lg border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
