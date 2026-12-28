@@ -359,6 +359,17 @@ try {
       })()`);
       assert.equal(okClick, true, `Botão ${scr.match} deve existir`);
       await sleep(180);
+      if (scr.match === 'Relatórios') {
+        await tab.evaluate(`(() => {
+          const sel = document.querySelector('select[aria-label="Selecionar tipo de relatório"]');
+          if (sel) {
+            sel.value = 'DELINQUENTS';
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        })()`);
+        await sleep(180);
+        await captureShot(tab, 'instrutor_v95_relatorios_gerenciais.png', { x: 240, y: 80, width: 1020, height: 740 });
+      }
       pass(scr.name, 'Tela renderizada sem erros');
     }
 

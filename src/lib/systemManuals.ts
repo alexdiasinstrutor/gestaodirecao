@@ -39,8 +39,8 @@ export const SYSTEM_MANUALS: Record<SystemManualId, SystemManualEntry> = {
     subtitle: 'Guia Operacional, Financeiro, Patrimonial, IRPF & NFS-e — v9.5',
     audience: 'Perfil Instrutor / Gestor CFC',
     description:
-      'Cobre todos os módulos da barra lateral v9.5: Painel Geral, Agenda, Alunos (Em Aula, Finalizar Aulas, Aprovado no Exame com Matrícula Finalizada), Recibo de Aula Avulsa isolado, Check-in GPS, Veículos, Mapa (Cat. A e B), Cobrança PIX, Finanças/DRE, Parceiros, Login Instantâneo, Gestão Pessoal & IRPF (2025 IN RFB 2.312/2026 vs. 2026 Lei 15.270/2025) e Módulo Contábil & NFS-e (/contabil — emissao_nf_instrutor, XML anti-XXE, DANFSe e Kit Contador).',
-    pages: 59,
+      'Cobre todos os módulos da barra lateral v9.5: Painel Geral, Agenda, Alunos (Em Aula, Finalizar Aulas, Aprovado no Exame com Matrícula Finalizada), Recibo de Aula Avulsa isolado, Check-in GPS, Veículos, Mapa (Cat. A e B), Cobrança PIX, Finanças/DRE, Parceiros, Login Instantâneo, Gestão Pessoal & IRPF (2025 IN RFB 2.312/2026 vs. 2026 Lei 15.270/2025), Módulo Contábil & NFS-e (/contabil) e Central de 15 Relatórios Gerenciais.',
+    pages: 60,
     fileName: 'Manual_do_Instrutor_GestaoAD.pdf',
     url: '/manuais/Manual_do_Instrutor_GestaoAD.pdf',
     accent: 'blue',

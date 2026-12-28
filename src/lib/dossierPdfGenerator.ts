@@ -106,7 +106,7 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...primaryColor);
-  doc.text('1. RESUMO EXECUTIVO E EVOLUÇÃO HOMOLOGADA (v6.8 -> v9.4)', margin, currentY);
+  doc.text('1. RESUMO EXECUTIVO E EVOLUÇÃO HOMOLOGADA (v6.8 -> v9.5)', margin, currentY);
   currentY += 5;
 
   doc.setFont('helvetica', 'normal');
@@ -114,11 +114,11 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setTextColor(...darkColor);
   const resumoText = [
     'O Gestão AD (Auto Direção) é uma solução full-stack de nível corporativo e pedagógico para Instrutores, CFCs e Alunos.',
-    'Evoluções v9.2–v9.4 (21/12/2026): Programa de Parceiros (10% e 50k pts), Gestão Pessoal & IRPF (IN RFB 2.312/2026 > R$ 35.584',
-    'em 2025 e Lei 15.270/2025 em 2026 + Declaração Autônomo PDF), Recibo de Aula Avulsa isolado com locação de veículo,',
-    'Menu Responsivo 2x2 no Portal do Aluno (694 checks), Login Instantâneo (~90% mais rápido), Banner "Voltar ao Painel Master",',
-    'Status do Aluno (Em Aula, Finalizar Aulas, Aprovado no exame no dia X com Matrícula Finalizada) e Validador n8n 24 Tabelas',
-    'monitorando status_aluno, data_finalizacao_aulas e data_aprovacao_exame, além dos 3 Manuais 300 DPI v9.4.'
+    'Evoluções v9.2–v9.5 (28/12/2026): Central de Relatórios Gerenciais (15 relatórios com filtros, paginação, CSV BOM e PDF A4),',
+    'Módulo Contábil & NFS-e (/contabil com contratação avulsa ACCOUNTING_NFSE, emissao_nf_instrutor, emissao_nf_sistema, 5.571 IBGE),',
+    'Busca de Autônomos restrita às Categorias A e B (CONTRAN 1.020/2025), Gestão Pessoal & IRPF 2025/2026, Status do Aluno',
+    '(Em Aula, Finalizar Aulas, Aprovado no exame no dia X com Matrícula Finalizada), Login Instantâneo (~90% mais rápido)',
+    'e 4 Manuais Oficiais 300+ DPI v9.5 (validados com 14/14 suítes + 30 telas E2E + 694 checks responsivos).'
   ];
   doc.text(resumoText, margin, currentY);
   currentY += 23;

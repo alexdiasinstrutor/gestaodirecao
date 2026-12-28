@@ -1928,7 +1928,7 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
 - **Manuais Oficiais Ilustrados 300+ DPI (v9.5 em `manuais/` e `public/manuais/`):**
   - `Manual_Modulo_Contabil_NFSe_GestaoAD.pdf` (**14 páginas**): manual dedicado ilustrado em 300+ DPI cobrindo tela por tela e campo por campo, capa, Sumário clicável, guias Master/Instrutor/Aluno e Índice Remissivo A–Z.
   - `Manual_do_Aluno_GestaoAD.pdf` (**36 páginas**): adicionado Capítulo 15 (*Notas Fiscais de Serviço Liberadas — DANFSe em `/contabil`* + diferença entre Recibo e NFS-e).
-  - `Manual_do_Instrutor_GestaoAD.pdf` (**59 páginas**): adicionado Capítulo 17 completo em 6 páginas (*Módulo Contábil & Emissão Nacional de NFS-e — `/contabil`* tela por tela e campo por campo).
+  - `Manual_do_Instrutor_GestaoAD.pdf` (**60 páginas**): adicionado Capítulo 17 completo em 7 páginas (*Módulo Contábil & Emissão Nacional de NFS-e — `/contabil`* + *17.7 Central de 15 Relatórios Gerenciais*).
   - `Manual_do_Administrador_GestaoAD.pdf` (**38 páginas**): adicionado Capítulo 14 (*Governança do Módulo Contábil & Faturamento `emissao_nf_sistema`* em 4 páginas).
 - **Suíte E2E Automatizada no Navegador Chrome (`tests/accounting-nfse-browser-e2e.mjs`):**
   - Validou **30 telas/fluxos reais tela por tela** no navegador (`/site`, `/login`, 11 módulos do Instrutor, bloqueio comercial `/contabil`, Console Master, habilitação avulsa, `emissao_nf_sistema`, saúde das 4 tabelas SQL, catálogo 5.571 IBGE, `emissao_nf_instrutor`, XML DPS v1.02, bloqueio Anti-XXE, Rascunho Assistido, Kit Contador, responsividade mobile 390 px e visão isolada do Aluno), gerando `tests/reports/accounting-nfse-browser-validation.json`.
