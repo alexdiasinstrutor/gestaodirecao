@@ -3,7 +3,7 @@
 export const DOSSIER_METADATA = {
   title: 'Dossiê Técnico Homologado - Gestão AD (Auto Direção)',
   version: 'v9.5 — Homologada (Supabase Auth JWT, RLS, Módulo Contábil/NFS-e /contabil, Cat. A/B CONTRAN 1.020/2025, Status & Exame, IRPF 2025/2026 e Manuais 300 DPI v9.5)',
-  date: '27 de Dezembro de 2026',
+  date: '29 de Dezembro de 2026',
   masterAdmin: 'cassiordcosta@gmail.com',
   regulations: 'CTB, CONTRAN e LGPD (Lei 13.709/2018)'
 };
@@ -11,7 +11,7 @@ export const DOSSIER_METADATA = {
 export function getOfficialDossierHtml(): string {
   return `
   <div class="dossier-document">
-    <section class="doc-section"><h2>Revisão Homologada de 28/12/2026 (v9.5 — Supabase RLS + Login Instantâneo + Status Exame + Cat. A/B CONTRAN 1.020/2025 + Central de 15 Relatórios + Módulo Contábil/NFS-e /contabil + Manuais 300 DPI v9.5)</h2><p>Consolida todas as evoluções homologadas em produção: <strong>Central de Relatórios Gerenciais</strong> (15 relatórios em <code>ReportsView.tsx</code> com Inadimplentes, Exames Finalizados, Pagamentos Recebidos, Extrato de Despesas, Gastos por Veículos, Alunos por Cidade, Saldo de Aulas, Produtividade da Agenda, Check-ins GPS, Pacotes vs. Avulsas, Fluxo de Caixa 30/60/90d e Resumo NFS-e), <strong>Módulo Contábil &amp; NFS-e</strong> isolado em <code>/contabil</code> (<code>ACCOUNTING_NFSE</code> avulso, <code>emissao_nf_instrutor</code>, <code>emissao_nf_sistema</code>, 5.571 municípios IBGE e modo <code>MOCK_LOCAL</code> fail-closed), <strong>Busca de Autônomos Cat. A e B</strong> (CONTRAN 1.020/2025), <strong>Gestão Pessoal &amp; IRPF 2025/2026</strong>, <strong>Status Prático do Aluno</strong> e <strong>4 Manuais 300+ DPI v9.5</strong>. Validado com <strong>14/14 suítes + 30 telas E2E + 694 verificações responsivas</strong>. Detalhes completos em <code>dossie.md</code>.</p></section>
+    <section class="doc-section"><h2>Revisão Homologada de 29/12/2026 (v9.5 — Supabase RLS + Login Instantâneo + Status Exame + Cat. A/B CONTRAN 1.020/2025 + Central de 15 Relatórios + Módulo Contábil/NFS-e /contabil + Controle de Guias GPS R03 + Manuais 300 DPI v9.5)</h2><p>Consolida todas as evoluções homologadas em produção: <strong>Controle de Guias GPS / Previdência (R03)</strong> com persistência direta nas tabelas Supabase (<code>previdencia_perfis</code>, <code>previdencia_pagamentos</code>, <code>previdencia_anexos</code>), <strong>Central de Relatórios Gerenciais</strong> (15 relatórios em <code>ReportsView.tsx</code> com CSV BOM anti-injeção e PDF A4), <strong>Módulo Contábil &amp; NFS-e</strong> isolado em <code>/contabil</code> (<code>ACCOUNTING_NFSE</code> avulso, <code>emissao_nf_instrutor</code>, <code>emissao_nf_sistema</code>, 5.571 municípios IBGE e segregação estrita <code>MOCK_LOCAL</code>), <strong>Busca de Autônomos Cat. A e B</strong> (CONTRAN 1.020/2025), <strong>Gestão Pessoal &amp; IRPF 2025/2026</strong>, <strong>Status Prático do Aluno</strong> e <strong>4 Manuais 300+ DPI v9.5</strong>. Validado com <strong>15/15 suítes + 30 telas E2E + 694 verificações responsivas</strong>. Detalhes completos em <code>dossie.md</code>.</p></section>
     <!-- Header Oficial de Homologação -->
     <header class="doc-header">
       <div class="header-badges">
@@ -689,16 +689,17 @@ export function printOfficialDossier(): boolean {
 
 export function downloadDossierMarkdownFile(): void {
   const markdownContent = `# DOSSIÊ COMPLETO DO SISTEMA — GESTÃO AD (AUTO DIREÇÃO)
-Versão: v9.5 Homologada (Supabase RLS + Módulo Contábil/NFS-e + Central de 15 Relatórios + Cat. A/B + Manuais 300 DPI v9.5) | 28 de Dezembro de 2026
+Versão: v9.5 Homologada (Supabase RLS + Módulo Contábil/NFS-e + Controle de Guias GPS + Central de 15 Relatórios + Cat. A/B + Manuais 300 DPI v9.5) | 29 de Dezembro de 2026
 Administrador Master: cassiordcosta@gmail.com
 Normativas: CTB, CONTRAN 1.020/2025 e LGPD
 
-## Novidades Homologadas até a v9.5 (28/12/2026)
-1. Banco de Dados Supabase (24 Tabelas Core + 4 Tabelas Fiscais Isoladas): RLS estrito, Cloud Vault e Validador n8n monitorando todas as 24 tabelas core além das tabelas fiscais isoladas (fiscal_perfis_instrutor, emissao_nf_instrutor, emissao_nf_sistema, fiscal_auditoria_log).
-2. Central de Relatórios Gerenciais (15 Relatórios): além dos 3 relatórios originais, inclui Inadimplentes, Exames Finalizados, Pagamentos Recebidos, Extrato de Despesas, Gastos por Veículos, Alunos por Cidade, Saldo de Aulas, Produtividade da Agenda, Check-ins GPS, Pacotes vs. Avulsas, Fluxo de Caixa 30/60/90d e Resumo NFS-e com CSV BOM e PDF A4.
-3. Módulo Contábil & Emissão Nacional de NFS-e (/contabil): contratação avulsa (ACCOUNTING_NFSE), DPS v1.02, catálogo 5.571 IBGE, Anti-XXE, DANFSe PDF, Kit Contador e modo MOCK_LOCAL fail-closed.
-4. Busca de Autônomos Cat. A e B (CONTRAN 1.020/2025), Status do Aluno & Exame, Gestão Pessoal & IRPF 2025/2026 e Login Instantâneo.
-5. Manuais Oficiais 300+ DPI v9.5 (Aluno, Instrutor, Administrador + Manual Dedicado NFS-e) com acesso RBAC.
+## Novidades Homologadas até a v9.5 (29/12/2026)
+1. Banco de Dados Supabase (24 Tabelas Core + 4 Tabelas Fiscais + 4 Tabelas Previdência GPS): RLS estrito, Cloud Vault, Validador n8n e persistência direta de previdencia_perfis, previdencia_pagamentos e previdencia_anexos.
+2. Controle de Guias GPS / Previdência (R03): painel anual de 12 competências, regras 2026 (CI 1163 R$ 178,31) e Jan/2027 (CI 1163 R$ 191,73), links externos SAL/Meu INSS sem PII, validação binária de anexos (JPEG/GIF/PNG/WebP/PDF até 10 MB) e exportação CSV segura.
+3. Central de Relatórios Gerenciais (15 Relatórios): inclui Inadimplentes, Exames Finalizados, Pagamentos Recebidos, Extrato de Despesas, Gastos por Veículos, Alunos por Cidade, Saldo de Aulas, Produtividade da Agenda, Check-ins GPS, Pacotes vs. Avulsas, Fluxo de Caixa 30/60/90d e Resumo NFS-e com CSV BOM anti-injeção e PDF A4.
+4. Módulo Contábil & Emissão Nacional de NFS-e (/contabil): contratação avulsa (ACCOUNTING_NFSE), DPS v1.02, catálogo 5.571 IBGE, Anti-XXE, DANFSe PDF, Kit Contador e modo MOCK_LOCAL fail-closed.
+5. Busca de Autônomos Cat. A e B (CONTRAN 1.020/2025), Status do Aluno & Exame, Gestão Pessoal & IRPF 2025/2026 e Login Instantâneo.
+6. Manuais Oficiais 300+ DPI v9.5 (Aluno, Instrutor, Administrador + Manual Dedicado NFS-e) com acesso RBAC.
 
 Documento completo disponível na raiz do repositório em dossie.md.`;
 

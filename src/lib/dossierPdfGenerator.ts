@@ -114,11 +114,11 @@ export function generateOfficialDossierPdf(options: DossierPdfOptions = {}): jsP
   doc.setTextColor(...darkColor);
   const resumoText = [
     'O Gestão AD (Auto Direção) é uma solução full-stack de nível corporativo e pedagógico para Instrutores, CFCs e Alunos.',
-    'Evoluções v9.2–v9.5 (28/12/2026): Central de Relatórios Gerenciais (15 relatórios com filtros, paginação, CSV BOM e PDF A4),',
-    'Módulo Contábil & NFS-e (/contabil com contratação avulsa ACCOUNTING_NFSE, emissao_nf_instrutor, emissao_nf_sistema, 5.571 IBGE),',
-    'Busca de Autônomos restrita às Categorias A e B (CONTRAN 1.020/2025), Gestão Pessoal & IRPF 2025/2026, Status do Aluno',
-    '(Em Aula, Finalizar Aulas, Aprovado no exame no dia X com Matrícula Finalizada), Login Instantâneo (~90% mais rápido)',
-    'e 4 Manuais Oficiais 300+ DPI v9.5 (validados com 14/14 suítes + 30 telas E2E + 694 checks responsivos).'
+    'Evoluções v9.2–v9.5 (29/12/2026): Controle de Guias GPS / Previdência (R03 com persistência Supabase, SAL/Meu INSS e anexos binários),',
+    'Central de Relatórios Gerenciais (15 relatórios com filtros, CSV BOM anti-injeção e PDF A4), Módulo Contábil & NFS-e (/contabil com',
+    'ACCOUNTING_NFSE, emissao_nf_instrutor, emissao_nf_sistema, 5.571 IBGE e segregação MOCK_LOCAL), Busca Cat. A/B (CONTRAN 1.020/2025),',
+    'Gestão Pessoal & IRPF 2025/2026, Status do Aluno (Aprovado no exame no dia X), Login Instantâneo (~90% mais rápido)',
+    'e 4 Manuais Oficiais 300+ DPI v9.5 (validados com 15/15 suítes + 30 telas E2E + 694 checks responsivos).'
   ];
   doc.text(resumoText, margin, currentY);
   currentY += 23;
