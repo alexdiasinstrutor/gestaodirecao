@@ -5,6 +5,8 @@ export type FiscalPfEligibility = 'VERIFICAR' | 'HABILITADO' | 'NAO_HABILITADO';
 export type FiscalEcacProxyStatus = 'NAO_OUTORGADA' | 'PENDENTE_VALIDACAO' | 'ATIVA' | 'EXPIRADA' | 'REVOGADA';
 export type FiscalDocStatus =
   | 'RASCUNHO'
+  | 'SIMULADA'
+  | 'PENDENTE_VALIDACAO'
   | 'VALIDADA_XSD'
   | 'TRANSMITIDA'
   | 'AUTORIZADA'

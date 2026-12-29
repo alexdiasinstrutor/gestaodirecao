@@ -32,6 +32,7 @@ import {
   paginateReportRows,
 } from '../../lib/managementReports';
 import { listInstructorNotes } from '../../accounting/accountingStore';
+import { canAccessModule } from '../../lib/saasPlans';
 import { Organization, User, Student } from '../../types';
 
 interface ReportsViewProps {
@@ -64,14 +65,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
   const vehicles = db.getVehicles(orgId);
   const checkins = db.getLessonCheckins(orgId);
   const packages = db.getPackages(orgId);
+  const canAccessAccounting =
+    currentUser.papel === 'SUPER_ADMIN' ||
+    canAccessModule(currentOrg, 'ACCOUNTING_NFSE', currentUser);
+
   const nfseNotes = useMemo(
     () =>
-      listInstructorNotes({
-        userId: currentUser.id,
-        organizationId: orgId,
-        role: currentUser.papel === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'INSTRUCTOR',
-      }),
-    [currentUser.id, currentUser.papel, orgId]
+      canAccessAccounting
+        ? listInstructorNotes({
+            userId: currentUser.id,
+            organizationId: orgId,
+            role: currentUser.papel === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'INSTRUCTOR',
+          })
+        : [],
+    [canAccessAccounting, currentUser.id, currentUser.papel, orgId]
   );
 
   // Selected student for individual report
@@ -140,13 +147,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ currentOrg, currentUse
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [students]);
 
-  const filteredCatalog = useMemo(
-    () =>
-      categoryFilter === 'TODOS'
-        ? REPORT_CATALOG
-        : REPORT_CATALOG.filter((item) => item.category === categoryFilter),
-    [categoryFilter]
-  );
+  const filteredCatalog = useMemo(() => {
+    const base = canAccessAccounting
+      ? REPORT_CATALOG
+      : REPORT_CATALOG.filter((item) => item.id !== 'NFSE_COMPETENCIA');
+    return categoryFilter === 'TODOS'
+      ? base
+      : base.filter((item) => item.category === categoryFilter);
+  }, [canAccessAccounting, categoryFilter]);
 
   // Financial aggregates
   const totalRecebidoCentavos = payments.reduce((acc, p) => acc + p.valorCentavos, 0);

@@ -242,7 +242,7 @@ async function run() {
   });
   assert.equal(blockedEmit.ok, false, 'Emissão em PRODUCAO_SEFIN deve ser bloqueada');
 
-  // Emissão MOCK_LOCAL autorizada
+  // Emissão MOCK_LOCAL marcada estritamente como SIMULADA (nunca AUTORIZADA)
   const okEmit = await emitInstructorNfse({
     actor: actorInstA,
     profile: profA,
@@ -258,7 +258,7 @@ async function run() {
   });
   assert.equal(okEmit.ok, true);
   assert.ok(okEmit.record);
-  assert.equal(okEmit.record.status, 'AUTORIZADA');
+  assert.equal(okEmit.record.status, 'SIMULADA');
 
   // Visibilidade RBAC e Multi-Tenant em emissao_nf_instrutor
   assert.equal(listInstructorNotes(actorInstA).length, 1);
@@ -266,7 +266,7 @@ async function run() {
   assert.equal(listInstructorNotes(actorStudentA1).length, 1, 'Aluno A1 vê sua nota liberada');
   assert.equal(listInstructorNotes(actorStudentA2).length, 0, 'Aluno A2 não vê nota do Aluno A1');
 
-  // Importação XML válida
+  // Importação XML válida entra como PENDENTE_VALIDACAO e nunca libera automaticamente
   const importRes = importInstructorXmlNote(
     actorInstA,
     okEmit.record.xmlNfseAutorizada!,
@@ -274,6 +274,8 @@ async function run() {
   );
   assert.equal(importRes.ok, true);
   assert.equal(importRes.record?.origemEmissao, 'IMPORTADA_XML');
+  assert.equal(importRes.record?.status, 'PENDENTE_VALIDACAO');
+  assert.equal(importRes.record?.liberarParaAluno, false);
 
   // DANFSe PDF gerado sem erro
   const pdfInstr = generateDanfsePdf({ kind: 'INSTRUCTOR', record: okEmit.record });

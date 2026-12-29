@@ -77,6 +77,25 @@ interface RoleTopic {
 
 const IN_APP_TOPICS: RoleTopic[] = [
   {
+    id: 'instrutor_guias_gps_previdencia',
+    roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
+    phrases: [
+      'guia gps',
+      'minhas guias gps',
+      'pagar inss',
+      'emitir gps',
+      'sal receita',
+      'meu inss',
+      'cnis',
+      '1163',
+      '1007',
+      'contribuinte individual',
+    ],
+    keywords: ['gps', 'inss', 'cnis', 'sal', 'previdencia', '1163', '1007', 'guia'],
+    text:
+      'Você pode consultar a previsão por competência (2026: CI simplificado 1163 = R$ 178,31; Jan/2027: R$ 191,73 pelo Decreto 13.219/2026), abrir a emissão oficial da GPS na Receita (SAL) ou Meu INSS, pagar no banco e registrar o pagamento e o comprovante em **Gestão Pessoal & IRPF → Minhas Guias GPS**. O Gestão AD não processa pagamentos de GPS nem acessa seu CNIS automaticamente — a confirmação oficial é feita no Meu INSS. Se trabalha também em empresa ou tem retenção, confirme o enquadramento com seu contador para evitar pagar em duplicidade.',
+  },
+  {
     id: 'instrutor_modulo_contabil_nfse',
     roles: ['INSTRUTOR', 'ADMIN_ORG', 'SUPER_ADMIN'],
     phrases: [

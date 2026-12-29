@@ -202,7 +202,11 @@ function matchesSearch(fields: Array<string | undefined>, q?: string): boolean {
 }
 
 function buildCsv(columns: string[], rows: string[][]): string {
-  const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v: string) => {
+    const raw = String(v ?? '');
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const lines = [columns.map(esc).join(';'), ...rows.map((r) => r.map(esc).join(';'))];
   return `\uFEFF${lines.join('\n')}`;
 }
@@ -320,7 +324,7 @@ export function buildManagementReport(
         kpis: [
           { label: 'Concluídos / Aprovados', value: String(relevant.length), tone: 'blue' },
           { label: 'Aprovados no Exame', value: String(approved.length), tone: 'emerald' },
-          { label: 'Taxa de Aprovação', value: `${rate}%`, tone: 'emerald' },
+          { label: 'Taxa Interna (não oficial DETRAN)', value: `${rate}%`, tone: 'slate' },
         ],
         columns,
         rows,
@@ -714,14 +718,21 @@ export function buildManagementReport(
           inDateRange(n.competencia, filters.startDate, filters.endDate) &&
           matchesSearch([n.tomadorNome, n.numeroNfse, n.status, n.origemEmissao], filters.searchQuery)
       );
-      const totalServ = notes
-        .filter((n) => n.status === 'AUTORIZADA')
+      const totalOficialAutorizado = notes
+        .filter((n) => n.status === 'AUTORIZADA' && n.origemEmissao === 'PROVEDOR_SEFIN')
         .reduce((acc, n) => acc + Math.round((n.valorServicos || 0) * 100), 0);
-      const columns = ['Competência', 'Nº NFS-e', 'Origem', 'Tomador', 'Valor Serviços', 'Status'];
+      const totalSimuladoMock = notes
+        .filter((n) => n.status === 'SIMULADA' || n.origemEmissao === 'MOCK_LOCAL')
+        .reduce((acc, n) => acc + Math.round((n.valorServicos || 0) * 100), 0);
+      const totalPendente = notes
+        .filter((n) => n.status === 'PENDENTE_VALIDACAO')
+        .reduce((acc, n) => acc + Math.round((n.valorServicos || 0) * 100), 0);
+      const columns = ['Competência', 'Nº NFS-e', 'Origem', 'Ambiente', 'Tomador', 'Valor Serviços', 'Status'];
       const rows = notes.map((n) => [
         formatDateBR(n.competencia),
         n.numeroNfse || String(n.numeroDps),
         n.origemEmissao,
+        n.ambiente,
         n.tomadorNome,
         formatCurrencyBRL(Math.round((n.valorServicos || 0) * 100)),
         n.status,
@@ -729,10 +740,11 @@ export function buildManagementReport(
       return {
         id: reportId,
         title: 'Resumo de NFS-e por Competência (/contabil)',
-        subtitle: 'Notas emitidas/importadas em emissao_nf_instrutor para conferência contábil.',
+        subtitle: 'Segrega estritamente NFS-e oficial autorizada (SEFIN) de notas simuladas (MOCK_LOCAL) ou pendentes de validação.',
         kpis: [
-          { label: 'Notas no Período', value: String(notes.length), tone: 'blue' },
-          { label: 'Total Autorizado', value: formatCurrencyBRL(totalServ), tone: 'emerald' },
+          { label: 'Total Oficial Autorizado', value: formatCurrencyBRL(totalOficialAutorizado), tone: 'emerald' },
+          { label: 'Simulado (MOCK_LOCAL)', value: formatCurrencyBRL(totalSimuladoMock), tone: 'amber' },
+          { label: 'Pendente Validação', value: formatCurrencyBRL(totalPendente), tone: 'slate' },
         ],
         columns,
         rows,

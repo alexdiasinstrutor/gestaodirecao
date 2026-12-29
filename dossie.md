@@ -1949,3 +1949,13 @@ Referência `_reversa_forward/002-fluxo-caixa-instrutor/regression-watch.md`.
   11. `CASHFLOW_FORECAST`: Previsão de Fluxo de Caixa (30 / 60 / 90 dias).
   12. `NFSE_COMPETENCIA`: Resumo de NFS-e por Competência (`/contabil`).
 - **Suíte Automatizada:** `tests/management-reports.test.ts` integrada ao `npm run test:all`.
+
+## Revisão R03 do Dossiê Legislador (P0 NFS-e/INSS/IRPF + P1 Controle de Guias GPS) — 29/12/2026
+
+- **Documento de Referência Arquivado:** [Dossie_Legislador_Revisao_2026-12-29.md](docs/fiscal/Dossie_Legislador_Revisao_2026-12-29.md).
+- **Correções P0 Aplicadas:**
+  - **Segregação NFS-e (`types.ts`, `fiscalProvider.ts`, `accountingStore.ts`, `kitContadorExporter.ts`, `managementReports.ts`, `ReportsView.tsx`):** `MOCK_LOCAL` emite com status `SIMULADA` (nunca `AUTORIZADA`); XML externo importado entra como `PENDENTE_VALIDACAO` e `liberarParaAluno = false` até validação; `NFSE_COMPETENCIA` e `Kit Contador` segregam estritamente `Total Oficial Autorizado` (`PROVEDOR_SEFIN` + `AUTORIZADA`) de simuladas/pendentes; `ReportsView.tsx` aplica verificação de contratação `ACCOUNTING_NFSE`; neutralização contra injeção de fórmulas CSV (`=`, `+`, `-`, `@`, `\t`, `\r`).
+  - **INSS & IRPF por Competência (`personalWealthEngine.ts`):** tabela `2026` (piso R$ 1.621,00 / teto R$ 8.475,55 / CI 1163 = R$ 178,31) e `Jan/2027` (piso R$ 1.743,00 via Decreto 13.219/2026 / CI 1163 = R$ 191,73 / teto 2027 pendente); provisão não paga de INSS não deduz IRPF; tabela 2025 separada entre Jan–Abr (`R$ 564,80`) e Mai–Dez (`R$ 607,20`).
+- **Novo Módulo P1 — Controle de Guias GPS (`src/previdencia/gpsEngine.ts`, `MinhasGuiasGpsView.tsx`, `supabase/migrations/202612290001_modulo_previdencia_gps.sql`):**
+  - Integrado em **Gestão Pessoal & IRPF → Minhas Guias GPS** com links externos oficiais (SAL e Meu INSS/CNIS sem PII na URL), zero cobrança interna, painel anual de 12 competências, registro externo de pagamento, validação de anexos (JPEG/GIF/PNG/WebP/PDF até 10 MB com checagem de assinatura binária) e exportação CSV.
+- **Registro Versionado & Testes:** criado [fiscalRulesRegistry.ts](src/lib/fiscalRulesRegistry.ts), atualizado TurboAD e criada a suíte [previdencia-gps.test.ts](tests/previdencia-gps.test.ts) (integrada ao `npm run test:all`).

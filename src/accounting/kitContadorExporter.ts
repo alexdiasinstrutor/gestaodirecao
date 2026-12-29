@@ -6,13 +6,16 @@ export interface KitContadorBundle {
   totalRecebidasSistema: number;
   valorBrutoEmitido: number;
   valorLiquidoEmitido: number;
+  valorSimuladoMock: number;
+  valorPendenteValidacao: number;
   csvContent: string;
   jsonContent: string;
 }
 
 function csvEscape(value: string | number | undefined): string {
-  const str = String(value ?? '').replace(/"/g, '""');
-  return `"${str}"`;
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export function buildKitContadorBundle(params: {
@@ -91,13 +94,24 @@ export function buildKitContadorBundle(params: {
     );
   }
 
+  const isOfficialAuthorized = (n: InstructorNfseRecord) =>
+    n.status === 'AUTORIZADA' && n.origemEmissao === 'PROVEDOR_SEFIN';
+
   const valorBrutoEmitido = inst
-    .filter((n) => n.status === 'AUTORIZADA')
+    .filter(isOfficialAuthorized)
     .reduce((acc, n) => acc + n.valorServicos, 0);
 
   const valorLiquidoEmitido = inst
-    .filter((n) => n.status === 'AUTORIZADA')
+    .filter(isOfficialAuthorized)
     .reduce((acc, n) => acc + n.valorLiquido, 0);
+
+  const valorSimuladoMock = inst
+    .filter((n) => n.status === 'SIMULADA' || n.origemEmissao === 'MOCK_LOCAL')
+    .reduce((acc, n) => acc + n.valorServicos, 0);
+
+  const valorPendenteValidacao = inst
+    .filter((n) => n.status === 'PENDENTE_VALIDACAO')
+    .reduce((acc, n) => acc + n.valorServicos, 0);
 
   return {
     competenciaMonth: monthPrefix,
@@ -105,6 +119,8 @@ export function buildKitContadorBundle(params: {
     totalRecebidasSistema: sys.length,
     valorBrutoEmitido,
     valorLiquidoEmitido,
+    valorSimuladoMock,
+    valorPendenteValidacao,
     csvContent: `\uFEFF${rows.join('\n')}`,
     jsonContent: JSON.stringify(
       {
@@ -115,6 +131,8 @@ export function buildKitContadorBundle(params: {
           totalRecebidasSistema: sys.length,
           valorBrutoEmitido,
           valorLiquidoEmitido,
+          valorSimuladoMock,
+          valorPendenteValidacao,
         },
         emissaoNfInstrutor: inst,
         emissaoNfSistemaRecebidas: sys,

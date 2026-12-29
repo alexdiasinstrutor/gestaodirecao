@@ -63,13 +63,13 @@ export class MockLocalFiscalProvider implements FiscalProvider {
       ok: true,
       origem: 'MOCK_LOCAL',
       ambiente: 'MOCK_LOCAL',
-      status: 'AUTORIZADA',
+      status: 'SIMULADA',
       numeroNfse,
       chaveAcesso,
       codigoVerificacao,
       xmlNfseAutorizada,
       hashSha256,
-      message: 'NFS-e simulada localmente (MOCK_LOCAL — sem transmissão real à SEFIN).',
+      message: 'NFS-e simulada localmente (MOCK_LOCAL / SIMULADA — sem valor fiscal nem transmissão à SEFIN).',
     };
   }
 

@@ -1,6 +1,6 @@
 {
-  "executedAt": "2026-12-28T18:52:02.239Z",
-  "baseUrl": "http://127.0.0.1:61125",
+  "executedAt": "2026-12-29T18:59:41.342Z",
+  "baseUrl": "http://127.0.0.1:64375",
   "screensTested": 30,
   "checks": [
     {
@@ -21,7 +21,7 @@
     {
       "screen": "Login Instantâneo Instrutor",
       "status": "PASS",
-      "detail": "Menu principal carregado em 534ms"
+      "detail": "Menu principal carregado em 276ms"
     },
     {
       "screen": "Instrutor — Painel Geral",
@@ -101,7 +101,7 @@
     {
       "screen": "/contabil (Master) — Faturamento Sistema (emissao_nf_sistema)",
       "status": "PASS",
-      "detail": "Modal Esc, emissão AUTORIZADA e cancelamento CANCELADA"
+      "detail": "Modal Esc, emissão SIMULADA e cancelamento CANCELADA"
     },
     {
       "screen": "/contabil (Master) — Clientes Adicionais & Saúde SQL",

@@ -175,7 +175,15 @@ export interface MonthlyIrpfCalculation {
   faixaDescricao: string;
 }
 
-function progressiveMonthlyTableBRL(baseBRL: number): number {
+function progressiveMonthlyTableBRL(baseBRL: number, ano = 2026, mes = 12): number {
+  if (ano === 2025 && mes >= 1 && mes <= 4) {
+    // Tabela vigente Jan–Abr/2025 (MP 1.206/2024 / Lei 14.848/2024)
+    if (baseBRL <= 2259.2) return 0;
+    if (baseBRL <= 2826.65) return Math.max(0, baseBRL * 0.075 - 169.44);
+    if (baseBRL <= 3751.05) return Math.max(0, baseBRL * 0.15 - 381.44);
+    if (baseBRL <= 4664.68) return Math.max(0, baseBRL * 0.225 - 662.77);
+    return Math.max(0, baseBRL * 0.275 - 896.0);
+  }
   if (baseBRL <= 2428.8) return 0;
   if (baseBRL <= 2826.65) return Math.max(0, baseBRL * 0.075 - 182.16);
   if (baseBRL <= 3751.05) return Math.max(0, baseBRL * 0.15 - 394.16);
@@ -184,22 +192,22 @@ function progressiveMonthlyTableBRL(baseBRL: number): number {
 }
 
 /**
- * Calcula o IR mensal de 2026 aplicando a tabela progressiva e o redutor da Lei nº 15.270/2025:
- * - Até R$ 5.000,00/mês: isenção total (redutor absorve 100%, até R$ 312,89)
- * - De R$ 5.000,01 a R$ 7.350,00/mês: Redução = 978,62 - (0,133145 * R_tributavel)
- * - Acima de R$ 7.350,00/mês: redutor zero
+ * Calcula o IR mensal aplicando a tabela progressiva por competência (Jan–Abr/2025,
+ * Mai–Dez/2025 e >= 2026 com redutor da Lei nº 15.270/2025).
+ * Importante: deduções legais (como INSS) só reduzem a base quando efetivamente pagas/comprovadas.
  */
 export function calculateMonthlyIrpf2026(
   rendimentoTributavelCentavos: number,
   deducoesLegaisCentavos = 0,
-  ano = 2026
+  ano = 2026,
+  mes = 12
 ): MonthlyIrpfCalculation {
   const grossBRL = Math.max(0, rendimentoTributavelCentavos) / 100;
   const legalBRL = Math.max(0, deducoesLegaisCentavos) / 100;
-  const simplifiedBRL = 607.2;
+  const simplifiedBRL = ano === 2025 && mes >= 1 && mes <= 4 ? 564.8 : 607.2;
   const appliedDeductionBRL = Math.max(legalBRL, simplifiedBRL);
   const baseBRL = Math.max(0, grossBRL - appliedDeductionBRL);
-  const baseTaxBRL = progressiveMonthlyTableBRL(baseBRL);
+  const baseTaxBRL = progressiveMonthlyTableBRL(baseBRL, ano, mes);
 
   let reducerBRL = 0;
   let faixaDescricao = 'Tabela progressiva mensal (vigência anterior à Lei 15.270/2025)';
@@ -267,7 +275,8 @@ export function computeInstructorNetBridge(
   user: User,
   ano: number,
   mes: number,
-  aliquotaInssPercent = 11
+  aliquotaInssPercent = 11,
+  inssEfetivamentePagoCentavos = 0
 ): InstructorNetBridge {
   const prefix = `${ano}-${String(mes).padStart(2, '0')}`;
   const scopedStudentIds = getInstructorScopedIds(orgId, user);
@@ -284,12 +293,29 @@ export function computeInstructorNetBridge(
   const despesasOperacionaisPagasCentavos = expenses.reduce((acc, e) => acc + (e.valorCentavos || 0), 0);
   const resultadoOperacionalAulasCentavos = receitaBrutaAulasCentavos - despesasOperacionaisPagasCentavos;
 
-  // Base INSS respeita mínimo vigente referencial quando há faturamento
-  const baseInss = Math.max(0, Math.min(receitaBrutaAulasCentavos, 815741));
-  const provisaoInssCentavos = receitaBrutaAulasCentavos > 0 ? Math.round(baseInss * (aliquotaInssPercent / 100)) : 0;
+  // Parâmetros oficiais INSS por competência:
+  // 2026: piso R$ 1.621,00 | teto R$ 8.475,55 | CI Simplificado 11% = R$ 178,31
+  // 2027+: piso R$ 1.743,00 (Decreto 13.219/2026) | CI Simplificado 11% = R$ 191,73 | teto 2027 pendente de portaria
+  const pisoInssCentavos = ano >= 2027 ? 174300 : 162100;
+  const tetoInssCentavos = ano >= 2027 ? null : 847555;
+  let provisaoInssCentavos = 0;
+  if (receitaBrutaAulasCentavos > 0) {
+    if (aliquotaInssPercent === 11) {
+      // CI Plano Simplificado (código 1163): 11% sobre o salário mínimo vigente
+      provisaoInssCentavos = Math.round(pisoInssCentavos * 0.11);
+    } else {
+      const cappedBase =
+        tetoInssCentavos !== null
+          ? Math.min(receitaBrutaAulasCentavos, tetoInssCentavos)
+          : receitaBrutaAulasCentavos;
+      const baseInss = Math.max(pisoInssCentavos, cappedBase);
+      provisaoInssCentavos = Math.round(baseInss * (aliquotaInssPercent / 100));
+    }
+  }
 
+  // Nunca deduzir provisão de INSS não paga no Carnê-Leão/IRPF: apenas INSS efetivamente pago
   const baseTributavelAulas = Math.max(0, receitaBrutaAulasCentavos - despesasOperacionaisPagasCentavos);
-  const irpf = calculateMonthlyIrpf2026(baseTributavelAulas, provisaoInssCentavos, ano);
+  const irpf = calculateMonthlyIrpf2026(baseTributavelAulas, inssEfetivamentePagoCentavos, ano, mes);
   const liquidoDisponivelPessoalCentavos = Math.max(
     0,
     resultadoOperacionalAulasCentavos - provisaoInssCentavos - irpf.impostoDevidoCentavos

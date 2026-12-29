@@ -55,3 +55,9 @@ Caminho recomendado: `_reversa_sdd/addenda/dossie-legislador-turboad.md`. Quando
   - Catálogo completo de **5.571 municípios IBGE** (`public/fiscal/municipios_nfse_5571.json`); habilitação individual de PF permanece `VERIFICAR` até confirmação municipal.
   - Emissão real na SEFIN Nacional (`HOMOLOGACAO_SEFIN` / `PRODUCAO_SEFIN`) bloqueada (*fail-closed*, modo `MOCK_LOCAL` apenas) até credenciamento oficial, procuração eletrônica no e-CAC e homologação em Produção Restrita.
   - Reforma Tributária (LC 214/2025): transição 2026 monitorada sem automação tributária não validada.
+
+
+## Revisão R03 (29/12/2026) — Controle de Guias GPS, INSS/IRPF por Competência & Segregação NFS-e
+- **Controle Assistido de Guias GPS (`Minhas Guias GPS`):** link externo oficial SAL (`https://sal.rfb.gov.br/PortalSalInternet/`) e Meu INSS (`https://meu.inss.gov.br/`) sem PII na URL, zero processamento financeiro interno, registro externo com comprovante (JPEG/GIF/PNG/WebP/PDF até 10 MB com assinatura binária), painel anual 12 competências e exportação CSV.
+- **INSS & IRPF por Competência:** `2026` (piso R$ 1.621,00 / teto R$ 8.475,55 / CI 1163 = R$ 178,31); `Jan/2027` (piso R$ 1.743,00 via Decreto 13.219/2026 / CI 1163 = R$ 191,73 / teto 2027 pendente de portaria); provisão de INSS não paga nunca deduz IRPF; tabelas mensais 2025 separadas (Jan–Abr desconto R$ 564,80 vs. Mai–Dez R$ 607,20).
+- **Segregação NFS-e & CSV:** `MOCK_LOCAL` marcado como `SIMULADA`, `IMPORTADA_XML` como `PENDENTE_VALIDACAO` (sem liberar automaticamente a terceiros), totalizador oficial separado de simuladas/pendentes, neutralização de fórmulas CSV (`=`, `+`, `-`, `@`, `\t`, `\r`) e registro versionado em `src/lib/fiscalRulesRegistry.ts`.

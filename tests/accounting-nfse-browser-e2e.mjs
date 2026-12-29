@@ -511,9 +511,9 @@ try {
       }
     }
     const sysTableText = await tab.evaluate(`document.querySelector('table')?.innerText || ''`);
-    assert.ok(sysTableText.includes('AUTORIZADA') && sysTableText.includes('CANCELADA'));
+    assert.ok(sysTableText.includes('SIMULADA') && sysTableText.includes('CANCELADA'));
     await captureShot(tab, 'admin_v95_faturamento_sistema.png', { x: 0, y: 0, width: 1280, height: 760 });
-    pass('/contabil (Master) — Faturamento Sistema (emissao_nf_sistema)', 'Modal Esc, emissão AUTORIZADA e cancelamento CANCELADA');
+    pass('/contabil (Master) — Faturamento Sistema (emissao_nf_sistema)', 'Modal Esc, emissão SIMULADA e cancelamento CANCELADA');
 
     // Aba Clientes Adicionais & Saúde SQL
     await tab.evaluate(

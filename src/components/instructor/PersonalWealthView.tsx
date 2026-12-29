@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MinhasGuiasGpsView } from '../../previdencia/MinhasGuiasGpsView';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -55,7 +56,7 @@ interface PersonalWealthViewProps {
   currentUser: User;
 }
 
-type SubTab = 'OVERVIEW' | 'CASHFLOW' | 'PORTFOLIO' | 'IRPF_2026' | 'DECLARATION';
+type SubTab = 'OVERVIEW' | 'CASHFLOW' | 'PORTFOLIO' | 'IRPF_2026' | 'DECLARATION' | 'GPS';
 
 const INCOME_CATEGORIES = [
   'Repasse Líquido das Aulas',
@@ -472,6 +473,7 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
             { id: 'CASHFLOW' as SubTab, label: 'Rendas & Despesas Pessoais', icon: Wallet },
             { id: 'PORTFOLIO' as SubTab, label: 'Patrimônio & Aplicações', icon: PiggyBank },
             { id: 'IRPF_2026' as SubTab, label: 'IRPF 2026 & Kit Contador', icon: Calculator },
+            { id: 'GPS' as SubTab, label: 'Minhas Guias GPS', icon: Briefcase },
             { id: 'DECLARATION' as SubTab, label: 'Declaração de Autônomo (PDF)', icon: FileText },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1312,6 +1314,14 @@ export const PersonalWealthView: React.FC<PersonalWealthViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {activeTab === 'GPS' && (
+        <MinhasGuiasGpsView
+          currentOrg={currentOrg}
+          currentUser={currentUser}
+          initialYear={selectedYear}
+        />
       )}
 
       {/* ABA 5: DECLARAÇÃO DE TRABALHO AUTÔNOMO (PDF) */}

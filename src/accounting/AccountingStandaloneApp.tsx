@@ -583,6 +583,10 @@ export const AccountingStandaloneApp: React.FC<AccountingStandaloneAppProps> = (
                             className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                               n.status === 'AUTORIZADA'
                                 ? 'bg-emerald-100 text-emerald-800'
+                                : n.status === 'SIMULADA'
+                                ? 'bg-amber-100 text-amber-800'
+                                : n.status === 'PENDENTE_VALIDACAO'
+                                ? 'bg-sky-100 text-sky-800'
                                 : n.status === 'CANCELADA'
                                 ? 'bg-rose-100 text-rose-800'
                                 : 'bg-slate-100 text-slate-700'
@@ -617,7 +621,7 @@ export const AccountingStandaloneApp: React.FC<AccountingStandaloneAppProps> = (
                               Ver XML
                             </button>
                           )}
-                          {n.status === 'AUTORIZADA' && (
+                          {(n.status === 'AUTORIZADA' || n.status === 'SIMULADA' || n.status === 'PENDENTE_VALIDACAO') && (
                             <button
                               type="button"
                               onClick={async () => {
@@ -977,7 +981,7 @@ export const AccountingStandaloneApp: React.FC<AccountingStandaloneAppProps> = (
                           >
                             PDF DANFSe
                           </button>
-                          {s.status === 'AUTORIZADA' && (
+                          {(s.status === 'AUTORIZADA' || s.status === 'SIMULADA') && (
                             <button
                               type="button"
                               onClick={async () => {

@@ -1,0 +1,138 @@
+export interface VersionedFiscalRule {
+  ruleId: string;
+  norma: string;
+  autoridade: string;
+  jurisdicao: 'FEDERAL' | 'MUNICIPAL_BETIM' | 'NACIONAL_NFSE';
+  perfilAplicavel: string;
+  publicacao: string;
+  vigencia: string;
+  competencia: string;
+  urlOficial: string;
+  dataVerificacao: string;
+  status: 'VIGENTE' | 'PENDENTE_PORTARIA' | 'TRANSICAO_2027';
+  versao: string;
+  resumo: string;
+}
+
+export const FISCAL_RULES_REGISTRY: VersionedFiscalRule[] = [
+  {
+    ruleId: 'INSS-2026-TABELA',
+    norma: 'Tabela Oficial INSS 2026',
+    autoridade: 'INSS / Ministério da Previdência Social',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'CI Simplificado (1163), CI Normal (1007), MEI (DAS 5%)',
+    publicacao: '2026-01-01',
+    vigencia: '2026-01-01 a 2026-12-31',
+    competencia: '2026',
+    urlOficial: 'https://www.gov.br/inss/pt-br/direitos-e-deveres/inscricao-e-contribuicao/tabela-de-contribuicao-mensal',
+    dataVerificacao: '2026-12-29',
+    status: 'VIGENTE',
+    versao: 'R03-2026.1',
+    resumo: 'Piso R$ 1.621,00 e teto R$ 8.475,55. CI Simplificado 11% = R$ 178,31; CI Normal 20% min = R$ 324,20; MEI 5% = R$ 81,05.',
+  },
+  {
+    ruleId: 'INSS-2027-DEC-13219',
+    norma: 'Decreto nº 13.219/2026',
+    autoridade: 'Presidência da República',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'CI Simplificado, CI Normal, MEI',
+    publicacao: '2026-12-23',
+    vigencia: 'A partir de 2027-01-01',
+    competencia: '2027',
+    urlOficial: 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d13219.htm',
+    dataVerificacao: '2026-12-29',
+    status: 'PENDENTE_PORTARIA',
+    versao: 'R03-2027.1',
+    resumo: 'Salário mínimo 2027 fixado em R$ 1.743,00 (CI Simplificado = R$ 191,73; CI Normal min = R$ 348,60; MEI 5% = R$ 87,15). Teto 2027 pendente de portaria.',
+  },
+  {
+    ruleId: 'IRPF-2025-IN-2312',
+    norma: 'IN RFB nº 2.312/2026 e Tabelas 2025 (Jan–Abr vs Mai–Dez)',
+    autoridade: 'Receita Federal do Brasil',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'Pessoa Física (Carnê-Leão e DAA 2026)',
+    publicacao: '2026-03-01',
+    vigencia: 'Ano-calendário 2025 / Exercício 2026',
+    competencia: '2025',
+    urlOficial: 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2025',
+    dataVerificacao: '2026-12-29',
+    status: 'VIGENTE',
+    versao: 'R03-2025.2',
+    resumo: 'Jan–Abr/2025 desconto simplificado R$ 564,80; Mai–Dez/2025 R$ 607,20. Obrigatoriedade por rendimentos tributáveis > R$ 35.584,00.',
+  },
+  {
+    ruleId: 'IRPF-2026-LEI-15270',
+    norma: 'Lei nº 15.270/2025',
+    autoridade: 'Receita Federal do Brasil / Congresso Nacional',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'Pessoa Física (Carnê-Leão mensal 2026)',
+    publicacao: '2025-11-26',
+    vigencia: 'A partir de 2026-01-01',
+    competencia: '2026',
+    urlOficial: 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026',
+    dataVerificacao: '2026-12-29',
+    status: 'VIGENTE',
+    versao: 'R03-2026.1',
+    resumo: 'Redução mensal até R$ 5.000,00 (isenção) e gradual até R$ 7.350,00. Regra de entrega anual 2027 aguarda IN RFB específica.',
+  },
+  {
+    ruleId: 'REFORMA-STF-ADI-8053',
+    norma: 'Acordo STF ADI 8053/8071 + Ato Conjunto RFB/CGIBS 27/2026',
+    autoridade: 'STF / RFB / CGIBS',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'IBS, CBS e Imposto Seletivo',
+    publicacao: '2026-12-22',
+    vigencia: 'Cobrança adiada para 2027-03-01 (jan/fev teste)',
+    competencia: '2027',
+    urlOficial: 'https://www.cgibs.gov.br/comite-gestor-do-ibs-e-receita-federal-emitem-comunicado-conjunto-sobre-adiamento-da-reforma-tributaria',
+    dataVerificacao: '2026-12-29',
+    status: 'TRANSICAO_2027',
+    versao: 'R03-2027.1',
+    resumo: 'Cobrança CBS/IBS/IS adiada para 01/03/2027; jan/fev em fase de testes. Simples puro sem novo destaque até 28/02/2027.',
+  },
+  {
+    ruleId: 'MEI-LC-238-2026',
+    norma: 'LC nº 238/2026 e Resoluções CGSN 196/199 de 2026',
+    autoridade: 'CGSN / Presidência da República',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'MEI e ME/EPP Simples Nacional',
+    publicacao: '2026-12-18',
+    vigencia: 'Condicionada à LOA (art. 3º LC 238) / 2027',
+    competencia: '2027',
+    urlOficial: 'https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm',
+    dataVerificacao: '2026-12-29',
+    status: 'TRANSICAO_2027',
+    versao: 'R03-2027.1',
+    resumo: 'Teto MEI previsto R$ 110 mil (2027) e R$ 140 mil (2028) sujeito a condição na LOA; não ativar automaticamente.',
+  },
+  {
+    ruleId: 'NFSE-NT009-BETIM-51670',
+    norma: 'Nota Técnica NFS-e 009 (1.02) + Decreto Betim nº 51.670/2025',
+    autoridade: 'SEFIN Nacional / Prefeitura de Betim',
+    jurisdicao: 'NACIONAL_NFSE',
+    perfilAplicavel: 'Prestadores PF e PJ emissores de NFS-e',
+    publicacao: '2025-12-30',
+    vigencia: '2026-01-01',
+    competencia: '2026',
+    urlOficial: 'https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/',
+    dataVerificacao: '2026-12-29',
+    status: 'VIGENTE',
+    versao: 'R03-1.02',
+    resumo: 'Padrão DPS v1.02 com segregação estrita entre simulação (MOCK_LOCAL), pendente de validação e nota oficial SEFIN.',
+  },
+  {
+    ruleId: 'PATERNIDADE-LEI-15371',
+    norma: 'Lei nº 15.371/2026 e Decreto nº 13.213/2026',
+    autoridade: 'INSS / Presidência da República',
+    jurisdicao: 'FEDERAL',
+    perfilAplicavel: 'Segurados CI/MEI com qualidade de segurado',
+    publicacao: '2026-12-23',
+    vigencia: 'A partir de 2027-01-01',
+    competencia: '2027',
+    urlOficial: 'https://www.gov.br/inss/pt-br/noticias/salario-paternidade-pode-ser-pedido-a-partir-de-1o-de-janeiro-de-2027',
+    dataVerificacao: '2026-12-29',
+    status: 'VIGENTE',
+    versao: 'R03-2027.1',
+    resumo: 'Salário-paternidade: 10 dias em 2027, 15 dias em 2028 e 20 dias em 2029 conforme condições legais no Meu INSS.',
+  },
+];
