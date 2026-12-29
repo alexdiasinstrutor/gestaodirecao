@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -30,6 +30,7 @@ import {
   removeGpsAttachment,
   saveGpsProfile,
   setCompetenceCnisVerified,
+  syncGpsFromSupabase,
 } from './gpsEngine';
 
 interface MinhasGuiasGpsViewProps {
@@ -55,6 +56,16 @@ export const MinhasGuiasGpsView: React.FC<MinhasGuiasGpsViewProps> = ({
   const [year, setYear] = useState(initialYear);
   const [refreshTick, setRefreshTick] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void syncGpsFromSupabase(actor).then((ok) => {
+      if (ok && mounted) setRefreshTick((t) => t + 1);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [actor]);
 
   const profile = useMemo(() => getGpsProfile(actor), [actor, refreshTick]);
   const panel = useMemo(() => buildAnnualGpsPanel(actor, year), [actor, year, refreshTick]);

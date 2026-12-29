@@ -1,3 +1,5 @@
+import { supabase, supabaseUrl } from '../lib/supabaseClient';
+
 export const GPS_OFFICIAL_LINKS = {
   sal: 'https://sal.rfb.gov.br/PortalSalInternet/',
   meuInss: 'https://meu.inss.gov.br/',
@@ -148,7 +150,14 @@ function writeStore<T>(key: string, value: T): void {
 }
 
 function newId(prefix: string): string {
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
   return `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+}
+
+function hasRemoteSupabase(): boolean {
+  return Boolean(supabaseUrl) && !supabaseUrl.includes('placeholder.supabase.co');
 }
 
 export function getGpsRuleForCompetence(competenciaMmYyyy: string): GpsCompetenceRule {
@@ -287,6 +296,23 @@ export function saveGpsProfile(
   if (idx >= 0) all[idx] = saved;
   else all.unshift(saved);
   writeStore(STORAGE_KEYS.profiles, all);
+
+  if (hasRemoteSupabase()) {
+    void Promise.resolve(
+      supabase.from('previdencia_perfis').upsert(
+        {
+          organization_id: saved.organizationId,
+          user_id: saved.userId,
+          tipo_perfil: saved.tipoPerfil,
+          fonte_renda: saved.fonteRenda,
+          plano: saved.codigoPadrao,
+          lembretes_opt_in: saved.lembretesOptIn,
+          updated_at: saved.updatedAt,
+        },
+        { onConflict: 'organization_id,user_id' }
+      )
+    ).catch(() => {});
+  }
   return saved;
 }
 
@@ -347,6 +373,27 @@ export function registerGpsPayment(
   };
 
   writeStore(STORAGE_KEYS.payments, [record, ...all]);
+  if (hasRemoteSupabase()) {
+    void Promise.resolve(
+      supabase.from('previdencia_pagamentos').insert({
+        id: record.id,
+        organization_id: record.organizationId,
+        user_id: record.userId,
+        competencia: record.competencia,
+        data_efetiva: record.dataEfetiva,
+        codigo_gps: record.codigoGps,
+        valor_principal_centavos: record.valorPrincipalCentavos,
+        juros_centavos: record.jurosCentavos,
+        multa_centavos: record.multaCentavos,
+        total_pago_centavos: record.totalPagoCentavos,
+        status_evidencia: record.statusEvidencia,
+        canal_opcional: record.canalOpcional ?? null,
+        observacoes: record.observacoes ?? null,
+        idempotency_key: record.idempotencyKey,
+        updated_by: record.updatedBy,
+      })
+    ).catch(() => {});
+  }
   return record;
 }
 
@@ -398,6 +445,28 @@ export function attachGpsReceipt(
     updatedAt: new Date().toISOString(),
   };
   writeStore(STORAGE_KEYS.payments, payments);
+
+  if (hasRemoteSupabase()) {
+    void Promise.resolve(
+      supabase.from('previdencia_anexos').insert({
+        id: att.id,
+        pagamento_id: att.pagamentoId,
+        organization_id: att.organizationId,
+        user_id: att.userId,
+        storage_key: `previdencia-comprovantes/${att.organizationId}/${att.userId}/${att.id}_${att.nomeOriginal}`,
+        nome_original: att.nomeOriginal,
+        mime_type: att.mimeType,
+        tamanho_bytes: att.tamanhoBytes,
+        hash_sha256: att.hashSha256,
+      })
+    ).catch(() => {});
+    void Promise.resolve(
+      supabase
+        .from('previdencia_pagamentos')
+        .update({ status_evidencia: payments[payIdx].statusEvidencia, updated_at: payments[payIdx].updatedAt })
+        .eq('id', pay.id)
+    ).catch(() => {});
+  }
 
   return { ok: true, attachment: att };
 }
@@ -526,4 +595,101 @@ export function exportGpsAnnualCsv(panel: GpsAnnualPanel): string {
       .join(';')
   );
   return `\uFEFF${[header, ...lines].join('\n')}`;
+}
+
+export async function syncGpsFromSupabase(actor: GpsActor): Promise<boolean> {
+  if (!hasRemoteSupabase() || actor.role === 'STUDENT' || actor.role === 'ALUNO') return false;
+  try {
+    const [profRes, payRes, attRes] = await Promise.all([
+      supabase
+        .from('previdencia_perfis')
+        .select('*')
+        .eq('organization_id', actor.organizationId)
+        .eq('user_id', actor.userId)
+        .limit(1),
+      supabase
+        .from('previdencia_pagamentos')
+        .select('*')
+        .eq('organization_id', actor.organizationId)
+        .eq('user_id', actor.userId)
+        .order('created_at', { ascending: false })
+        .limit(200),
+      supabase
+        .from('previdencia_anexos')
+        .select('*')
+        .eq('organization_id', actor.organizationId)
+        .eq('user_id', actor.userId)
+        .is('removido_em', null)
+        .limit(200),
+    ]);
+    if (profRes.error && payRes.error && attRes.error) return false;
+
+    if (!profRes.error && Array.isArray(profRes.data) && profRes.data[0]) {
+      const r = profRes.data[0] as Record<string, unknown>;
+      const mapped: GpsProfile = {
+        id: String(r.id),
+        organizationId: String(r.organization_id),
+        userId: String(r.user_id),
+        tipoPerfil: r.tipo_perfil as GpsPlanType,
+        fonteRenda: r.fonte_renda as GpsIncomeSource,
+        codigoPadrao: String(r.plano ?? '1163'),
+        lembretesOptIn: Boolean(r.lembretes_opt_in),
+        updatedAt: String(r.updated_at),
+      };
+      const all = readStore<GpsProfile[]>(STORAGE_KEYS.profiles, []).filter(
+        (p) => !(p.organizationId === mapped.organizationId && p.userId === mapped.userId)
+      );
+      writeStore(STORAGE_KEYS.profiles, [mapped, ...all]);
+    }
+
+    if (!payRes.error && Array.isArray(payRes.data) && payRes.data.length > 0) {
+      const local = readStore<GpsPaymentRecord[]>(STORAGE_KEYS.payments, []);
+      const map = new Map(local.map((i) => [i.id, i]));
+      for (const r of payRes.data as Array<Record<string, unknown>>) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          organizationId: String(r.organization_id),
+          userId: String(r.user_id),
+          competencia: String(r.competencia),
+          dataEfetiva: String(r.data_efetiva),
+          codigoGps: String(r.codigo_gps),
+          valorPrincipalCentavos: Number(r.valor_principal_centavos),
+          jurosCentavos: Number(r.juros_centavos ?? 0),
+          multaCentavos: Number(r.multa_centavos ?? 0),
+          totalPagoCentavos: Number(r.total_pago_centavos),
+          statusEvidencia: r.status_evidencia as GpsPaymentRecord['statusEvidencia'],
+          canalOpcional: r.canal_opcional ? String(r.canal_opcional) : undefined,
+          observacoes: r.observacoes ? String(r.observacoes) : undefined,
+          idempotencyKey: String(r.idempotency_key),
+          updatedBy: String(r.updated_by),
+          createdAt: String(r.created_at),
+          updatedAt: String(r.updated_at),
+        });
+      }
+      writeStore(STORAGE_KEYS.payments, Array.from(map.values()));
+    }
+
+    if (!attRes.error && Array.isArray(attRes.data) && attRes.data.length > 0) {
+      const local = readStore<GpsAttachmentRecord[]>(STORAGE_KEYS.attachments, []);
+      const map = new Map(local.map((i) => [i.id, i]));
+      for (const r of attRes.data as Array<Record<string, unknown>>) {
+        map.set(String(r.id), {
+          id: String(r.id),
+          pagamentoId: String(r.pagamento_id),
+          organizationId: String(r.organization_id),
+          userId: String(r.user_id),
+          nomeOriginal: String(r.nome_original),
+          mimeType: r.mime_type as GpsAttachmentRecord['mimeType'],
+          tamanhoBytes: Number(r.tamanho_bytes),
+          hashSha256: String(r.hash_sha256),
+          createdAt: String(r.created_at),
+        });
+      }
+      writeStore(STORAGE_KEYS.attachments, Array.from(map.values()));
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
 }
